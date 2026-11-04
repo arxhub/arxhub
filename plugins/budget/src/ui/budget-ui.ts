@@ -61,3 +61,23 @@ export function errorMessage(error: unknown): string {
 export function money(minor: number, currency: string): string {
   return formatAmount(minor, currency, locale())
 }
+
+export interface TransactionFilter {
+  currency?: string
+  accountId?: string
+  categoryId?: string | null
+  kind?: 'income' | 'expense' | 'transfer'
+}
+
+export function visibleTransactions(data: BudgetData, month: string, currency = '', filter: TransactionFilter = {}) {
+  return data.transactions
+    .filter(
+      (entry) =>
+        entry.date.startsWith(`${month}-`) &&
+        (!(filter.currency || currency) || accountCurrency(data, entry.accountId) === (filter.currency || currency)) &&
+        (!filter.accountId || entry.accountId === filter.accountId || entry.toAccountId === filter.accountId) &&
+        (filter.categoryId === undefined || entry.categoryId === filter.categoryId) &&
+        (!filter.kind || entry.kind === filter.kind),
+    )
+    .toSorted((left, right) => right.date.localeCompare(left.date) || (right.time ?? '').localeCompare(left.time ?? ''))
+}

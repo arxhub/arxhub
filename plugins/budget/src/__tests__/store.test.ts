@@ -1,3 +1,4 @@
+import { DEFAULT_ACCOUNT_APPEARANCE, DEFAULT_CATEGORY_APPEARANCE } from '../appearance'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +22,9 @@ const decoder = new TextDecoder()
 const transaction = (
   value: Partial<BudgetTransaction> & Pick<BudgetTransaction, 'id' | 'accountId' | 'categoryId' | 'kind' | 'amount' | 'date'>,
 ): BudgetTransaction => ({
+  title: '',
+  time: null,
+  toAccountId: null,
   note: '',
   placeId: null,
   items: [],
@@ -30,9 +34,9 @@ const transaction = (
 })
 
 const seed = (): BudgetData => ({
-  version: 2,
-  accounts: [{ id: 'cash', name: 'Cash', currency: 'USD', openingBalance: 0 }],
-  categories: [{ id: 'food', name: 'Food', kind: 'expense' }],
+  version: 3,
+  accounts: [{ ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'cash', name: 'Cash', currency: 'USD', openingBalance: 0 }],
+  categories: [{ ...DEFAULT_CATEGORY_APPEARANCE, id: 'food', name: 'Food' }],
   places: [],
   transactions: [],
 })
@@ -83,7 +87,7 @@ describe('BudgetStore', () => {
   })
 
   test('a missing file loads empty without writing a file', async () => {
-    expect(await new BudgetStore(vfs).load()).toEqual({ version: 2, accounts: [], categories: [], places: [], transactions: [] })
+    expect(await new BudgetStore(vfs).load()).toEqual({ version: 3, accounts: [], categories: [], places: [], transactions: [] })
     expect(await vfs.exists(BUDGET_PATH)).toBe(false)
   })
 
@@ -101,7 +105,7 @@ describe('BudgetStore', () => {
 
     const loaded = await new BudgetStore(vfs).load()
 
-    expect(loaded).toMatchObject({ version: 2, places: [] })
+    expect(loaded).toMatchObject({ version: 3, places: [] })
     expect(loaded.transactions[0]).toMatchObject({ placeId: null, items: [], attachments: [], fiscalReceipt: null })
     expect(await vfs.read(BUDGET_PATH)).toEqual(legacy)
   })

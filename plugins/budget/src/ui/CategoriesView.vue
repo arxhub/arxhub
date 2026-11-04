@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge, Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
+import { Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
 import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, ref } from 'vue'
 import { BudgetExtension } from '../budget-extension'
@@ -28,7 +28,7 @@ function edit(category: BudgetCategory): void {
 }
 
 function used(category: BudgetCategory): boolean {
-  return budget.data.value.transactions.some((entry) => entry.categoryId === category.id)
+  return budget.data.value.transactions.some((entry) => entry.categoryId === category.id) || budget.data.value.places.some((place) => place.categoryId === category.id)
 }
 
 function confirmRemove(category: BudgetCategory): void {
@@ -68,7 +68,6 @@ async function remove(category: BudgetCategory): Promise<void> {
     <ul v-else class="list">
       <Row v-for="category in categories" :key="category.id" as="li" plain :data-category-id="category.id">
         <span class="row-title">{{ category.name }}</span>
-        <Badge :variant="category.kind === 'income' ? 'success' : 'neutral'">{{ category.kind === 'income' ? t('common.income') : t('common.expense') }}</Badge>
         <div class="row-actions">
           <IconButton
             icon="lu:pencil"

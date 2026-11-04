@@ -1,9 +1,11 @@
-import type { Page } from '@playwright/test'
-import { activeTypeKey, expect, isMobileFrame, openType, test } from './fixtures'
+import type { Locator, Page } from '@playwright/test'
+import { activeTypeKey, expect, isMobileFrame, openNavigation, openType, SEEDED_MNEMONIC, SETTINGS_TYPE, test } from './fixtures'
+
+import { signedPost } from './signed-request'
 
 const header = '{"type":"budget","version":1}\n'
 const storage = 'storage/budget/budget.jsonl'
-const fiscalQrPng = Buffer.from(
+const receiptPhotoPng = Buffer.from(
   [
     'iVBORw0KGgoAAAANSUhEUgAAAUgAAAFIAQMAAAAI2vVwAAAABlBMVEUAAAD///+l2Z/dAAAAAnRSTlP//8i138cAAAAJcEhZcwAACxIAAAsS',
     'AdLdfvwAAAF+SURBVGiB7dXRbsUwCANQ//9PM63YhFTbBHevznalNpz2wUEUMV2wtLS0tHxL5Pq+wfMD96piuZKMljXy58G4keVMMndZRd4q',
@@ -31,228 +33,187 @@ const captureSeed = [
   { type: 'budget', version: 2 },
   { type: 'account', id: 'rub', name: 'Everyday', currency: 'RUB', openingBalance: 100_000 },
   { type: 'category', id: 'food', name: 'Food', kind: 'expense' },
+  { type: 'place', id: 'store', name: 'Store', latitude: null, longitude: null },
 ]
   .map((entry) => JSON.stringify(entry))
   .join('\n')
 
+async function section(app: Page, name: string): Promise<void> {
+  if (await isMobileFrame(app)) await activeTypeKey(app).click()
+  await app.getByRole('tree', { name: 'Budget sections' }).getByRole('treeitem', { name, exact: true }).click()
+}
+async function newEntry(app: Page, amount: string, kind = 'Expense'): Promise<Locator> {
+  await app.getByRole('button', { name: 'New transaction', exact: true }).click()
+  const dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
+  await dialog.getByLabel('Transaction type').getByText(kind, { exact: true }).click()
+  if (kind === 'Expense') await dialog.getByRole('button', { name: 'No place', exact: true }).click()
+  await dialog.getByLabel('Amount', { exact: true }).fill(amount)
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  if (kind !== 'Transfer') await dialog.getByRole('button', { name: 'Skip category', exact: true }).click()
+  return dialog
+}
+async function details(dialog: Locator): Promise<void> {
+  await dialog.getByRole('button', { name: 'Transaction details', exact: true }).click()
+}
+async function done(dialog: Locator): Promise<void> {
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
 test.describe('budget accounting', () => {
   test.describe.configure({ mode: 'serial' })
 
-  test('records exact income and expenses, persists JSONL and corrects transactions', async ({ app, vault }) => {
-    test.setTimeout(60_000)
+  test('manual release has no receipt lookup route or receipt settings', async ({ app }) => {
+    const response = await signedPost(app, SEEDED_MNEMONIC, '/api/budget/receipt', {})
+    expect(response.status()).toBe(404)
+    await openType(app, 'Settings', SETTINGS_TYPE)
+    await openNavigation(app)
+    await expect(app.locator('.settings-nav')).toBeVisible()
+    await expect(app.locator('.settings-nav')).not.toContainText('Budget receipts')
+  })
+
+  test('records income and uncategorized expenses, restores JSONL and edits safely', async ({ app, vault }) => {
+    test.setTimeout(90_000)
     await vault.writeData(storage, header)
     await app.reload()
     await openType(app, 'Budget', 'arxhub.budget')
-    const page = app.getByTestId('budget-page')
-
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Accounts', { exact: true }).click()
-    await page.getByRole('button', { name: 'New account', exact: true }).click()
+    await section(app, 'Accounts')
+    await app.getByRole('button', { name: 'New account', exact: true }).click()
     let dialog = app.getByRole('dialog', { name: 'New account', exact: true })
     await dialog.getByLabel('Name', { exact: true }).fill('Everyday')
     await dialog.getByLabel('Currency', { exact: true }).fill('RUB')
     await dialog.getByLabel('Opening balance', { exact: true }).fill('1000')
     await dialog.getByRole('button', { name: 'Save account', exact: true }).click()
     await expect(dialog).toBeHidden()
-
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Categories', { exact: true }).click()
-    for (const [name, kind] of [
-      ['Food', 'Expense'],
-      ['Salary', 'Income'],
-    ]) {
-      await page.getByRole('button', { name: 'New category', exact: true }).click()
-      dialog = app.getByRole('dialog', { name: 'New category', exact: true })
-      await dialog.getByLabel('Name', { exact: true }).fill(name)
-      await dialog.getByLabel('Category type').getByText(kind, { exact: true }).click()
-      await dialog.getByRole('button', { name: 'Save category', exact: true }).click()
-      await expect(dialog).toBeHidden()
-    }
-
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Places', { exact: true }).click()
-    await page.getByRole('button', { name: 'New place', exact: true }).click()
-    dialog = app.getByRole('dialog', { name: 'New place', exact: true })
-    await dialog.getByLabel('Name', { exact: true }).fill('Store')
-    await dialog.getByRole('button', { name: 'Save place', exact: true }).click()
-    await expect(dialog).toBeHidden()
-
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Overview', { exact: true }).click()
-    for (const [kind, amount, note] of [
+    await section(app, 'Overview')
+    for (const [kind, amount, title] of [
       ['Expense', '250,50', 'Lunch'],
-      ['Income', '2000', 'September pay'],
+      ['Income', '2000', 'Pay'],
     ]) {
-      await app.getByRole('button', { name: 'New purchase', exact: true }).click()
-      dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
-      await dialog.getByRole('button', { name: 'Transaction details', exact: false }).click()
-      await dialog.getByLabel('Transaction type').getByText(kind, { exact: true }).click()
-      await dialog.getByLabel('Amount', { exact: true }).fill(amount)
+      dialog = await newEntry(app, amount, kind)
+      await dialog.getByLabel('Title (optional)', { exact: true }).fill(title)
+      await details(dialog)
       await dialog.getByLabel('Date', { exact: true }).fill('2026-09-19')
-      await dialog.getByLabel('Note', { exact: true }).fill(note)
-      if (kind === 'Expense') {
-        await dialog.getByRole('button', { name: 'Place', exact: true }).click()
-        await app.getByRole('menuitem', { name: 'Store', exact: true }).click()
-      }
-      await dialog.getByRole('button', { name: kind === 'Expense' ? 'Save purchase' : 'Save income', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click()
       await expect(dialog).toBeHidden()
     }
     await showMonth(app, '2026-09')
-    const summary = page.getByTestId('budget-summary')
-    await expect(summary).toContainText('2,000.00')
-    await expect(summary).toContainText('250.50')
-    await expect(summary).toContainText('1,749.50')
-    await expect(summary).toContainText('2,749.50')
-
-    const lines: Array<{ type: string; amount?: number }> = (await vault.readData(storage))
+    const summary = app.getByTestId('budget-summary')
+    for (const amount of ['2,000.00', '250.50', '1,749.50', '2,749.50']) await expect(summary).toContainText(amount)
+    const lines = (await vault.readData(storage))
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line))
-    expect(lines[0]).toEqual({ type: 'budget', version: 2 })
+    expect(lines[0]).toEqual({ type: 'budget', version: 3 })
     expect(
       lines
         .filter((entry) => entry.type === 'transaction')
         .map((entry) => entry.amount)
-        .sort((a, b) => (a ?? 0) - (b ?? 0)),
+        .sort((a, b) => a - b),
     ).toEqual([25050, 200000])
-
+    expect(lines.filter((entry) => entry.type === 'transaction').every((entry) => entry.categoryId === null && entry.placeId === null)).toBe(
+      true,
+    )
     await app.reload()
     await openType(app, 'Budget', 'arxhub.budget')
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Accounts', { exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Remove Everyday', exact: true })).toBeDisabled()
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Transactions', { exact: true }).click()
     await showMonth(app, '2026-09')
-    await page.getByRole('button', { name: 'Edit Lunch transaction', exact: true }).click()
+    await app.getByTestId('budget-transactions').getByRole('button', { name: /Lunch/ }).click()
     dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
-    await dialog.getByRole('button', { name: 'Transaction details', exact: false }).click()
-    await dialog.getByLabel('Amount', { exact: true }).fill('0')
-    await dialog.getByRole('button', { name: 'Save transaction', exact: true }).click()
-    await expect(dialog.getByRole('alert')).toContainText('greater than zero')
-    await expect(dialog.getByLabel('Note', { exact: true })).toHaveValue('Lunch')
-    await dialog.getByLabel('Amount', { exact: true }).fill('275.50')
-    await dialog.getByRole('button', { name: 'Save transaction', exact: true }).click()
+    await dialog.getByLabel('Title (optional)', { exact: true }).fill('Lunch corrected')
+    await done(dialog)
+    await expect(app.getByTestId('budget-transactions')).toContainText('Lunch corrected')
+    await app
+      .getByTestId('budget-transactions')
+      .getByRole('button', { name: /Lunch corrected/ })
+      .click()
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    const confirm = app.getByRole('dialog', { name: 'Delete transaction?', exact: true })
+    await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByTestId('budget-transactions')).toContainText('275.50')
-
-    await page.getByRole('button', { name: 'Remove Lunch transaction', exact: true }).click()
-    dialog = app.getByRole('dialog', { name: 'Remove transaction?', exact: true })
-    await dialog.getByRole('button', { name: 'Remove transaction', exact: true }).click()
-    await expect(page.getByTestId('budget-transactions')).not.toContainText('Lunch')
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Overview', { exact: true }).click()
+    await expect(app.getByTestId('budget-transactions')).not.toContainText('Lunch corrected')
     await expect(summary).toContainText('3,000.00')
   })
 
-  test('captures a purchase with a place, receipt items, fiscal details, and a photo', async ({ app, vault }) => {
-    test.setTimeout(60_000)
-    await vault.writeData(storage, `${captureSeed}\n`)
-    await app.reload()
-    await openType(app, 'Budget', 'arxhub.budget')
-    const page = app.getByTestId('budget-page')
-    await app.context().grantPermissions(['geolocation'], { origin: new URL(app.url()).origin })
-    await app.context().setGeolocation({ latitude: 54.7104, longitude: 20.4522 })
-
-    await app.getByRole('button', { name: 'New purchase', exact: true }).click()
-    let dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
-    await expect(dialog.getByLabel('Amount', { exact: true })).toBeFocused()
-    await dialog.getByRole('button', { name: 'Add receipt or photo', exact: true }).click()
-    await app.evaluate(() => Object.defineProperty(globalThis, 'BarcodeDetector', { configurable: true, value: undefined }))
-    await dialog.getByLabel('Scan receipt QR from photo').setInputFiles({
-      name: 'budget-fiscal-qr.png',
-      mimeType: 'image/png',
-      buffer: fiscalQrPng,
-    })
-    let preview = dialog.getByLabel('Receipt preview')
-    await expect(preview).toContainText('123.45')
-    await expect(dialog.getByLabel('FN', { exact: true })).toHaveValue('8710000100000001')
-    await preview.getByRole('button', { name: 'Get receipt details', exact: true }).click()
-    await expect(dialog.getByRole('alert')).toContainText('not configured')
-    await expect(preview).toContainText('123.45')
-    await dialog.getByLabel('FN', { exact: true }).fill('')
-    await expect(preview).toBeHidden()
-
-    const receipt = {
-      receipt: {
-        dateTime: '2026-09-19T12:34',
-        fiscalDriveNumber: '1234567890123456',
-        fiscalDocumentNumber: 123,
-        fiscalSign: 456,
-        totalSum: 1000,
-        operationType: 1,
-        retailPlace: 'Corner market',
-        retailPlaceAddress: 'Market Street 1',
-        items: [{ name: 'Bread', quantity: 1, price: 1000, sum: 1000 }],
-      },
-    }
-    await dialog.getByLabel('Import receipt JSON').setInputFiles({
-      name: 'receipt.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(receipt)),
-    })
-    preview = dialog.getByLabel('Receipt preview')
-    await expect(preview).toContainText('Corner market')
-    await expect(preview).toContainText('Bread')
-    await preview.getByRole('button', { name: 'Use receipt', exact: true }).click()
-
-    const fiscalNumber = dialog.getByLabel('FN', { exact: true })
-    await fiscalNumber.fill('9')
-    await expect(fiscalNumber).toHaveValue('9')
-    await fiscalNumber.fill('9999999999999999')
-    await dialog.getByRole('button', { name: 'Save purchase', exact: true }).click()
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('alert')).toContainText('Review and use the changed fiscal details')
-    await expect(dialog.getByRole('status')).toContainText('not applied yet')
-    await dialog.getByRole('button', { name: 'Review fiscal details', exact: true }).click()
-    preview = dialog.getByLabel('Receipt preview')
-    await expect(preview).toContainText('FN 9999999999999999')
-    await preview.getByRole('button', { name: 'Use receipt', exact: true }).click()
-    await expect(dialog.getByText('These fiscal changes are not applied yet.')).toBeHidden()
-
-    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('10.00')
-    await dialog.getByRole('button', { name: 'Transaction details', exact: false }).click()
-    await expect(dialog.getByLabel('Note', { exact: true })).toHaveValue('Corner market')
-    await dialog.getByLabel('Amount', { exact: true }).fill('12')
-    await expect(dialog.getByRole('status')).toContainText('Items add up to')
-    await dialog.getByLabel('Amount', { exact: true }).fill('10')
-
-    await expect(dialog.getByLabel('New place name')).toHaveValue('Corner market')
-    await dialog.getByRole('button', { name: 'Save place', exact: true }).click()
-    await expect(dialog.getByRole('button', { name: 'Place', exact: true })).toContainText('Corner market')
-
-    await expect(dialog).toContainText('budget-fiscal-qr.png')
-    await dialog.getByRole('button', { name: 'Save purchase', exact: true }).click()
-    await expect(dialog).toBeHidden()
-
-    const records: Array<Record<string, unknown>> = (await vault.readData(storage))
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line))
-    const transaction = records.find((entry) => entry.type === 'transaction')
-    expect(transaction).toMatchObject({
+  test('manual photo and items work, and legacy fiscal details survive editing', async ({ app, vault }) => {
+    test.setTimeout(90_000)
+    const legacy = {
+      type: 'transaction',
+      id: 'legacy',
+      accountId: 'rub',
+      categoryId: 'food',
       kind: 'expense',
       amount: 1000,
       date: '2026-09-19',
       note: 'Corner market',
+      placeId: null,
+      items: [{ id: 'bread', name: 'Bread', quantity: '1', unitPrice: 1200, total: 1000 }],
+      attachments: [],
+      fiscalReceipt: { fn: '1234567890123456', fd: '123', fp: '456', issuedAt: '2026-09-19T12:34', total: 1000, operation: 1 },
+    }
+    await vault.writeData(storage, `${captureSeed}\n${JSON.stringify(legacy)}\n`)
+    await app.reload()
+    await openType(app, 'Budget', 'arxhub.budget')
+    await showMonth(app, '2026-09')
+    await app
+      .getByTestId('budget-transactions')
+      .getByRole('button', { name: /Corner market/ })
+      .click()
+    let dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
+    await details(dialog)
+    await expect(dialog.getByRole('button', { name: 'Scan receipt QR from photo' })).toHaveCount(0)
+    await expect(dialog.getByLabel('Import receipt JSON')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Remove fiscal details' })).toBeVisible()
+    await dialog.getByLabel('Note', { exact: true }).fill('Corner market edited')
+    await done(dialog)
+    let records = (await vault.readData(storage))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(records.find((entry) => entry.id === 'legacy')).toMatchObject({
+      note: 'Corner market edited',
+      items: legacy.items,
+      fiscalReceipt: legacy.fiscalReceipt,
+    })
+    const receiptRequests: string[] = []
+    app.on('request', (request) => {
+      if (request.url().includes('/api/budget/receipt')) receiptRequests.push(request.url())
+    })
+    dialog = await newEntry(app, '10')
+    await dialog.getByLabel('Title (optional)', { exact: true }).fill('Manual purchase')
+    await details(dialog)
+    await dialog.getByLabel('Date', { exact: true }).fill('2026-09-19')
+    await dialog.getByLabel('Choose receipt photo').setInputFiles({ name: 'receipt-photo.png', mimeType: 'image/png', buffer: receiptPhotoPng })
+    await expect(dialog).toContainText('receipt-photo.png')
+    await dialog.getByRole('button', { name: 'Add item', exact: true }).click()
+    await dialog.getByLabel('Item 1').getByLabel('Name').fill('Bread')
+    await dialog.getByLabel('Item 1').getByLabel('Unit price').fill('10')
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    expect(receiptRequests).toEqual([])
+    records = (await vault.readData(storage))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    expect(records.find((entry) => entry.title === 'Manual purchase')).toMatchObject({
+      amount: 1000,
       items: [{ name: 'Bread', quantity: '1', unitPrice: 1000, total: 1000 }],
-      fiscalReceipt: { fn: '9999999999999999', fd: '123', fp: '456', total: 1000, operation: 1 },
+      fiscalReceipt: null,
+      attachments: [expect.objectContaining({ name: 'receipt-photo.png', mimeType: 'image/png' })],
     })
-    expect(transaction?.placeId).toBeTruthy()
-    expect(transaction?.attachments).toEqual([expect.objectContaining({ name: 'budget-fiscal-qr.png', mimeType: 'image/png' })])
-
-    await app.getByRole('button', { name: 'New purchase', exact: true }).click()
-    dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
-    await expect(dialog.getByLabel('Amount', { exact: true })).toBeFocused()
-    await dialog.getByRole('button', { name: 'Transaction details', exact: false }).click()
-    const today = await app.evaluate(() => {
-      const value = new Date()
-      return `${value.getFullYear().toString().padStart(4, '0')}-${(value.getMonth() + 1).toString().padStart(2, '0')}-${value.getDate().toString().padStart(2, '0')}`
-    })
-    await expect(dialog.getByRole('button', { name: 'Account', exact: true })).toContainText('Everyday')
-    await expect(dialog.getByRole('button', { name: 'Category', exact: true })).toContainText('Food')
-    await expect(dialog.getByLabel('Date', { exact: true })).toHaveValue(today)
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-
-    await page.getByRole('navigation', { name: 'Budget sections' }).getByText('Places', { exact: true }).click()
-    await expect(page).toContainText('Corner market')
-    await expect(page.getByRole('button', { name: 'Remove Corner market', exact: true })).toBeDisabled()
+    await app.reload()
+    await openType(app, 'Budget', 'arxhub.budget')
+    await showMonth(app, '2026-09')
+    await app
+      .getByTestId('budget-transactions')
+      .getByRole('button', { name: /Manual purchase/ })
+      .click()
+    dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
+    await details(dialog)
+    await dialog.getByRole('button', { name: 'View receipt-photo.png' }).click()
+    await expect(app.locator('img.large-preview[alt="receipt-photo.png"]')).toBeVisible()
   })
 
-  test('an unreadable budget remains intact and can be retried after recovery', async ({ app, vault }) => {
+  test('an unreadable budget remains intact and can be retried', async ({ app, vault }) => {
     const broken = `${header}{"type":"transaction"\n`
     await vault.writeData(storage, broken)
     await app.reload()
@@ -260,10 +221,252 @@ test.describe('budget accounting', () => {
     const page = app.getByTestId('budget-page')
     await expect(page.getByRole('alert')).toContainText('line 2')
     expect(await vault.readData(storage)).toBe(broken)
-    await expect(app.getByRole('button', { name: 'New purchase', exact: true })).toHaveCount(0)
+    await expect(app.getByRole('button', { name: 'New transaction', exact: true })).toHaveCount(0)
     await vault.writeData(storage, header)
     await page.getByRole('button', { name: 'Retry', exact: true }).click()
-    await expect(page.getByTestId('budget-summary')).toBeVisible()
-    await expect(page.getByTestId('budget-summary')).toContainText('No activity in this month')
+    await expect(page.getByTestId('budget-summary')).toContainText('Create an account')
   })
+})
+
+test('integrated review and entry preserve context, keyboard and money', async ({ app, vault }, info) => {
+  test.setTimeout(90_000)
+  const now = new Date()
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const date = `${month}-02`
+  await vault.writeData(
+    storage,
+    `${captureSeed}\n${JSON.stringify({ type: 'transaction', id: 'old', accountId: 'rub', categoryId: 'food', kind: 'expense', amount: 12550, date, note: 'Groceries', placeId: null, items: [], attachments: [], fiscalReceipt: null })}\n`,
+  )
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  const summary = app.getByTestId('budget-summary')
+  await expect(summary).toContainText('125.50')
+  await summary.getByRole('button', { name: /Expenses/ }).click()
+  await expect(summary).toContainText('Expense statistics')
+  await summary.getByRole('button', { name: /Food/ }).click()
+  await expect(app.getByTestId('budget-transactions')).toContainText('Groceries')
+  await expect(app.getByTestId('budget-page').locator('input[type="month"]')).toHaveCount((await isMobileFrame(app)) ? 0 : 1)
+  await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(summary).toContainText('Expense statistics')
+  await summary.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(app.getByTestId('budget-transactions')).toBeVisible()
+  const artifact = `../issue-board/evidence/budget-integrated/${info.project.name}`
+  await app.screenshot({ path: `${artifact}-overview-light.png` })
+  await app.getByRole('button', { name: 'New transaction', exact: true }).click()
+  const dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
+  await dialog.getByRole('button', { name: 'No place', exact: true }).click()
+  await expect(dialog.getByLabel('Amount', { exact: true })).toBeVisible()
+  if (await isMobileFrame(app)) {
+    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveAttribute('inputmode', 'none')
+    for (const digit of ['1', '2', '5']) await dialog.getByRole('button', { name: digit, exact: true }).click()
+    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('125')
+  } else {
+    await dialog.getByLabel('Amount', { exact: true }).fill('125')
+  }
+  await app.screenshot({ path: `${artifact}-amount-light.png` })
+  await dialog.getByRole('button', { name: 'Calculator', exact: true }).click()
+  await dialog.getByLabel('Calculator', { exact: true }).fill('0.1+0.2')
+  await dialog.getByRole('button', { name: '=', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Use result', exact: true }).click()
+  await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('0.30')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Skip category', exact: true }).click()
+  await dialog.getByLabel('Title (optional)', { exact: true }).fill('Exact decimal')
+  if (await isMobileFrame(app)) {
+    await app.evaluate(() => history.back())
+    await expect(dialog.getByRole('button', { name: 'Skip category', exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Skip category', exact: true }).click()
+    await expect(dialog.getByLabel('Title (optional)', { exact: true })).toHaveValue('Exact decimal')
+  }
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  const records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(records.find((entry) => entry.title === 'Exact decimal')).toMatchObject({ amount: 30, categoryId: null, placeId: null })
+  await expect(app.getByTestId('budget-transactions')).toContainText('Exact decimal')
+  await app.evaluate(() => {
+    document.documentElement.setAttribute('data-theme', 'dark')
+    document.documentElement.style.colorScheme = 'dark'
+  })
+  await app.screenshot({ path: `${artifact}-overview-dark.png` })
+  if (!(await isMobileFrame(app))) {
+    await app.setViewportSize({ width: 640, height: 800 })
+    await expect(app.getByTestId('budget-page')).toBeVisible()
+    expect(await app.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await app.screenshot({ path: `${artifact}-overview-narrow-dark.png` })
+  }
+})
+
+test('cancel restores an unconfirmed amount and fiscal unlink requires confirmation', async ({ app, vault }) => {
+  const legacy = {
+    type: 'transaction',
+    id: 'receipt',
+    accountId: 'rub',
+    categoryId: 'food',
+    kind: 'expense',
+    amount: 1000,
+    date: '2026-09-19',
+    note: 'Protected receipt',
+    placeId: null,
+    items: [],
+    attachments: [],
+    fiscalReceipt: { fn: '1234567890123456', fd: '123', fp: '456', issuedAt: '2026-09-19T12:34', total: 1000, operation: 1 },
+  }
+  await vault.writeData(storage, `${captureSeed}\n${JSON.stringify(legacy)}\n`)
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  await showMonth(app, '2026-09')
+  await app
+    .getByTestId('budget-transactions')
+    .getByRole('button', { name: /Protected receipt/ })
+    .click()
+  const dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
+  await dialog.getByRole('button', { name: /10.00/ }).click()
+  if (await isMobileFrame(app)) {
+    await dialog.getByRole('button', { name: '2', exact: true }).click()
+    await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('2')
+    await dialog.getByTestId('sheet-close').click()
+  } else {
+    await dialog.getByLabel('Amount', { exact: true }).fill('2')
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  }
+  await expect(dialog).toBeHidden()
+  let records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(records.find((entry) => entry.id === 'receipt').amount).toBe(1000)
+  await app
+    .getByTestId('budget-transactions')
+    .getByRole('button', { name: /Protected receipt/ })
+    .click()
+  await details(dialog)
+  await dialog.getByRole('button', { name: 'Remove fiscal details', exact: true }).click()
+  const confirm = app.getByRole('dialog', { name: 'Remove fiscal details', exact: true })
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await done(dialog)
+  records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(records.find((entry) => entry.id === 'receipt').fiscalReceipt).toEqual(legacy.fiscalReceipt)
+})
+
+test('discard after a conflicting autosave cannot write a hidden draft', async ({ app, vault }) => {
+  const legacy = {
+    type: 'transaction',
+    id: 'conflict',
+    accountId: 'rub',
+    categoryId: 'food',
+    kind: 'expense',
+    amount: 1000,
+    date: '2026-09-19',
+    note: 'Concurrent purchase',
+    placeId: null,
+    items: [],
+    attachments: [],
+    fiscalReceipt: null,
+  }
+  await vault.writeData(storage, `${captureSeed}\n${JSON.stringify(legacy)}\n`)
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  await showMonth(app, '2026-09')
+  await app
+    .getByTestId('budget-transactions')
+    .getByRole('button', { name: /Concurrent purchase/ })
+    .click()
+  const dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
+  await vault.writeData(storage, `${captureSeed}\n${JSON.stringify({ ...legacy, note: 'Remote purchase' })}\n`)
+  await dialog.getByLabel('Title (optional)', { exact: true }).fill('Local edit')
+  await expect(dialog.getByRole('alert')).toContainText('changed elsewhere')
+  await dialog.getByLabel('Title (optional)', { exact: true }).fill('Discard me')
+  await dialog.getByRole('button', { name: 'Discard unsaved changes', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  // Wait past the editor debounce to detect a hidden write after dismissal.
+  await app.waitForTimeout(650)
+  const records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(records.find((entry) => entry.id === 'conflict')).toMatchObject({ note: 'Remote purchase' })
+  expect(records.find((entry) => entry.id === 'conflict').title).not.toBe('Discard me')
+})
+
+test('transfer stays out of spending and an edited transaction can be duplicated', async ({ app, vault }) => {
+  const seed = `${captureSeed}\n${JSON.stringify({ type: 'account', id: 'savings', name: 'Savings', currency: 'RUB', openingBalance: 0 })}\n`
+  await vault.writeData(storage, seed)
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  let dialog = await newEntry(app, '100', 'Transfer')
+  await dialog.getByRole('button', { name: 'Choose account', exact: true }).click()
+  await app.getByRole('menuitem', { name: 'Savings', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  let records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(records.filter((entry) => entry.type === 'transaction')).toMatchObject([
+    { kind: 'transfer', accountId: 'rub', toAccountId: 'savings', amount: 10000 },
+  ])
+  await expect(app.getByTestId('budget-summary').getByRole('button', { name: /Expenses/ })).toContainText('0.00')
+  await app
+    .getByTestId('budget-transactions')
+    .getByRole('button', { name: /Transfer/ })
+    .click()
+  dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
+  await dialog.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  const transactions = records.filter((entry) => entry.type === 'transaction')
+  expect(transactions).toHaveLength(2)
+  expect(transactions[0].id).not.toBe(transactions[1].id)
+  expect(transactions.every((entry) => entry.kind === 'transfer' && entry.amount === 10000)).toBe(true)
+})
+
+test('place-first remembers a new place category for the next purchase', async ({ app, vault }, info) => {
+  await app.context().grantPermissions(['geolocation'])
+  await app.context().setGeolocation({ latitude: 54.71, longitude: 20.45, accuracy: 10 })
+  await vault.writeData(storage, `${captureSeed}\n`)
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  await app.getByRole('button', { name: 'New transaction', exact: true }).click()
+  let dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
+  await expect(dialog.getByText('Where did you buy it?', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Add place', exact: true }).click()
+  await dialog.getByLabel('New place name', { exact: true }).fill('Corner shop')
+  await expect(dialog.getByText('Locating…', { exact: true })).toBeHidden()
+  await dialog.getByRole('button', { name: 'Save place', exact: true }).click()
+  await expect(dialog.getByText('Category for Corner shop', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Food', exact: true }).click()
+  await dialog.getByLabel('Amount', { exact: true }).fill('19.50')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await app.reload()
+  await app.getByRole('button', { name: 'New transaction', exact: true }).click()
+  dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
+  await app.screenshot({ path: `../issue-board/evidence/budget-integrated/${info.project.name}-place-first.png` })
+  await expect(dialog.getByRole('button', { name: 'Recognized Corner shop nearby.', exact: true })).toBeVisible()
+  await expect(dialog.getByLabel('Amount', { exact: true })).toBeHidden()
+  await dialog.getByRole('button', { name: 'Recognized Corner shop nearby.', exact: true }).click()
+  await expect(dialog.getByLabel('Amount', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Corner shop · Food', exact: true })).toBeVisible()
+  await dialog.getByLabel('Amount', { exact: true }).fill('10')
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(dialog.getByLabel('Title (optional)', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  const rows = (await vault.readData(storage)).trim().split('\n').map((line) => JSON.parse(line))
+  const place = rows.find((row) => row.type === 'place' && row.name === 'Corner shop')
+  expect(place.categoryId).toBe('food')
+  expect(place.latitude).toBe(54.71)
+  expect(place.longitude).toBe(20.45)
+  expect(rows.filter((row) => row.type === 'transaction' && row.placeId === place.id && row.categoryId === 'food')).toHaveLength(2)
 })

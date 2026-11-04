@@ -1,9 +1,13 @@
+import { DEFAULT_ACCOUNT_APPEARANCE, DEFAULT_CATEGORY_APPEARANCE } from '../appearance'
 import { describe, expect, test } from 'vitest'
 import type { BudgetData, BudgetTransaction } from '../model'
 import { budgetMonths } from '../months'
 
 const transaction = (value: Pick<BudgetTransaction, 'id' | 'accountId' | 'kind' | 'amount' | 'date'>): BudgetTransaction => ({
   categoryId: 'food',
+  title: '',
+  time: null,
+  toAccountId: null,
   note: '',
   placeId: null,
   items: [],
@@ -13,12 +17,12 @@ const transaction = (value: Pick<BudgetTransaction, 'id' | 'accountId' | 'kind' 
 })
 
 const data = (transactions: BudgetTransaction[]): BudgetData => ({
-  version: 2,
+  version: 3,
   accounts: [
-    { id: 'rub', name: 'Cash', currency: 'RUB', openingBalance: 0 },
-    { id: 'usd', name: 'Card', currency: 'USD', openingBalance: 0 },
+    { ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'rub', name: 'Cash', currency: 'RUB', openingBalance: 0 },
+    { ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'usd', name: 'Card', currency: 'USD', openingBalance: 0 },
   ],
-  categories: [{ id: 'food', name: 'Food', kind: 'expense' }],
+  categories: [{ ...DEFAULT_CATEGORY_APPEARANCE, id: 'food', name: 'Food' }],
   places: [],
   transactions,
 })

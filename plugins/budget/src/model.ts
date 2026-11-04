@@ -1,23 +1,31 @@
 import { validation } from '@arxhub/errors'
+import { BUDGET_ICONS, BUDGET_TONES, DEFAULT_ACCOUNT_APPEARANCE, DEFAULT_CATEGORY_APPEARANCE } from './appearance'
 import { validateQuantity } from './items'
 import { currencyDigits } from './money'
 
-export type TransactionKind = 'income' | 'expense'
+export type TransactionKind = 'income' | 'expense' | 'transfer'
 
 export interface BudgetAccount {
   id: string
   name: string
   currency: string
   openingBalance: number
+  icon: string
+  tone: string
+  order: number
+  includeInBalance: boolean
 }
 
 export interface BudgetCategory {
   id: string
   name: string
-  kind: TransactionKind
+  icon: string
+  tone: string
+  order: number
 }
 
 export interface BudgetPlace {
+  categoryId: string | null
   id: string
   name: string
   latitude: number | null
@@ -52,11 +60,14 @@ export interface FiscalReceipt {
 export interface BudgetTransaction {
   id: string
   accountId: string
-  categoryId: string
+  categoryId: string | null
   kind: TransactionKind
   amount: number
   date: string
   note: string
+  title: string
+  time: string | null
+  toAccountId: string | null
   placeId: string | null
   items: BudgetItem[]
   attachments: BudgetAttachment[]
@@ -64,7 +75,7 @@ export interface BudgetTransaction {
 }
 
 export interface BudgetData {
-  version: 2
+  version: 3
   accounts: BudgetAccount[]
   categories: BudgetCategory[]
   places: BudgetPlace[]
@@ -79,7 +90,7 @@ export interface MonthlyTotal {
 }
 
 export interface CategoryTotal {
-  categoryId: string
+  categoryId: string | null
   currency: string
   amount: number
 }
@@ -89,7 +100,7 @@ export const MAX_BUDGET_ATTACHMENT_SIZE = 10 * 1024 * 1024
 export const MAX_FISCAL_TOTAL = 281_474_976_710_655
 
 type JsonObject = Record<string, unknown>
-type BudgetFileVersion = 1 | 2
+type BudgetFileVersion = 1 | 2 | 3
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH = /^(\d{4})-(\d{2})$/
@@ -145,7 +156,7 @@ function nonNegativeMoney(value: unknown, field: string, context: string): numbe
 }
 
 function transactionKind(value: unknown, context: string): TransactionKind {
-  if (value !== 'income' && value !== 'expense') fail(context, 'field "kind" must be "income" or "expense"')
+  if (value !== 'income' && value !== 'expense' && value !== 'transfer') fail(context, 'field "kind" must be "income" or "expense"')
   return value
 }
 
@@ -194,28 +205,45 @@ function validLocalDateTime(value: unknown, context: string): string {
   return dateTime
 }
 
-function accountFrom(value: unknown, context: string, tagged: boolean): BudgetAccount {
-  const object = objectWithKeys(
-    value,
-    tagged ? ['type', 'id', 'name', 'currency', 'openingBalance'] : ['id', 'name', 'currency', 'openingBalance'],
-    context,
-  )
+function validTime(value: unknown, context: string): string | null {
+  if (value === null) return null
+  const time = stringField(value, 'time', context)
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail(context, 'time must be HH:mm or null')
+  return time
+}
+
+function appearanceFrom(object: JsonObject, context: string) {
+  const icon = stringField(object.icon, 'icon', context)
+  const tone = stringField(object.tone, 'tone', context)
+  if (!(BUDGET_ICONS as readonly string[]).includes(icon)) fail(context, 'unknown icon')
+  if (!(BUDGET_TONES as readonly string[]).includes(tone)) fail(context, 'unknown tone')
+  return { icon, tone, order: safeInteger(object.order, 'order', context) }
+}
+
+function accountFrom(value: unknown, context: string, tagged: boolean, version: BudgetFileVersion): BudgetAccount {
+  const fields = ['id', 'name', 'currency', 'openingBalance', ...(version === 3 ? ['icon', 'tone', 'order', 'includeInBalance'] : [])]
+  const object = objectWithKeys(value, tagged ? ['type', ...fields] : fields, context)
+  if (version === 3 && typeof object.includeInBalance !== 'boolean') fail(context, 'includeInBalance must be boolean')
   if (tagged && object.type !== 'account') fail(context, 'expected an account record')
   return {
     id: identifier(object.id, 'id', context),
     name: displayName(object.name, 'name', context),
     currency: validCurrency(object.currency, context),
     openingBalance: safeInteger(object.openingBalance, 'openingBalance', context),
+    ...(version === 3 ? appearanceFrom(object, context) : DEFAULT_ACCOUNT_APPEARANCE),
+    includeInBalance: version === 3 ? (object.includeInBalance as boolean) : true,
   }
 }
 
-function categoryFrom(value: unknown, context: string, tagged: boolean): BudgetCategory {
-  const object = objectWithKeys(value, tagged ? ['type', 'id', 'name', 'kind'] : ['id', 'name', 'kind'], context)
+function categoryFrom(value: unknown, context: string, tagged: boolean, version: BudgetFileVersion): BudgetCategory {
+  const fields = ['id', 'name', ...(version === 3 ? ['icon', 'tone', 'order'] : ['kind'])]
+  const object = objectWithKeys(value, tagged ? ['type', ...fields] : fields, context)
+  if (version !== 3 && object.kind !== 'income' && object.kind !== 'expense') fail(context, 'invalid legacy category kind')
   if (tagged && object.type !== 'category') fail(context, 'expected a category record')
   return {
     id: identifier(object.id, 'id', context),
     name: displayName(object.name, 'name', context),
-    kind: transactionKind(object.kind, context),
+    ...(version === 3 ? appearanceFrom(object, context) : DEFAULT_CATEGORY_APPEARANCE),
   }
 }
 
@@ -227,17 +255,20 @@ function coordinate(value: unknown, field: 'latitude' | 'longitude', context: st
   return value
 }
 
-function placeFrom(value: unknown, context: string, tagged: boolean): BudgetPlace {
-  const object = objectWithKeys(
-    value,
-    tagged ? ['type', 'id', 'name', 'latitude', 'longitude'] : ['id', 'name', 'latitude', 'longitude'],
-    context,
-  )
+function placeFrom(value: unknown, context: string, tagged: boolean, version: BudgetFileVersion): BudgetPlace {
+  const fields = ['id', 'name', 'latitude', 'longitude', ...(version === 3 ? ['categoryId'] : [])]
+  const object = objectWithKeys(value, tagged ? ['type', ...fields] : fields, context)
   if (tagged && object.type !== 'place') fail(context, 'expected a place record')
   const latitude = coordinate(object.latitude, 'latitude', context)
   const longitude = coordinate(object.longitude, 'longitude', context)
   if ((latitude === null) !== (longitude === null)) fail(context, 'latitude and longitude must either both be coordinates or both be null')
-  return { id: identifier(object.id, 'id', context), name: displayName(object.name, 'name', context), latitude, longitude }
+  return {
+    id: identifier(object.id, 'id', context),
+    name: displayName(object.name, 'name', context),
+    latitude,
+    longitude,
+    categoryId: version !== 3 || object.categoryId === null ? null : identifier(object.categoryId, 'categoryId', context),
+  }
 }
 
 function itemFrom(value: unknown, context: string): BudgetItem {
@@ -314,12 +345,15 @@ function uniqueById<T extends { id: string }>(values: T[], label: string, contex
 
 function transactionFrom(value: unknown, context: string, tagged: boolean, version: BudgetFileVersion): BudgetTransaction {
   const common = ['id', 'accountId', 'categoryId', 'kind', 'amount', 'date', 'note']
-  const fields = version === 1 ? common : [...common, 'placeId', 'items', 'attachments', 'fiscalReceipt']
+  const fields =
+    version === 1
+      ? common
+      : [...common, 'placeId', 'items', 'attachments', 'fiscalReceipt', ...(version === 3 ? ['title', 'time', 'toAccountId'] : [])]
   const object = objectWithKeys(value, tagged ? ['type', ...fields] : fields, context)
   if (tagged && object.type !== 'transaction') fail(context, 'expected a transaction record')
   let items: BudgetItem[] = []
   let attachments: BudgetAttachment[] = []
-  if (version === 2) {
+  if (version !== 1) {
     if (!Array.isArray(object.items)) fail(context, 'field "items" must be an array')
     if (!Array.isArray(object.attachments)) fail(context, 'field "attachments" must be an array')
     items = object.items.map((item, index) => itemFrom(item, `${context} item ${index + 1}`))
@@ -330,7 +364,10 @@ function transactionFrom(value: unknown, context: string, tagged: boolean, versi
   return {
     id: identifier(object.id, 'id', context),
     accountId: identifier(object.accountId, 'accountId', context),
-    categoryId: identifier(object.categoryId, 'categoryId', context),
+    categoryId: version === 3 && object.categoryId === null ? null : identifier(object.categoryId, 'categoryId', context),
+    title: version === 3 ? stringField(object.title, 'title', context) : '',
+    time: version === 3 ? validTime(object.time, context) : null,
+    toAccountId: version !== 3 || object.toAccountId === null ? null : identifier(object.toAccountId, 'toAccountId', context),
     kind: transactionKind(object.kind, context),
     amount: positiveMoney(object.amount, 'amount', context),
     date: validDate(object.date, context),
@@ -346,16 +383,25 @@ function validateReferences(data: BudgetData, context: string | ((transaction: B
   const accounts = uniqueById(data.accounts, 'account', 'budget data')
   const categories = uniqueById(data.categories, 'category', 'budget data')
   const places = uniqueById(data.places, 'place', 'budget data')
+  for (const place of places.values()) {
+    if (place.categoryId !== null && !categories.has(place.categoryId))
+      fail('budget data', `place "${place.id}" references missing category "${place.categoryId}"`)
+  }
   uniqueById(data.transactions, 'transaction', 'budget data')
   const fiscalReceipts = new Map<string, string>()
   for (const transaction of data.transactions) {
     const transactionContext = typeof context === 'string' ? context : context(transaction)
     const account = accounts.get(transaction.accountId)
     if (!account) fail(transactionContext, `transaction "${transaction.id}" references missing account "${transaction.accountId}"`)
-    const category = categories.get(transaction.categoryId)
-    if (!category) fail(transactionContext, `transaction "${transaction.id}" references missing category "${transaction.categoryId}"`)
-    if (category.kind !== transaction.kind)
-      fail(transactionContext, `transaction "${transaction.id}" kind does not match category "${transaction.categoryId}"`)
+    if (transaction.categoryId !== null && !categories.has(transaction.categoryId))
+      fail(transactionContext, `missing category "${transaction.categoryId}"`)
+    if (transaction.kind === 'transfer') {
+      const destination = transaction.toAccountId === null ? undefined : accounts.get(transaction.toAccountId)
+      if (!destination || destination.id === account.id || destination.currency !== account.currency)
+        fail(transactionContext, 'transfer requires different accounts in the same currency')
+      if (transaction.fiscalReceipt !== null || transaction.placeId !== null || transaction.items.length || transaction.attachments.length)
+        fail(transactionContext, 'transfer cannot contain purchase details')
+    } else if (transaction.toAccountId !== null) fail(transactionContext, 'only transfers have a destination account')
     if (transaction.placeId !== null && !places.has(transaction.placeId)) {
       fail(transactionContext, `transaction "${transaction.id}" references missing place "${transaction.placeId}"`)
     }
@@ -402,12 +448,17 @@ function validateAggregateSafety(data: BudgetData, context: string | ((transacti
     for (const item of transaction.items) itemTotal = checkedAdd(itemTotal, item.total, `${transactionContext} item total`)
     const balance = balances.get(account.id) ?? 0n
     balances.set(account.id, balance + (transaction.kind === 'income' ? BigInt(transaction.amount) : -BigInt(transaction.amount)))
+    if (transaction.kind === 'transfer') {
+      const destination = transaction.toAccountId!
+      balances.set(destination, (balances.get(destination) ?? 0n) + BigInt(transaction.amount))
+      continue
+    }
     const month = transaction.date.slice(0, 7)
     const monthlyKey = `${month}\0${account.currency}`
     const target = transaction.kind === 'income' ? monthlyIncome : monthlyExpense
     target.set(monthlyKey, checkedAdd(target.get(monthlyKey) ?? 0, transaction.amount, `${transactionContext} monthly total`))
     checkedAdd(monthlyIncome.get(monthlyKey) ?? 0, -(monthlyExpense.get(monthlyKey) ?? 0), `${transactionContext} monthly balance`)
-    const categoryKey = `${month}\0${transaction.categoryId}\0${account.currency}`
+    const categoryKey = JSON.stringify([month, transaction.kind, transaction.categoryId, account.currency])
     categoryAmounts.set(
       categoryKey,
       checkedAdd(categoryAmounts.get(categoryKey) ?? 0, transaction.amount, `${transactionContext} category total`),
@@ -418,13 +469,13 @@ function validateAggregateSafety(data: BudgetData, context: string | ((transacti
 }
 
 export function emptyBudget(): BudgetData {
-  return { version: 2, accounts: [], categories: [], places: [], transactions: [] }
+  return { version: 3, accounts: [], categories: [], places: [], transactions: [] }
 }
 
 export function validateBudget(value: unknown): BudgetData {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) fail('budget data', 'expected an object')
   const version = (value as JsonObject).version
-  if (version !== 1 && version !== 2) fail('budget data', 'unsupported version')
+  if (version !== 1 && version !== 2 && version !== 3) fail('budget data', 'unsupported version')
   const object = objectWithKeys(
     value,
     version === 1 ? ['version', 'accounts', 'categories', 'transactions'] : ['version', 'accounts', 'categories', 'places', 'transactions'],
@@ -432,13 +483,14 @@ export function validateBudget(value: unknown): BudgetData {
   )
   if (!Array.isArray(object.accounts)) fail('budget data', 'field "accounts" must be an array')
   if (!Array.isArray(object.categories)) fail('budget data', 'field "categories" must be an array')
-  if (version === 2 && !Array.isArray(object.places)) fail('budget data', 'field "places" must be an array')
+  if (version !== 1 && !Array.isArray(object.places)) fail('budget data', 'field "places" must be an array')
   if (!Array.isArray(object.transactions)) fail('budget data', 'field "transactions" must be an array')
   const data: BudgetData = {
-    version: 2,
-    accounts: object.accounts.map((item, index) => accountFrom(item, `budget account ${index + 1}`, false)),
-    categories: object.categories.map((item, index) => categoryFrom(item, `budget category ${index + 1}`, false)),
-    places: version === 1 ? [] : (object.places as unknown[]).map((item, index) => placeFrom(item, `budget place ${index + 1}`, false)),
+    version: 3,
+    accounts: object.accounts.map((item, index) => accountFrom(item, `budget account ${index + 1}`, false, version)),
+    categories: object.categories.map((item, index) => categoryFrom(item, `budget category ${index + 1}`, false, version)),
+    places:
+      version === 1 ? [] : (object.places as unknown[]).map((item, index) => placeFrom(item, `budget place ${index + 1}`, false, version)),
     transactions: object.transactions.map((item, index) => transactionFrom(item, `budget transaction ${index + 1}`, false, version)),
   }
   validateReferences(data, 'budget data')
@@ -467,7 +519,7 @@ export function parseBudget(text: string): BudgetData {
   const normalized = lines.map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line))
   const header = objectWithKeys(parseLine(normalized[0], 1), ['type', 'version'], 'budget JSONL at line 1')
   if (header.type !== 'budget') fail('budget JSONL at line 1', 'expected a budget header')
-  if (header.version !== 1 && header.version !== 2) fail('budget JSONL at line 1', 'unsupported version')
+  if (header.version !== 1 && header.version !== 2 && header.version !== 3) fail('budget JSONL at line 1', 'unsupported version')
   const version = header.version
   const data = emptyBudget()
   const lineByTransaction = new Map<string, number>()
@@ -477,17 +529,17 @@ export function parseBudget(text: string): BudgetData {
     const object = parseLine(normalized[index], lineNumber)
     const context = `budget JSONL at line ${lineNumber}`
     if (object.type === 'account') {
-      const account = accountFrom(object, context, true)
+      const account = accountFrom(object, context, true, version)
       if (ids.account.has(account.id)) fail(context, `duplicate account id "${account.id}"`)
       ids.account.add(account.id)
       data.accounts.push(account)
     } else if (object.type === 'category') {
-      const category = categoryFrom(object, context, true)
+      const category = categoryFrom(object, context, true, version)
       if (ids.category.has(category.id)) fail(context, `duplicate category id "${category.id}"`)
       ids.category.add(category.id)
       data.categories.push(category)
-    } else if (object.type === 'place' && version === 2) {
-      const place = placeFrom(object, context, true)
+    } else if (object.type === 'place' && version !== 1) {
+      const place = placeFrom(object, context, true, version)
       if (ids.place.has(place.id)) fail(context, `duplicate place id "${place.id}"`)
       ids.place.add(place.id)
       data.places.push(place)
@@ -510,7 +562,7 @@ const byId = <T extends { id: string }>(a: T, b: T) => (a.id < b.id ? -1 : a.id 
 
 export function serializeBudget(value: BudgetData): string {
   const data = validateBudget(value)
-  const lines = [JSON.stringify({ type: 'budget', version: 2 })]
+  const lines = [JSON.stringify({ type: 'budget', version: 3 })]
   for (const account of [...data.accounts].sort(byId)) lines.push(JSON.stringify({ type: 'account', ...account }))
   for (const category of [...data.categories].sort(byId)) lines.push(JSON.stringify({ type: 'category', ...category }))
   for (const place of [...data.places].sort(byId)) lines.push(JSON.stringify({ type: 'place', ...place }))
@@ -524,6 +576,7 @@ export function accountBalance(value: BudgetData, accountId: string): number {
   if (!account) throw validation(`Unknown budget account "${accountId}"`)
   let balance = BigInt(account.openingBalance)
   for (const transaction of data.transactions) {
+    if (transaction.kind === 'transfer' && transaction.toAccountId === accountId) balance += BigInt(transaction.amount)
     if (transaction.accountId !== accountId) continue
     balance += transaction.kind === 'income' ? BigInt(transaction.amount) : -BigInt(transaction.amount)
   }
@@ -536,7 +589,7 @@ export function monthlyTotals(value: BudgetData, month: string): MonthlyTotal[] 
   const accounts = new Map(data.accounts.map((account) => [account.id, account]))
   const totals = new Map<string, MonthlyTotal>()
   for (const transaction of data.transactions) {
-    if (!transaction.date.startsWith(`${month}-`)) continue
+    if (transaction.kind === 'transfer' || !transaction.date.startsWith(`${month}-`)) continue
     const account = accounts.get(transaction.accountId)
     if (!account) continue
     const total = totals.get(account.currency) ?? { currency: account.currency, income: 0, expense: 0, balance: 0 }
@@ -548,21 +601,29 @@ export function monthlyTotals(value: BudgetData, month: string): MonthlyTotal[] 
   return [...totals.values()].sort((a, b) => (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0))
 }
 
-export function categoryTotals(value: BudgetData, month: string): CategoryTotal[] {
+export function categoryTotals(value: BudgetData, month: string, kind: 'income' | 'expense'): CategoryTotal[] {
   const data = validateBudget(value)
   validMonth(month, 'budget month')
   const accounts = new Map(data.accounts.map((account) => [account.id, account]))
   const totals = new Map<string, CategoryTotal>()
   for (const transaction of data.transactions) {
-    if (!transaction.date.startsWith(`${month}-`)) continue
+    if (transaction.kind !== kind || !transaction.date.startsWith(`${month}-`)) continue
     const currency = accounts.get(transaction.accountId)?.currency
     if (!currency) continue
-    const key = `${transaction.categoryId}\0${currency}`
+    const key = JSON.stringify([transaction.categoryId, currency])
     const total = totals.get(key) ?? { categoryId: transaction.categoryId, currency, amount: 0 }
     total.amount = checkedAdd(total.amount, transaction.amount, `Total for category "${transaction.categoryId}" in ${currency}`)
     totals.set(key, total)
   }
   return [...totals.values()].sort((a, b) =>
-    a.categoryId === b.categoryId ? (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0) : a.categoryId < b.categoryId ? -1 : 1,
+    a.categoryId === b.categoryId
+      ? a.currency < b.currency
+        ? -1
+        : a.currency > b.currency
+          ? 1
+          : 0
+      : (a.categoryId ?? '') < (b.categoryId ?? '')
+        ? -1
+        : 1,
   )
 }

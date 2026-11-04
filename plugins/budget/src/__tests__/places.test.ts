@@ -3,9 +3,9 @@ import type { BudgetPlace } from '../model'
 import { nearestKnownPlace } from '../places'
 
 const places: BudgetPlace[] = [
-  { id: 'unknown', name: 'No position', latitude: null, longitude: null },
-  { id: 'far', name: 'Far', latitude: 0, longitude: 0.0015 },
-  { id: 'near', name: 'Near', latitude: 0, longitude: 0.0005 },
+  { id: 'unknown', name: 'No position', categoryId: null, latitude: null, longitude: null },
+  { id: 'far', name: 'Far', categoryId: null, latitude: 0, longitude: 0.0015 },
+  { id: 'near', name: 'Near', categoryId: null, latitude: 0, longitude: 0.0005 },
 ]
 
 describe('nearestKnownPlace', () => {

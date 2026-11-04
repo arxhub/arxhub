@@ -63,6 +63,7 @@ const touch = useShellFrame() === 'mobile'
 
 .title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;

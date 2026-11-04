@@ -1,3 +1,4 @@
+import { DEFAULT_ACCOUNT_APPEARANCE, DEFAULT_CATEGORY_APPEARANCE } from '../appearance'
 import { describe, expect, test } from 'vitest'
 import { mergeBudgets } from '../merge'
 import { type BudgetData, type BudgetTransaction, parseBudget, serializeBudget } from '../model'
@@ -9,6 +10,9 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 const transaction = (
   value: Partial<BudgetTransaction> & Pick<BudgetTransaction, 'id' | 'accountId' | 'categoryId' | 'kind' | 'amount' | 'date'>,
 ): BudgetTransaction => ({
+  title: '',
+  time: null,
+  toAccountId: null,
   note: '',
   placeId: null,
   items: [],
@@ -18,16 +22,16 @@ const transaction = (
 })
 
 const baseData = (): BudgetData => ({
-  version: 2,
+  version: 3,
   accounts: [
-    { id: 'a', name: 'Cash', currency: 'RUB', openingBalance: 0 },
-    { id: 'b', name: 'Card', currency: 'USD', openingBalance: 0 },
+    { ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'a', name: 'Cash', currency: 'RUB', openingBalance: 0 },
+    { ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'b', name: 'Card', currency: 'USD', openingBalance: 0 },
   ],
   categories: [
-    { id: 'income', name: 'Income', kind: 'income' },
-    { id: 'expense', name: 'Expense', kind: 'expense' },
+    { ...DEFAULT_CATEGORY_APPEARANCE, id: 'income', name: 'Income' },
+    { ...DEFAULT_CATEGORY_APPEARANCE, id: 'expense', name: 'Expense' },
   ],
-  places: [{ id: 'shop', name: 'Shop', latitude: 54.71, longitude: 20.45 }],
+  places: [{ id: 'shop', name: 'Shop', categoryId: null, latitude: 54.71, longitude: 20.45 }],
   transactions: [],
 })
 
@@ -120,7 +124,7 @@ describe('mergeBudgets', () => {
   test('merges independent places and declines deletion when another side starts referencing the place', () => {
     const base = baseData()
     const local = clone(base)
-    local.places.push({ id: 'cafe', name: 'Cafe', latitude: null, longitude: null })
+    local.places.push({ id: 'cafe', name: 'Cafe', categoryId: null, latitude: null, longitude: null })
     const remote = clone(base)
     remote.places[0].name = 'Main shop'
     expect(merged(base, local, remote)?.places.map(({ id, name }) => ({ id, name }))).toEqual([
@@ -151,7 +155,7 @@ describe('mergeBudgets', () => {
     remote.categories = remote.categories.filter((category) => category.id === 'expense')
     const result = mergeBudgets(null, legacy, bytes(remote))
     expect(result).not.toBeNull()
-    expect(parseBudget(decoder.decode(result as Uint8Array))).toMatchObject({ version: 2, places: remote.places })
+    expect(parseBudget(decoder.decode(result as Uint8Array))).toMatchObject({ version: 3, places: remote.places })
   })
 
   test('declines two independently added transactions carrying the same fiscal receipt', () => {
@@ -199,4 +203,16 @@ describe('mergeBudgets', () => {
     expect(text.endsWith('\n')).toBe(true)
     expect(serializeBudget(parseBudget(text))).toBe(text)
   })
+})
+
+test('rejects a currency change racing a transfer into the changed account', () => {
+  const base = baseData()
+  base.accounts[1].currency = 'RUB'
+  const local = clone(base)
+  local.accounts[1].currency = 'EUR'
+  const remote = clone(base)
+  remote.transactions.push(
+    transaction({ id: 'transfer', accountId: 'a', toAccountId: 'b', categoryId: null, kind: 'transfer', amount: 10, date: '2026-11-04' }),
+  )
+  expect(merged(base, local, remote)).toBeNull()
 })

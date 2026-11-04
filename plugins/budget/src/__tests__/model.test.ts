@@ -1,3 +1,4 @@
+import { DEFAULT_ACCOUNT_APPEARANCE, DEFAULT_CATEGORY_APPEARANCE } from '../appearance'
 import { describe, expect, test } from 'vitest'
 import {
   accountBalance,
@@ -16,6 +17,9 @@ import {
 const transaction = (
   value: Partial<BudgetTransaction> & Pick<BudgetTransaction, 'id' | 'accountId' | 'categoryId' | 'kind' | 'amount' | 'date'>,
 ): BudgetTransaction => ({
+  title: '',
+  time: null,
+  toAccountId: null,
   note: '',
   placeId: null,
   items: [],
@@ -25,16 +29,16 @@ const transaction = (
 })
 
 const data = (): BudgetData => ({
-  version: 2,
+  version: 3,
   accounts: [
-    { id: 'rub', name: 'Cash', currency: 'RUB', openingBalance: 50_000 },
-    { id: 'usd', name: 'Card', currency: 'USD', openingBalance: -500 },
+    { ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'rub', name: 'Cash', currency: 'RUB', openingBalance: 50_000 },
+    { ...DEFAULT_ACCOUNT_APPEARANCE, includeInBalance: true, id: 'usd', name: 'Card', currency: 'USD', openingBalance: -500 },
   ],
   categories: [
-    { id: 'salary', name: 'Salary', kind: 'income' },
-    { id: 'food', name: 'Food', kind: 'expense' },
+    { ...DEFAULT_CATEGORY_APPEARANCE, id: 'salary', name: 'Salary' },
+    { ...DEFAULT_CATEGORY_APPEARANCE, id: 'food', name: 'Food' },
   ],
-  places: [{ id: 'market', name: 'Market', latitude: 54.7104, longitude: 20.4522 }],
+  places: [{ id: 'market', name: 'Market', categoryId: null, latitude: 54.7104, longitude: 20.4522 }],
   transactions: [
     transaction({ id: 't3', accountId: 'rub', categoryId: 'food', kind: 'expense', amount: 1_250, date: '2026-08-31', note: 'Old' }),
     transaction({ id: 't1', accountId: 'rub', categoryId: 'salary', kind: 'income', amount: 100_000, date: '2026-09-01' }),
@@ -91,7 +95,7 @@ describe('budget JSONL', () => {
   test('reports the damaged JSONL line and refuses blank, unknown, and future records', () => {
     expect(() => parseBudget('')).toThrow(/JSONL.*empty/)
     expect(() => parseBudget('{"type":"budget","version":1}\n\n')).toThrow(/line 2.*blank/)
-    expect(() => parseBudget('{"type":"budget","version":3}\n')).toThrow(/line 1.*version/)
+    expect(() => parseBudget('{"type":"budget","version":4}\n')).toThrow(/line 1.*version/)
     expect(() => parseBudget('{"type":"budget","version":1,"future":true}\n')).toThrow(/line 1.*unknown field "future"/)
     expect(() => parseBudget('{"type":"budget","version":1}\n{"type":"future","id":"x"}\n')).toThrow(/line 2.*unknown record type/)
     expect(() => parseBudget('{"type":"budget","version":1}\nnot-json\n')).toThrow(/line 2.*invalid JSON/)
@@ -100,7 +104,7 @@ describe('budget JSONL', () => {
     ).toThrow(/line 2.*currency/)
   })
 
-  test('migrates v1 records in memory and writes canonical v2', () => {
+  test('migrates v1 records in memory and writes canonical v3', () => {
     const legacy = [
       '{"type":"budget","version":1}',
       '{"type":"account","id":"a","name":"A","currency":"RUB","openingBalance":0}',
@@ -109,9 +113,9 @@ describe('budget JSONL', () => {
       '',
     ].join('\n')
     const migrated = parseBudget(legacy)
-    expect(migrated).toMatchObject({ version: 2, places: [] })
+    expect(migrated).toMatchObject({ version: 3, places: [] })
     expect(migrated.transactions[0]).toMatchObject({ placeId: null, items: [], attachments: [], fiscalReceipt: null })
-    expect(serializeBudget(migrated)).toMatch(/^\{"type":"budget","version":2\}/)
+    expect(serializeBudget(migrated)).toMatch(/^\{"type":"budget","version":3\}/)
   })
 
   test('strictly validates fields, ids, references, kinds, and positive minor-unit amounts', () => {
@@ -133,7 +137,7 @@ describe('budget JSONL', () => {
 
     const mismatch = data()
     mismatch.transactions[0].kind = 'income'
-    expect(() => validateBudget(mismatch)).toThrow(/does not match category/)
+    expect(validateBudget(mismatch).transactions[0].kind).toBe('income')
 
     const zero = data()
     zero.transactions[0].amount = 0
@@ -252,10 +256,9 @@ describe('budget totals', () => {
       { currency: 'RUB', income: 100_000, expense: 12_345, balance: 87_655 },
       { currency: 'USD', income: 0, expense: 250, balance: -250 },
     ])
-    expect(categoryTotals(data(), '2026-09')).toEqual([
+    expect(categoryTotals(data(), '2026-09', 'expense')).toEqual([
       { categoryId: 'food', currency: 'RUB', amount: 12_345 },
       { categoryId: 'food', currency: 'USD', amount: 250 },
-      { categoryId: 'salary', currency: 'RUB', amount: 100_000 },
     ])
     expect(accountBalance(data(), 'rub')).toBe(136_405)
     expect(accountBalance(data(), 'usd')).toBe(-750)
@@ -263,7 +266,7 @@ describe('budget totals', () => {
 
   test('validates the requested month and unknown account', () => {
     expect(() => monthlyTotals(emptyBudget(), '2026-13')).toThrow(/calendar month/)
-    expect(() => categoryTotals(emptyBudget(), '2026-9')).toThrow(/calendar month/)
+    expect(() => categoryTotals(emptyBudget(), '2026-9', 'expense')).toThrow(/calendar month/)
     expect(() => accountBalance(emptyBudget(), 'missing')).toThrow(/Unknown budget account/)
   })
 
@@ -280,10 +283,19 @@ describe('budget totals', () => {
 
   test('computes account balances exactly before checking the final safe-integer range', () => {
     const budget = data()
-    budget.accounts = [{ id: 'rub', name: 'Cash', currency: 'RUB', openingBalance: Number.MAX_SAFE_INTEGER }]
+    budget.accounts = [
+      {
+        ...DEFAULT_ACCOUNT_APPEARANCE,
+        includeInBalance: true,
+        id: 'rub',
+        name: 'Cash',
+        currency: 'RUB',
+        openingBalance: Number.MAX_SAFE_INTEGER,
+      },
+    ]
     budget.categories = [
-      { id: 'income', name: 'Income', kind: 'income' },
-      { id: 'expense', name: 'Expense', kind: 'expense' },
+      { ...DEFAULT_CATEGORY_APPEARANCE, id: 'income', name: 'Income' },
+      { ...DEFAULT_CATEGORY_APPEARANCE, id: 'expense', name: 'Expense' },
     ]
     budget.places = []
     budget.transactions = [

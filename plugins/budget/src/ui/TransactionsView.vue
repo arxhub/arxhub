@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { Badge, Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { Badge, Button, EmptyState, Row } from '@arxhub/uikit/core'
+import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
-import { accountCurrency, displayDay, errorMessage, money } from './budget-ui'
+import { accountCurrency, displayDay, money, type TransactionFilter, visibleTransactions } from './budget-ui'
 
-const props = defineProps<{ month: string }>()
+const props = defineProps<{ month: string; currency?: string; filter?: TransactionFilter }>()
 const emit = defineEmits<{
   add: []
   edit: [transaction: BudgetTransaction]
@@ -17,19 +17,19 @@ const arxhub = useArxHub()
 const budget = arxhub.extensions.get(BudgetExtension)
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
-const iconSize = touch ? 'xl' : 'md'
-const transactions = computed(() =>
-  budget.data.value.transactions
-    .filter((entry) => entry.date.startsWith(`${props.month}-`))
-    .toSorted((left, right) => right.date.localeCompare(left.date)),
-)
-const canAdd = computed(() => budget.data.value.accounts.length > 0 && budget.data.value.categories.length > 0)
+const filterLabel = computed(() => {
+  if (props.filter?.accountId) return accountName(props.filter.accountId)
+  if (props.filter?.categoryId !== undefined) return categoryName(props.filter.categoryId)
+  return ''
+})
+const transactions = computed(() => visibleTransactions(budget.data.value, props.month, props.currency, props.filter))
 
 function accountName(id: string): string {
   return budget.data.value.accounts.find((entry) => entry.id === id)?.name ?? t('common.unknownAccount')
 }
 
-function categoryName(id: string): string {
+function categoryName(id: string | null): string {
+  if (id === null) return t('common.uncategorized')
   return budget.data.value.categories.find((entry) => entry.id === id)?.name ?? t('common.unknownCategory')
 }
 
@@ -52,84 +52,47 @@ function displayAmount(transaction: BudgetTransaction): string {
   const currency = accountCurrency(budget.data.value, transaction.accountId)
   return money(transaction.kind === 'expense' ? -transaction.amount : transaction.amount, currency)
 }
-
-function confirmRemove(transaction: BudgetTransaction): void {
-  modals.openConfirmModal({
-    title: t('transactions.removeQuestion'),
-    children: t('transactions.removeBody', { amount: displayAmount(transaction), date: displayDay(transaction.date, { dateStyle: 'long' }) }),
-    labels: { confirm: t('transactions.remove'), cancel: t('common.cancel') },
-    confirmProps: { danger: true },
-    onConfirm: () => void remove(transaction),
-  })
-}
-
-async function remove(transaction: BudgetTransaction): Promise<void> {
-  try {
-    await budget.removeTransaction(transaction)
-    toaster.create({ title: t('transactions.removed'), type: 'success' })
-  } catch (cause) {
-    arxhub.logger.error('[budget] could not remove transaction', cause)
-    toaster.create({ title: t('transactions.removeFailed'), description: errorMessage(cause), type: 'error' })
-  }
-}
 </script>
 
 <template>
   <section class="section" :class="{ touch }" data-testid="budget-transactions" aria-labelledby="budget-transactions-heading">
     <div class="section-head">
       <div>
-        <h2 id="budget-transactions-heading">{{ t('transactions.title') }}</h2>
+        <h2 id="budget-transactions-heading">{{ t('transactions.title') }}<template v-if="filterLabel"> · {{ filterLabel }}</template></h2>
         <p>{{ t('transactions.inMonth', { count: transactions.length }) }}</p>
       </div>
     </div>
 
-    <EmptyState v-if="!canAdd" icon="lu:receipt" :text="t('transactions.needSetup')" />
-    <EmptyState v-else-if="transactions.length === 0" icon="lu:receipt" :text="t('transactions.empty')">
+    <EmptyState v-if="transactions.length === 0" icon="lu:receipt" :text="t('transactions.empty')">
       <template #actions><Button :size="buttonSize" @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
     </EmptyState>
-    <ul v-else class="list">
+    <div v-else class="list">
       <Row
         v-for="transaction in transactions"
         :key="transaction.id"
         class="transaction-row"
-        as="li"
-        plain
+        as="button"
+        type="button"
+        :disabled="budget.busy.value"
+        @click="emit('edit', transaction)"
         wrap
         :data-transaction-id="transaction.id"
       >
         <div class="row-main">
           <div class="row-title-line">
-            <span class="row-title">{{ transaction.note || categoryName(transaction.categoryId) }}</span>
+            <span class="row-title">{{ transaction.title || transaction.note || (transaction.kind === 'transfer' ? t('common.transfer') : categoryName(transaction.categoryId)) }}</span>
             <span class="amount" :class="transaction.kind">{{ displayAmount(transaction) }}</span>
           </div>
           <span class="row-meta">
-            {{ displayDay(transaction.date) }} · {{ categoryName(transaction.categoryId) }} · {{ accountName(transaction.accountId) }}
+            {{ displayDay(transaction.date) }}<template v-if="transaction.time"> {{ transaction.time }}</template> · {{ accountName(transaction.accountId) }}<template v-if="transaction.kind === 'transfer' && transaction.toAccountId"> → {{ accountName(transaction.toAccountId) }}</template><template v-else> · {{ categoryName(transaction.categoryId) }}</template>
           </span>
           <span v-if="details(transaction).length" class="row-meta">{{ details(transaction).join(' · ') }}</span>
         </div>
         <Badge v-if="!touch" :variant="transaction.kind === 'income' ? 'success' : 'neutral'">
-          {{ transaction.kind === 'income' ? t('common.income') : t('common.expense') }}
+          {{ transaction.kind === 'transfer' ? t('common.transfer') : transaction.kind === 'income' ? t('common.income') : t('common.expense') }}
         </Badge>
-        <div class="row-actions">
-          <IconButton
-            icon="lu:pencil"
-            :size="iconSize"
-            :tooltip="t('transactions.edit')"
-            :aria-label="t('transactions.editNamed', { name: transaction.note || categoryName(transaction.categoryId) })"
-            :disabled="budget.busy.value"
-            @click="emit('edit', transaction)"
-          />
-          <IconButton
-            icon="lu:trash-2"
-            :size="iconSize"
-            :tooltip="t('transactions.remove')"
-            :aria-label="t('transactions.removeNamed', { name: transaction.note || categoryName(transaction.categoryId) })"
-            :disabled="budget.busy.value"
-            @click="confirmRemove(transaction)"
-          />
-        </div>
       </Row>
-    </ul>
+    </div>
   </section>
 </template>
 
@@ -199,9 +162,11 @@ h2 {
   font-weight: var(--font-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: start;
 }
 
 .row-meta {
+  text-align: start;
   color: var(--gray-11);
   font-size: var(--font-size-xs);
   overflow-wrap: anywhere;
@@ -209,7 +174,7 @@ h2 {
 
 .amount {
   flex-shrink: 0;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   overflow-wrap: anywhere;
@@ -227,22 +192,4 @@ h2 {
   flex-basis: 100%;
 }
 
-.section.touch .row-actions {
-  margin-left: auto;
-}
-
-.amount.income {
-  color: var(--success-11);
-}
-
-.amount.expense {
-  color: var(--gray-12);
-}
-
-.row-actions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 4px;
-}
 </style>

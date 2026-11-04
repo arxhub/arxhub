@@ -44,7 +44,7 @@ function mergeRecords<T extends { id: string }>(baseValues: readonly T[], localV
 function currencyChangeWouldReinterpretTransactions(base: BudgetData | null, merged: BudgetData): boolean {
   if (!base) return false
   const ancestorAccounts = byId(base.accounts)
-  const usedAccounts = new Set(merged.transactions.map((transaction) => transaction.accountId))
+  const usedAccounts = new Set(merged.transactions.flatMap((transaction) => [transaction.accountId, transaction.toAccountId]))
   return merged.accounts.some((account) => {
     const ancestor = ancestorAccounts.get(account.id)
     return ancestor !== undefined && ancestor.currency !== account.currency && usedAccounts.has(account.id)
@@ -62,7 +62,7 @@ export function mergeBudgets(baseBytes: Uint8Array | null, localBytes: Uint8Arra
     const transactions = mergeRecords<BudgetTransaction>(base?.transactions ?? [], local.transactions, remote.transactions)
     if (!accounts || !categories || !places || !transactions) return null
 
-    const merged = validateBudget({ version: 2, accounts, categories, places, transactions })
+    const merged = validateBudget({ version: 3, accounts, categories, places, transactions })
     if (currencyChangeWouldReinterpretTransactions(base, merged)) return null
     return encoder.encode(serializeBudget(merged))
   } catch {

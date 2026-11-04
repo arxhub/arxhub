@@ -1,21 +1,26 @@
 <script setup lang="ts">
 import { Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
 import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import { accountBalance, type BudgetAccount } from '../model'
 import AccountDialog from './AccountDialog.vue'
 import { errorMessage, money } from './budget-ui'
+import { budgetView } from './budget-view'
 
 const arxhub = useArxHub()
 const budget = arxhub.extensions.get(BudgetExtension)
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const iconSize = touch ? 'xl' : 'md'
-const dialogOpen = ref(false)
+const view = budgetView(budget)
+const dialogOpen = view.accountOpen
 const editing = ref<BudgetAccount | undefined>()
-const accounts = computed(() => budget.data.value.accounts)
+const accounts = computed(() => budget.data.value.accounts.toSorted((a, b) => a.order - b.order))
+watch(dialogOpen, (open) => {
+  if (!open) editing.value = undefined
+})
 
 function create(): void {
   editing.value = undefined
@@ -28,7 +33,7 @@ function edit(account: BudgetAccount): void {
 }
 
 function used(account: BudgetAccount): boolean {
-  return budget.data.value.transactions.some((entry) => entry.accountId === account.id)
+  return budget.data.value.transactions.some((entry) => entry.accountId === account.id || entry.toAccountId === account.id)
 }
 
 function confirmRemove(account: BudgetAccount): void {
@@ -59,7 +64,6 @@ async function remove(account: BudgetAccount): Promise<void> {
         <h2 id="budget-accounts-heading">{{ t('accounts.title') }}</h2>
         <p>{{ t('accounts.description') }}</p>
       </div>
-      <Button :size="buttonSize" variant="secondary" :disabled="budget.busy.value" @click="create">{{ t('accounts.new') }}</Button>
     </div>
 
     <EmptyState v-if="accounts.length === 0" icon="lu:wallet" :text="t('accounts.empty')">
@@ -68,12 +72,15 @@ async function remove(account: BudgetAccount): Promise<void> {
     <ul v-else class="list">
       <Row v-for="account in accounts" :key="account.id" as="li" plain wrap :data-account-id="account.id">
         <div class="row-main">
-          <span class="row-title">{{ account.name }}</span>
+          <Button variant="ghost" @click="view.showTransactions({ accountId: account.id })">{{ account.name }}</Button>
           <span class="row-meta">{{
             t('accounts.meta', { currency: account.currency, balance: money(accountBalance(budget.data.value, account.id), account.currency) })
           }}</span>
         </div>
         <div class="row-actions">
+          <Button variant="ghost" :size="buttonSize" :disabled="budget.busy.value" @click="view.addTransaction('expense', account.id)">{{ t('common.expense') }}</Button>
+          <Button variant="ghost" :size="buttonSize" :disabled="budget.busy.value" @click="view.addTransaction('income', account.id)">{{ t('common.income') }}</Button>
+          <IconButton icon="lu:arrow-right-left" :size="iconSize" :tooltip="t('common.transfer')" :disabled="budget.busy.value" @click="view.addTransaction('transfer', account.id)" />
           <IconButton
             icon="lu:pencil"
             :size="iconSize"
@@ -163,6 +170,7 @@ h2 {
 }
 
 .row-actions {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   flex-shrink: 0;

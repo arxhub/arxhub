@@ -74,7 +74,7 @@ async function remove(place: BudgetPlace): Promise<void> {
       <Row v-for="place in places" :key="place.id" as="li" plain wrap :data-place-id="place.id">
         <div class="row-main">
           <span class="row-title">{{ place.name }}</span>
-          <span class="row-meta">{{ location(place) }}</span>
+          <span class="row-meta">{{ budget.data.value.categories.find(entry => entry.id === place.categoryId)?.name ?? t('common.uncategorized') }} · {{ location(place) }}</span>
         </div>
         <div class="row-actions">
           <IconButton

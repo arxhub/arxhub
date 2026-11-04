@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Button, Dialog, Field, Input, Segmented } from '@arxhub/uikit/core'
+import { Button, Field, Input, ModalSurface } from '@arxhub/uikit/core'
 import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { computed, ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
-import type { BudgetCategory, TransactionKind } from '../model'
+import type { BudgetCategory } from '../model'
 import { errorMessage } from './budget-ui'
 
 const props = defineProps<{
@@ -13,33 +13,29 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:open': [open: boolean]
-  saved: []
+  saved: [category: BudgetCategory]
 }>()
+
+const instanceId = useId()
 
 const arxhub = useArxHub()
 const budget = arxhub.extensions.get(BudgetExtension)
 const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'md'
 const name = ref('')
-const kind = ref<TransactionKind>('expense')
 const error = ref<string | null>(null)
 const saving = ref(false)
-const kindLocked = computed(() => !!props.previous && budget.data.value.transactions.some((entry) => entry.categoryId === props.previous?.id))
-const kindOptions = computed(() => [
-  { value: 'expense', label: t('common.expense') },
-  { value: 'income', label: t('common.income') },
-])
 
 watch(
   () => props.open,
   (open) => {
     if (!open) return
     name.value = props.previous?.name ?? ''
-    kind.value = props.previous?.kind ?? 'expense'
     error.value = null
   },
 )
 
 async function save(): Promise<void> {
+  if (saving.value) return
   error.value = null
   const normalizedName = name.value.trim()
   if (!normalizedName) {
@@ -49,9 +45,9 @@ async function save(): Promise<void> {
 
   try {
     saving.value = true
-    await budget.saveCategory({ name: normalizedName, kind: kind.value }, props.previous)
+    const saved = await budget.saveCategory({ ...props.previous, name: normalizedName }, props.previous)
     emit('update:open', false)
-    emit('saved')
+    emit('saved', saved)
   } catch (cause) {
     arxhub.logger.error('[budget] could not save category', cause)
     error.value = errorMessage(cause)
@@ -62,37 +58,25 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <Dialog
+  <ModalSurface
     :open="open"
     :title="previous ? t('categories.dialogEdit') : t('categories.dialogNew')"
     size="sm"
-    :close-on-escape="!saving"
-    :close-on-interact-outside="!saving"
-    @update:open="emit('update:open', $event)"
+    @close="!saving && emit('update:open', false)"
   >
-    <form id="budget-category-form" class="form" @submit.prevent="save">
-      <Field :label="t('common.name')" for="budget-category-name">
-        <Input id="budget-category-name" v-model="name" autocomplete="off" :placeholder="t('categories.namePlaceholder')" :disabled="saving" />
-      </Field>
-      <Field :label="t('categories.type')" :hint="kindLocked ? t('categories.typeLocked') : undefined">
-        <Segmented
-          :model-value="kind"
-          :options="kindOptions"
-          :aria-label="t('categories.typeLabel')"
-          stretch
-          :disabled="saving || kindLocked"
-          @update:model-value="kind = $event as TransactionKind"
-        />
+    <form :id="`budget-category-form-${instanceId}`" class="form" @submit.prevent="save">
+      <Field :label="t('common.name')" :for="`budget-category-name-${instanceId}`">
+        <Input :id="`budget-category-name-${instanceId}`" v-model="name" autocomplete="off" :placeholder="t('categories.namePlaceholder')" :disabled="saving" />
       </Field>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     </form>
     <template #footer>
       <Button :size="buttonSize" variant="secondary" :disabled="saving" @click="emit('update:open', false)">{{ t('common.cancel') }}</Button>
-      <Button :size="buttonSize" type="submit" form="budget-category-form" :disabled="saving">
+      <Button :size="buttonSize" type="submit" :form="`budget-category-form-${instanceId}`" :disabled="saving">
         {{ saving ? t('common.saving') : t('categories.save') }}
       </Button>
     </template>
-  </Dialog>
+  </ModalSurface>
 </template>
 
 <style scoped>

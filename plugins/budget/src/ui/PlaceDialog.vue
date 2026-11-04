@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Button, Dialog, Field, Input } from '@arxhub/uikit/core'
+import { Button, Dropdown, Field, Input, MenuItem, ModalSurface } from '@arxhub/uikit/core'
 import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetPlace } from '../model'
@@ -19,6 +19,8 @@ const emit = defineEmits<{
 const arxhub = useArxHub()
 const budget = arxhub.extensions.get(BudgetExtension)
 const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'md'
+const instanceId = useId()
+const categoryId = ref<string | null>(null)
 const name = ref('')
 const latitude = ref('')
 const longitude = ref('')
@@ -30,6 +32,7 @@ watch(
   (open) => {
     if (!open) return
     name.value = props.previous?.name ?? ''
+    categoryId.value = props.previous?.categoryId ?? null
     latitude.value = props.previous?.latitude == null ? '' : String(props.previous.latitude)
     longitude.value = props.previous?.longitude == null ? '' : String(props.previous.longitude)
     error.value = null
@@ -69,7 +72,7 @@ async function save(): Promise<void> {
 
   try {
     saving.value = true
-    const place = await budget.savePlace({ name: normalizedName, ...point }, props.previous)
+    const place = await budget.savePlace({ name: normalizedName, categoryId: categoryId.value, ...point }, props.previous)
     emit('update:open', false)
     emit('saved', place)
   } catch (cause) {
@@ -82,24 +85,29 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <Dialog
+  <ModalSurface
     :open="open"
     :title="previous ? t('places.dialogEdit') : t('places.dialogNew')"
     size="sm"
-    :close-on-escape="!saving"
-    :close-on-interact-outside="!saving"
-    @update:open="emit('update:open', $event)"
+    @close="!saving && emit('update:open', false)"
   >
-    <form id="budget-place-form" class="form" @submit.prevent="save">
-      <Field :label="t('common.name')" for="budget-place-name">
-        <Input id="budget-place-name" v-model="name" autocomplete="off" :placeholder="t('places.namePlaceholder')" :disabled="saving" />
+    <form :id="`budget-place-form-${instanceId}`" class="form" @submit.prevent="save">
+      <Field :label="t('common.name')" :for="`budget-place-name-${instanceId}`">
+        <Input :id="`budget-place-name-${instanceId}`" v-model="name" autocomplete="off" :placeholder="t('places.namePlaceholder')" :disabled="saving" />
+      </Field>
+      <Field :label="t('transaction.category')">
+        <Dropdown>
+          <template #trigger><Button variant="secondary" :disabled="saving">{{ budget.data.value.categories.find(entry => entry.id === categoryId)?.name ?? t('common.uncategorized') }}</Button></template>
+          <MenuItem value="none" @select="categoryId = null">{{ t('common.uncategorized') }}</MenuItem>
+          <MenuItem v-for="entry in budget.data.value.categories" :key="entry.id" :value="entry.id" @select="categoryId = entry.id">{{ entry.name }}</MenuItem>
+        </Dropdown>
       </Field>
       <div class="coordinates">
-        <Field :label="t('places.latitude')" for="budget-place-latitude" :hint="t('common.optional')">
-          <Input id="budget-place-latitude" v-model="latitude" inputmode="decimal" autocomplete="off" placeholder="54.7104" :disabled="saving" />
+        <Field :label="t('places.latitude')" :for="`budget-place-latitude-${instanceId}`" :hint="t('common.optional')">
+          <Input :id="`budget-place-latitude-${instanceId}`" v-model="latitude" inputmode="decimal" autocomplete="off" placeholder="54.7104" :disabled="saving" />
         </Field>
-        <Field :label="t('places.longitude')" for="budget-place-longitude" :hint="t('common.optional')">
-          <Input id="budget-place-longitude" v-model="longitude" inputmode="decimal" autocomplete="off" placeholder="20.4522" :disabled="saving" />
+        <Field :label="t('places.longitude')" :for="`budget-place-longitude-${instanceId}`" :hint="t('common.optional')">
+          <Input :id="`budget-place-longitude-${instanceId}`" v-model="longitude" inputmode="decimal" autocomplete="off" placeholder="20.4522" :disabled="saving" />
         </Field>
       </div>
       <p class="hint">{{ t('places.coordinatesHint') }}</p>
@@ -107,11 +115,11 @@ async function save(): Promise<void> {
     </form>
     <template #footer>
       <Button :size="buttonSize" variant="secondary" :disabled="saving" @click="emit('update:open', false)">{{ t('common.cancel') }}</Button>
-      <Button :size="buttonSize" type="submit" form="budget-place-form" :disabled="saving">
+      <Button :size="buttonSize" type="submit" :form="`budget-place-form-${instanceId}`" :disabled="saving">
         {{ saving ? t('common.saving') : t('places.save') }}
       </Button>
     </template>
-  </Dialog>
+  </ModalSurface>
 </template>
 
 <style scoped>

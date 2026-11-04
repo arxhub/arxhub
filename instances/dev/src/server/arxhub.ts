@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { bootServer } from '@arxhub/boot/server'
 import type { ArxHub } from '@arxhub/core'
 import { AiWorkspaceServerPlugin, ensureMcpChannelToken } from '@arxhub/plugin-ai-workspace/server'
-import { BudgetServerPlugin, readFnsConfig } from '@arxhub/plugin-budget/server'
 import GatewayServerPlugin from '@arxhub/plugin-gateway/server'
 import { ProtectionServerPlugin } from '@arxhub/plugin-protection/server'
 import { PUBLIC_READ_PATH, PublishServerPlugin } from '@arxhub/plugin-publish/server'
@@ -60,7 +59,6 @@ export async function createArxHub(port: number, version: string): Promise<ArxHu
       hub.plugins.register(SyncServerPlugin, () => ({ vfs: new ScopedFileSystem(vfs, 'repo') }))
       // Published (plaintext, world-readable) content under public/.
       hub.plugins.register(PublishServerPlugin, () => ({ vfs: new ScopedFileSystem(vfs, 'public') }))
-      hub.plugins.register(BudgetServerPlugin, () => ({ fns: readFnsConfig(process.env) }))
       // Agent channel only where the vault is decrypted — desktop/dev stand, not headless-only server.
       hub.plugins.register(AiWorkspaceServerPlugin, () => ({ vfs }))
     },

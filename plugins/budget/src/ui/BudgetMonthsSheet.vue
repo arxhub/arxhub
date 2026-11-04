@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import { budgetMonths, monthName } from '../months'
+import BudgetSectionList from './BudgetSectionList.vue'
 import { localMonth } from './budget-ui'
 import { budgetView, spentLabel } from './budget-view'
 
@@ -30,6 +31,8 @@ function pick(month: string): void {
 
 <template>
   <nav :aria-label="t('month.list')" data-testid="budget-months">
+    <BudgetSectionList marked />
+    <SectionLabel inset>{{ t('type.months') }}</SectionLabel>
     <template v-for="year in years" :key="year.year">
       <SectionLabel inset>{{ year.year }}</SectionLabel>
       <Row

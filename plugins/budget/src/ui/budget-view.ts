@@ -5,20 +5,29 @@ import { toaster } from '@arxhub/uikit/hooks'
 import { ref, shallowRef } from 'vue'
 import type { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
-import type { BudgetTransaction } from '../model'
+import type { BudgetTransaction, TransactionKind } from '../model'
 import { budgetMonths, monthName } from '../months'
-import { type BudgetSection, errorMessage, isValidMonth, localMonth, money } from './budget-ui'
+import { type BudgetSection, errorMessage, isValidMonth, localMonth, money, type TransactionFilter } from './budget-ui'
 
 // What the budget screen is looking at. It outlives the page because two things outside the page read and
 // move it: the phone's band names the month and offers a new purchase, and the second-tap sheet picks the
 // month. State held in the page component would be three copies that disagree after the first tap.
 export class BudgetView {
+  private returnSection: BudgetSection = 'overview'
   readonly month = ref(localMonth())
   readonly section = ref<BudgetSection>('overview')
+  readonly currency = ref('')
+  readonly filter = ref<TransactionFilter>({})
+  readonly statistic = ref<'income' | 'expense' | null>(null)
+  readonly newKind = ref<TransactionKind | undefined>()
+  readonly newAccountId = ref<string | undefined>()
+  readonly accountOpen = ref(false)
   readonly transactionOpen = ref(false)
   readonly editing = shallowRef<BudgetTransaction | undefined>()
 
-  addTransaction(): void {
+  addTransaction(kind?: TransactionKind, accountId?: string): void {
+    this.newKind.value = kind
+    this.newAccountId.value = accountId
     this.editing.value = undefined
     this.transactionOpen.value = true
   }
@@ -26,6 +35,29 @@ export class BudgetView {
   editTransaction(transaction: BudgetTransaction): void {
     this.editing.value = transaction
     this.transactionOpen.value = true
+  }
+
+  navigate(section: BudgetSection): void {
+    this.section.value = section
+    this.filter.value = {}
+    this.statistic.value = null
+  }
+
+  showStatistics(kind: 'income' | 'expense'): void {
+    this.section.value = 'overview'
+    this.statistic.value = kind
+    this.filter.value = {}
+  }
+
+  showTransactions(filter: TransactionFilter): void {
+    this.returnSection = this.section.value
+    this.filter.value = filter
+    this.section.value = 'transactions'
+  }
+
+  back(): void {
+    this.filter.value = {}
+    this.section.value = this.returnSection
   }
 
   // A month is shown by the two sections that have one; picking it from anywhere else would change what
@@ -82,10 +114,13 @@ export function budgetBar(budget: BudgetExtension, logger: Logger): ObjectBar | 
   const actions: ActionItem[] = [
     {
       id: 'budget.new',
-      label: t('common.newPurchase'),
+      label: view.section.value === 'accounts' ? t('accounts.new') : t('common.newTransaction'),
       icon: 'lu:plus',
-      disabled: budget.busy.value || data.accounts.length === 0 || data.categories.length === 0,
-      onSelect: () => view.addTransaction(),
+      disabled: budget.busy.value,
+      onSelect: () => {
+        if (view.section.value === 'accounts') view.accountOpen.value = true
+        else view.addTransaction()
+      },
     },
     {
       id: 'budget.refresh',
@@ -95,5 +130,9 @@ export function budgetBar(budget: BudgetExtension, logger: Logger): ObjectBar | 
       onSelect: () => void refreshBudget(budget, logger, true),
     },
   ]
+  const section = view.section.value
+  if (section === 'accounts' || section === 'categories' || section === 'places') {
+    return { icon: section === 'accounts' ? 'lu:wallet' : section === 'categories' ? 'lu:tags' : 'lu:map-pin', name: t(`${section}.title`), actions }
+  }
   return { icon: 'lu:calendar', name: monthName(month), sub: spent == null ? undefined : spentLabel(spent.expenses), actions }
 }

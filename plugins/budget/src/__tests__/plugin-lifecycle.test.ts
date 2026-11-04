@@ -1,7 +1,10 @@
 import { ExtensionContainer, type PluginContext } from '@arxhub/core'
 import type { Logger } from '@arxhub/logger'
+import { RepositoryExtension } from '@arxhub/plugin-repository'
+import { ShellExtension } from '@arxhub/plugin-shell'
 import { PluginVfs, type VirtualFileSystem } from '@arxhub/vfs'
 import { describe, expect, it } from 'vitest'
+import { ref } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { BudgetPlugin } from '../budget-plugin'
 import { type BudgetData, emptyBudget } from '../model'
@@ -55,6 +58,27 @@ function build(): { ctx: PluginContext; plugin: BudgetPlugin; budget: BudgetExte
 }
 
 describe('BudgetPlugin lifecycle', () => {
+  it('contributes manual accounting without receipt settings or a receipt lookup client', async () => {
+    const { ctx, plugin, budget } = build()
+    const repository = { storageRevision: ref(0), registerContentMerger: () => () => undefined }
+    const configured = {
+      ...ctx,
+      extensions: {
+        get: (token: unknown) => {
+          if (token === ShellExtension) return { types: { register: () => undefined } }
+          if (token === RepositoryExtension) return repository
+          if (token === BudgetExtension) return budget
+          throw new Error('Unexpected extension')
+        },
+      },
+    } as unknown as PluginContext
+    plugin.configure(configured)
+    await expect(
+      budget.lookupReceipt({ fn: '1234567890123456', fd: '42', fp: '777', issuedAt: '2026-09-19T12:34', total: 1000, operation: 1 }),
+    ).rejects.toMatchObject({ body: { code: 'BudgetReceiptLookupUnavailable' } })
+    await plugin.stop(ctx)
+  })
+
   it('returns from start before the budget store has loaded', async () => {
     const { ctx, plugin, budget } = build()
     const gate = gatedLoad()

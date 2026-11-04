@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useShellFrame } from '@arxhub/uikit/hooks'
-import BudgetScreen from './BudgetScreen.vue'
 import DesktopBudgetPage from './DesktopBudgetPage.vue'
+import MobileBudgetPage from './MobileBudgetPage.vue'
 
-const surface = useShellFrame() === 'mobile' ? BudgetScreen : DesktopBudgetPage
+const surface = useShellFrame() === 'mobile' ? MobileBudgetPage : DesktopBudgetPage
 </script>
 
 <template><component :is="surface" /></template>
