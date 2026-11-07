@@ -14,8 +14,9 @@ const touch = useShellFrame() === 'mobile'
 
 <template>
   <div class="page" :class="{ touch }">
-    <header v-if="title || description || meta?.length || $slots.actions" class="header">
-      <div class="title-row">
+    <header v-if="title || description || meta?.length || $slots.leading || $slots.actions" class="header" :class="{ 'with-leading': $slots.leading }">
+      <div class="title-row" :class="{ 'with-leading': $slots.leading }">
+        <slot name="leading" />
         <h1 v-if="title" class="title">{{ title }}</h1>
         <div v-if="$slots.actions" class="actions">
           <slot name="actions" />
@@ -61,6 +62,11 @@ const touch = useShellFrame() === 'mobile'
   padding: 16px 16px 12px;
 }
 
+/* Icon targets supply their own optical inset; horizontal header padding would double it. */
+.page.touch .header.with-leading {
+  padding: 8px 0;
+}
+
 .title-row {
   display: flex;
   flex-wrap: wrap;
@@ -75,6 +81,17 @@ const touch = useShellFrame() === 'mobile'
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-tight);
   color: var(--gray-12);
+}
+
+.title-row.with-leading {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.with-leading .title {
+  flex: 1;
+  min-width: 0;
 }
 
 .actions {

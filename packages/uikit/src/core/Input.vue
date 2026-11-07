@@ -100,7 +100,8 @@ defineExpose({ focus: () => el.value?.focus() })
 /* A single focus ring shared with every other control — no border tint stacked under an outline. */
 .input:focus-visible {
   outline: 2px solid var(--accent-8);
-  outline-offset: -1px;
+  /* Focus offset exception: keep the whole ring visible at a scroll viewport's edge. */
+  outline-offset: -2px;
   border-color: var(--accent-8);
 }
 
@@ -115,10 +116,6 @@ defineExpose({ focus: () => el.value?.focus() })
 
 .input.flush.icon-start {
   padding-left: 44px;
-}
-
-.input.flush:focus-visible {
-  outline-offset: -2px;
 }
 
 .input.title { height: auto; min-height: var(--size-xl); padding: 0; border: none; background: transparent; font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); line-height: var(--line-height-tight); }

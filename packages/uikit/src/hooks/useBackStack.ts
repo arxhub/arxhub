@@ -20,9 +20,12 @@ const EXIT = 'arxhub.exit'
 // traversals.
 const EXIT_DEPTH = 2
 
+// biome-ignore lint/suspicious/noConfusingVoidType: existing handlers return void; only false refuses dismissal
+type CloseLayer = () => void | false
+
 interface Layer {
   id: number
-  close: () => void
+  close: CloseLayer
 }
 
 const stack: Layer[] = []
@@ -52,7 +55,10 @@ function onPopState(): void {
   }
   const top = stack.pop()
   if (top != null) {
-    top.close()
+    if (top.close() === false) {
+      stack.push(top)
+      window.history.pushState({ [MARKER]: top.id }, '')
+    }
     return
   }
   if (askToLeave != null) {
@@ -99,7 +105,7 @@ function listen(): void {
   listening = true
 }
 
-function push(close: () => void): number {
+function push(close: CloseLayer): number {
   listen()
   const id = nextId++
   stack.push({ id, close })
@@ -120,8 +126,9 @@ function remove(id: number): void {
 }
 
 // Binds an `open` flag to the back stack: opening pushes an entry, closing (by any route — the
-// close button, a tap outside, Escape) removes it again.
-export function useBackStack(open: WatchSource<boolean>, close: () => void): void {
+// close button, a tap outside, Escape) removes it again. Returning false refuses a system Back and
+// restores the layer's entry, so a pending save keeps owning every Back until it can close.
+export function useBackStack(open: WatchSource<boolean>, close: CloseLayer): void {
   let id: number | null = null
 
   const detach = () => {

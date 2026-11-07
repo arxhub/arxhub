@@ -11,7 +11,10 @@ defineProps<{
   ariaLabel?: string
 }>()
 
-defineEmits<(e: 'update:modelValue', value: string) => void>()
+defineEmits<{
+  'update:modelValue': [value: string]
+  select: [value: string]
+}>()
 const touch = useShellFrame() === 'mobile'
 </script>
 
@@ -30,6 +33,7 @@ const touch = useShellFrame() === 'mobile'
       class="item"
       :value="option.value"
       :disabled="option.disabled"
+      @click="!disabled && !option.disabled && $emit('select', option.value)"
     >
       <RadioGroup.ItemControl class="control" />
       <div class="text">
@@ -45,7 +49,7 @@ const touch = useShellFrame() === 'mobile'
 .root {
   display: flex;
   flex-direction: column;
-  max-width: 560px;
+  width: 100%;
 }
 
 .item {

@@ -162,6 +162,66 @@ describe('back that would leave the app', () => {
     expect(browser.hasLeft()).toBe(false)
   })
 
+  test('a refused close keeps its layer and history entry through repeated system Back', async () => {
+    const ask = vi.fn()
+    backStack.armExitGuard(ask)
+    const open = vue.ref(true)
+    let pending = true
+    const close = vi.fn(() => {
+      if (pending) return false
+      open.value = false
+    })
+    backStack.useBackStack(open, close)
+    const depth = browser.stepsToLeave()
+    const entry = browser.state()
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      browser.press()
+      await vue.nextTick()
+      expect(close).toHaveBeenCalledTimes(attempt + 1)
+      expect(open.value).toBe(true)
+      expect(browser.state()).toEqual(entry)
+      expect(browser.stepsToLeave()).toBe(depth)
+      expect(browser.hasLeft()).toBe(false)
+      expect(ask).not.toHaveBeenCalled()
+    }
+
+    pending = false
+    browser.press()
+    await vue.nextTick()
+    expect(open.value).toBe(false)
+    expect(browser.stepsToLeave()).toBe(depth - 1)
+    expect(ask).not.toHaveBeenCalled()
+    browser.press()
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  test('closing a previously refused layer by a button leaves the underlying layer intact', async () => {
+    const underlying = vue.ref(true)
+    backStack.useBackStack(underlying, () => {
+      underlying.value = false
+    })
+    const depth = browser.stepsToLeave()
+    const entry = browser.state()
+    const open = vue.ref(true)
+    backStack.useBackStack(open, () => false)
+
+    browser.press()
+    await vue.nextTick()
+    expect(underlying.value).toBe(true)
+    open.value = false
+    await vue.nextTick()
+    browser.flush()
+    expect(browser.state()).toEqual(entry)
+    expect(browser.stepsToLeave()).toBe(depth)
+    expect(underlying.value).toBe(true)
+
+    browser.press()
+    await vue.nextTick()
+    expect(underlying.value).toBe(false)
+    expect(browser.hasLeft()).toBe(false)
+  })
+
   test('a disarmed guard lets back leave the app', () => {
     const disarm = backStack.armExitGuard(() => {})
     disarm()

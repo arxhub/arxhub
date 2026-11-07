@@ -57,7 +57,7 @@ defineExpose({ focus })
       :disabled="disabled"
       v-bind="$attrs"
     />
-    <IconButton v-if="clearable" class="search-clear" :size="touch ? 'md' : 'sm'" icon="lu:x" :aria-label="t('search.clear')" @click="clear" />
+    <IconButton v-if="clearable" class="search-clear" :size="touch ? 'xl' : 'sm'" icon="lu:x" :aria-label="t('search.clear')" @click="clear" />
   </div>
 </template>
 
@@ -91,7 +91,7 @@ defineExpose({ focus })
 }
 
 .search-field.touch .search-clear {
-  right: 8px;
+  right: 0;
 }
 
 .search-field.flush .search-icon {
