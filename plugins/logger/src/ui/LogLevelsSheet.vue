@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { Row, SectionLabel } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { onMounted } from 'vue'
 import { t } from '../i18n/messages'
-import { LEVELS, levelLabel, logView, sessionLabel } from '../log-view'
-import { LoggerExtension } from '../logger-extension'
+import { LEVELS, levelLabel, sessionLabel } from '../log-view'
+import { useLoggerUi } from './logger-ui-context'
 
 // The second tap on Logs: which levels the log shows, and which session it reads. Levels are toggles — several
 // are shown at once — so ticking one leaves the sheet up; a session is one choice, and picking it is done.
-const arxhub = useArxHub()
-const view = logView(arxhub.extensions.get(LoggerExtension), arxhub.logger)
+const view = useLoggerUi()
 const navHost = useNavHost()
 const { enabled, allLevels, source, sessions } = view
 

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { basename } from '@arxhub/path'
 import { InlineNameInput } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed, ref, watch } from 'vue'
-import { ExplorerExtension, type TreeNode } from '../explorer-extension'
+import type { TreeNode } from '../explorer-extension'
 import { t } from '../i18n/messages'
+import { useExplorerUi } from './services'
 import { useFileActions } from './use-file-actions'
 
 const props = defineProps<{ node: TreeNode }>()
-const explorer = useArxHub().extensions.get(ExplorerExtension)
+const { explorer } = useExplorerUi()
 const actions = useFileActions()
 const displayName = computed(() => explorer.displayName(props.node))
 const renaming = computed(() => explorer.renamingPath.value === props.node.entry.pathname)

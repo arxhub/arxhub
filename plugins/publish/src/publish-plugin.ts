@@ -21,8 +21,8 @@ import { PublishExtension } from './publish-extension'
 import { DEFAULT_HISTORY_LIMIT } from './publish-history'
 import { Publisher } from './publisher'
 import { reportFailures } from './report'
-import PublicationsPage from './ui/PublicationsPage.vue'
-import PublishedPathsSheet from './ui/PublishedPathsSheet.vue'
+import PublicationsPage from './ui/PublicationsPageHost.vue'
+import PublishedPathsSheet from './ui/PublishedPathsSheetHost.vue'
 import { publicationsBar } from './ui/publications-view'
 
 export const PublishConfigSchema = Type.Object({

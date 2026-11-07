@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { type ActionItem, actionMenu, IconButton, OverflowActions, Strip } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
-import { ExplorerExtension } from '../explorer-extension'
 import { t } from '../i18n/messages'
+import { useExplorerUi } from './services'
 import { useFileActions } from './use-file-actions'
 
-const arxhub = useArxHub()
-const explorer = arxhub.extensions.get(ExplorerExtension)
+const services = useExplorerUi()
+const { explorer } = services
 const navHost = useNavHost()
 const actions = useFileActions()
 

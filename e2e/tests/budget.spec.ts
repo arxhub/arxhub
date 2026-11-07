@@ -3,6 +3,9 @@ import { activeTypeKey, expect, isMobileFrame, openNavigation, openType, SEEDED_
 
 import { signedPost } from './signed-request'
 
+// These tests replace one budget file per stand; only the two separate frame stands may run in parallel.
+test.describe.configure({ mode: 'default' })
+
 const header = '{"type":"budget","version":1}\n'
 const storage = 'storage/budget/budget.jsonl'
 const receiptPhotoPng = Buffer.from(
@@ -121,6 +124,10 @@ test.describe('budget accounting', () => {
     dialog = app.getByRole('dialog', { name: 'Edit transaction', exact: true })
     await dialog.getByLabel('Title (optional)', { exact: true }).fill('Lunch corrected')
     await done(dialog)
+    await expect(app.getByTestId('budget-transactions')).toContainText('Lunch corrected')
+    await app.reload()
+    await openType(app, 'Budget', 'arxhub.budget')
+    await showMonth(app, '2026-09')
     await expect(app.getByTestId('budget-transactions')).toContainText('Lunch corrected')
     await app
       .getByTestId('budget-transactions')
@@ -463,10 +470,66 @@ test('place-first remembers a new place category for the next purchase', async (
   await expect(dialog.getByLabel('Title (optional)', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(dialog).toBeHidden()
-  const rows = (await vault.readData(storage)).trim().split('\n').map((line) => JSON.parse(line))
+  const rows = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
   const place = rows.find((row) => row.type === 'place' && row.name === 'Corner shop')
   expect(place.categoryId).toBe('food')
   expect(place.latitude).toBe(54.71)
   expect(place.longitude).toBe(20.45)
   expect(rows.filter((row) => row.type === 'transaction' && row.placeId === place.id && row.categoryId === 'food')).toHaveLength(2)
+})
+
+// Exercises the production provider, not the Storybook memory adapter.
+test('place dialog saves through the production Budget provider and survives reload', async ({ app, vault }) => {
+  test.setTimeout(90_000)
+  await vault.writeData(
+    storage,
+    [
+      { type: 'budget', version: 2 },
+      { type: 'category', id: 'cafes', name: 'Cafes', kind: 'expense' },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join('\n') + '\n',
+  )
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  if (await isMobileFrame(app)) await activeTypeKey(app).click()
+  await app.getByRole('tree', { name: 'Budget sections' }).getByRole('treeitem', { name: 'Places', exact: true }).click()
+  await app.getByRole('button', { name: 'New place', exact: true }).click()
+  const create = app.getByRole('dialog', { name: 'New place', exact: true })
+  await create.getByLabel('Name', { exact: true }).fill('Provider place')
+  await create.getByRole('button', { name: 'Uncategorized', exact: true }).click()
+  if (await isMobileFrame(app)) {
+    const picker = app.getByRole('dialog', { name: 'Category', exact: true })
+    await picker.getByText('Cafes', { exact: true }).click()
+    await expect(picker).toBeHidden()
+  } else {
+    await app.getByRole('menuitem', { name: 'Cafes', exact: true }).click()
+  }
+  await expect(create.getByLabel('Name', { exact: true })).toHaveValue('Provider place')
+  await create.getByLabel('Latitude', { exact: true }).fill('54.71')
+  await create.getByLabel('Longitude', { exact: true }).fill('20.45')
+  await create.getByRole('button', { name: 'Save place', exact: true }).click()
+  await expect(create).toBeHidden()
+  await app.getByRole('button', { name: 'Edit Provider place', exact: true }).click()
+  const edit = app.getByRole('dialog', { name: 'Edit place', exact: true })
+  await expect(edit.getByLabel('Name', { exact: true })).toHaveValue('Provider place')
+  await expect(edit.getByRole('button', { name: 'Cafes', exact: true })).toBeVisible()
+  await edit.getByLabel('Name', { exact: true }).fill('Provider place updated')
+  await edit.getByRole('button', { name: 'Save place', exact: true }).click()
+  await expect(edit).toBeHidden()
+  const records = (await vault.readData(storage))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  expect(records.filter((record) => record.type === 'place')).toEqual([
+    expect.objectContaining({ name: 'Provider place updated', categoryId: 'cafes', latitude: 54.71, longitude: 20.45 }),
+  ])
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  if (await isMobileFrame(app)) await activeTypeKey(app).click()
+  await app.getByRole('tree', { name: 'Budget sections' }).getByRole('treeitem', { name: 'Places', exact: true }).click()
+  await expect(app.getByRole('button', { name: 'Edit Provider place updated', exact: true })).toBeVisible()
 })

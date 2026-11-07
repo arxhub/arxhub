@@ -2,14 +2,12 @@
 import type { SqlSchemaReferenceColumn, SqlSchemaReferenceTable } from '@arxhub/sql'
 // biome-ignore lint/correctness/noUnusedImports: used in template
 import { ScrollArea } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { onMounted, ref, shallowRef } from 'vue'
 import { t } from '../i18n/messages'
-import { SearchExtension } from '../search-extension'
+import { useSearchServices } from './use-search-services'
 import { loadSchemaReference } from './sql-schema-reference'
 
-const arxhub = useArxHub()
-const search = arxhub.extensions.get(SearchExtension)
+const { search } = useSearchServices()
 
 const tables = shallowRef<SqlSchemaReferenceTable[] | null>(null)
 const failure = ref<string | null>(null)

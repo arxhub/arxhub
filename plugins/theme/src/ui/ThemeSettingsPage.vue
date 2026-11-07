@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { readText } from '@arxhub/i18n'
 import { PageLayout } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { ThemeExtension } from '../theme-extension'
+import type { Theme } from '../theme-extension'
 
 const emit = defineEmits<{ select: [id: string] }>()
 
-const arxhub = useArxHub()
-const themes = arxhub.extensions.get(ThemeExtension)
-const active = computed(() => themes.activeId.value)
+const props = defineProps<{ themes: readonly Theme[]; activeId: string | null }>()
+const active = computed(() => props.activeId)
 const touch = useShellFrame() === 'mobile'
 </script>
 
@@ -21,7 +20,7 @@ const touch = useShellFrame() === 'mobile'
   >
     <div class="grid" :class="{ touch }" role="radiogroup" :aria-label="t('appearance.theme')">
       <button
-        v-for="theme in themes.themes.value"
+        v-for="theme in themes"
         :key="theme.id"
         type="button"
         role="radio"

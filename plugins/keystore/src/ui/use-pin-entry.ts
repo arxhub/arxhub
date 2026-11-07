@@ -1,6 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import type { PinEntryProps } from './pin-entry'
-import { openPad } from './pin-pad'
 
 const MAX_FREE_LENGTH = 32
 
@@ -13,10 +12,8 @@ export function usePinEntry(props: PinEntryProps, update: (value: string) => voi
 
   const maxLength = computed(() => props.length ?? MAX_FREE_LENGTH)
   const fixed = computed(() => props.length != null)
-  // The native field of the pad entry, or the uikit Input of a fixed-length one: both focus.
+  // The phone's native field and the desktop's uikit Input expose the same focus operation.
   const input = useTemplateRef<{ focus(): void }>('input')
-  const id = Symbol('pin-entry')
-  const padOpen = computed(() => openPad.value === id)
 
   let autoSubmit: ReturnType<typeof setTimeout> | undefined
   const complete = () => props.length != null && props.modelValue.length === props.length && !props.disabled
@@ -28,14 +25,7 @@ export function usePinEntry(props: PinEntryProps, update: (value: string) => voi
     },
   )
 
-  onBeforeUnmount(() => {
-    clearTimeout(autoSubmit)
-    if (openPad.value === id) openPad.value = null
-  })
-
-  function claimPad(): void {
-    openPad.value = id
-  }
+  onBeforeUnmount(() => clearTimeout(autoSubmit))
 
   onMounted(() => {
     if (props.autofocus) input.value?.focus()
@@ -66,5 +56,5 @@ export function usePinEntry(props: PinEntryProps, update: (value: string) => voi
   }
 
   // A gate restores focus after scrypt has disabled and blurred the field.
-  return { padOpen, claimPad, onInput, press, confirm, fixed, maxLength, PAD_KEYS, focus: () => input.value?.focus() }
+  return { onInput, press, confirm, fixed, maxLength, PAD_KEYS, focus: () => input.value?.focus() }
 }

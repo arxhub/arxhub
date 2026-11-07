@@ -2,16 +2,14 @@
 import { errorReason } from '@arxhub/i18n'
 import { useHotkeys } from '@arxhub/plugin-hotkeys/ui'
 import { typeLayerId } from '@arxhub/plugin-shell'
-import { useHotkeysExtension } from '@arxhub/plugin-shell/ui'
 import { Button, StatusDot } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, watch } from 'vue'
 import { SETTINGS_TYPE_ID } from '../contributions'
 import { t } from '../i18n/messages'
-import { SettingsExtension } from '../settings-extension'
+import { useSettingsUi } from './settings-ui-context'
 
-const arxhub = useArxHub()
-const settings = arxhub.extensions.get(SettingsExtension)
+const { settings, hotkeys } = useSettingsUi()
 const changes = settings.changes
 const mobile = useShellFrame() === 'mobile'
 const buttonSize = mobile ? 'lg' : 'sm'
@@ -64,17 +62,17 @@ watch(
 //
 // `when` rather than a guard inside `run`: with nothing staged the chord is claimed by nobody at all,
 // so ⌘S reaches the browser instead of being swallowed for no result.
-const hotkeys = useHotkeysExtension()
-useHotkeys(hotkeys, [
-  {
-    id: 'settings.save-all',
-    chord: 'Mod-s',
-    layer: typeLayerId(SETTINGS_TYPE_ID),
-    title: () => t('changes.hotkey'),
-    when: () => sections.value > 0 && !changes.invalid.value,
-    run: () => void apply(),
-  },
-])
+if (hotkeys)
+  useHotkeys(hotkeys, [
+    {
+      id: 'settings.save-all',
+      chord: 'Mod-s',
+      layer: typeLayerId(SETTINGS_TYPE_ID),
+      title: () => t('changes.hotkey'),
+      when: () => sections.value > 0 && !changes.invalid.value,
+      run: () => void apply(),
+    },
+  ])
 </script>
 
 <template>
@@ -87,7 +85,7 @@ useHotkeys(hotkeys, [
     <span v-if="changes.invalid.value" class="blocked">{{ t('changes.blocked') }}</span>
     <!-- Drawn per platform from the one function that knows how (F-02): the sign used to be typed
          in, and read "⌘S" on Linux and Windows, where it is Ctrl. A phone has no Mod key. -->
-    <kbd v-else-if="!mobile" class="shortcut">{{ hotkeys.label('Mod-s') }}</kbd>
+    <kbd v-else-if="!mobile && hotkeys" class="shortcut">{{ hotkeys.label('Mod-s') }}</kbd>
     <Button :size="buttonSize" variant="secondary" :disabled="changes.saving.value" @click="changes.revertAll()">{{ t('changes.revert') }}</Button>
     <Button :size="buttonSize" variant="primary" :disabled="changes.saving.value || changes.invalid.value" @click="apply">
       {{ t('changes.apply') }}

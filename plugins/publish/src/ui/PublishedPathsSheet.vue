@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { EmptyState, Row } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { t } from '../i18n/messages'
-import { PublishExtension } from '../publish-extension'
 import { publicationsView } from './publications-view'
+import { usePublishUi } from './publish-ui-context'
 
 // The second tap on Publications: the published paths. Choosing one puts it in the band, where its link and
 // the rest of what is done to a publication are.
-const publish = useArxHub().extensions.get(PublishExtension)
+const publish = usePublishUi()
 const view = publicationsView(publish)
 const navHost = useNavHost()
 const roots = publish.roots

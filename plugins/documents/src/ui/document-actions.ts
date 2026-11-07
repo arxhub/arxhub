@@ -7,7 +7,7 @@ import type { DocumentsExtension } from '../documents-extension'
 import { DOCUMENTS_TYPE_ID } from '../documents-type'
 import { errorReason } from '../i18n/error-reason'
 import { t } from '../i18n/messages'
-import RenameDocumentSheet from './RenameDocumentSheet.vue'
+import RenameDocumentDialog from './RenameDocumentDialog.vue'
 
 // The band's own actions on the open document — the ones every file has, whatever opens it. A viewer adds
 // its tools between Close and Delete (`registerViewBar`); these frame them.
@@ -22,7 +22,7 @@ export function documentActions(
     id: 'documents.rename',
     label: t('actions.rename'),
     icon: 'lu:pencil',
-    onSelect: () => void modals.openSurface({ component: RenameDocumentSheet, props: { path } }),
+    onSelect: () => void modals.openSurface({ component: RenameDocumentDialog, props: { path } }),
   }
   const close: ActionItem = {
     id: 'documents.close',

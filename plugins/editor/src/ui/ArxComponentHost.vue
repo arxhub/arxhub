@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { Button, Card } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { onErrorCaptured, ref } from 'vue'
 import type { ControlView } from '../control-views'
 import { t } from '../i18n/messages'
 import DocumentControl from './DocumentControl.vue'
+import { useArxEditorUi } from './services'
 
 const props = defineProps<{ control: ControlView }>()
-const arxhub = useArxHub()
+const { logger } = useArxEditorUi()
 const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'sm'
 const failed = ref(false)
 onErrorCaptured((error) => {
   failed.value = true
-  arxhub.logger.error(`[ArxEditor] component ${props.control.node.type.name} failed:`, error)
+  logger.error(`[ArxEditor] component ${props.control.node.type.name} failed:`, error)
   return false
 })
 </script>

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { Button } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import AccountsView from './AccountsView.vue'
 import BudgetSummary from './BudgetSummary.vue'
+import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 import CategoriesView from './CategoriesView.vue'
 import PlacesView from './PlacesView.vue'
 import TransactionsView from './TransactionsView.vue'
 
 defineProps<{ columns?: boolean }>()
-const budget = useArxHub().extensions.get(BudgetExtension)
+const { budget } = useBudgetUi()
 const view = budgetView(budget)
 </script>
 <template>

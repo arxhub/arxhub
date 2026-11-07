@@ -1,26 +1,16 @@
 <script setup lang="ts">
-import { SETTINGS_TYPE_ID, SettingsExtension } from '@arxhub/plugin-settings'
-import { ShellExtension } from '@arxhub/plugin-shell'
 import { Icon } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { SyncExtension } from '../sync-extension'
+import { useSyncUi } from './sync-context'
 
-const arxhub = useArxHub()
-const sync = arxhub.extensions.get(SyncExtension)
-const shell = arxhub.extensions.get(ShellExtension)
-const settings = arxhub.extensions.get(SettingsExtension)
+const { sync, connected, openSettings } = useSyncUi()
 // The desktop bar is 40px tall; the phone's status card in the search sheet is not, so the same
 // controls can take the touch row height there without colliding with the bar's ceiling.
 const touch = useShellFrame() === 'mobile'
 
 const syncing = computed(() => sync.status.value === 'syncing')
-
-function openSettings(): void {
-  settings.open('sync')
-  shell.workspace.activateType(SETTINGS_TYPE_ID)
-}
 </script>
 
 <template>
@@ -30,7 +20,7 @@ function openSettings(): void {
       class="fx-item"
       :aria-label="t('actions.syncNow')"
       :title="t('actions.syncNow')"
-      :disabled="syncing || !sync.engine"
+      :disabled="syncing || !connected"
       @click="sync.sync({ full: true })"
     >
       <Icon name="lu:refresh-cw" :size="touch ? 16 : 14" :class="{ spin: syncing }" />

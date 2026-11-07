@@ -1,5 +1,7 @@
 export type { EntryServer } from './entry/entry-flow'
+export { EntryFlow, type EntryFlowOptions, type EntryStep } from './entry/entry-flow'
 export type { EntryRecord } from './entry/entry-record'
+export { EntryRecordStore } from './entry/entry-record'
 export { IDENTITY_MNEMONIC_KEY, loadKeyring } from './identity'
 export { KeyringExtension } from './keyring-extension'
 export { decideIdentityChange, type IdentityDecision, type IdentitySituation } from './owner-decision'

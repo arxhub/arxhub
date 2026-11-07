@@ -2,18 +2,17 @@
 import { readText } from '@arxhub/i18n'
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { TreeView, type TreeViewNode } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { SettingsExtension, type SettingsSection } from '../settings-extension'
+import type { SettingsSection } from '../settings-extension'
+import { useSettingsUi } from './settings-ui-context'
 
 // The list of sections, one implementation for both places it is shown: under the desktop column's strip
 // (SettingsNav) and as the whole body of the phone's second-tap sheet, which has a header of its own.
 // `marked` is the phone's sheet: a list of choices there carries the check every other second-tap sheet does.
 const props = defineProps<{ marked?: boolean }>()
-const arxhub = useArxHub()
 const navHost = useNavHost()
-const settings = arxhub.extensions.get(SettingsExtension)
+const { settings } = useSettingsUi()
 
 const nodes = computed(() =>
   [...settings.sections.value]

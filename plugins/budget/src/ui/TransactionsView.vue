@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Badge, Button, EmptyState, Row } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
 import { accountCurrency, displayDay, money, type TransactionFilter, visibleTransactions } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 
 const props = defineProps<{ month: string; currency?: string; filter?: TransactionFilter }>()
 const emit = defineEmits<{
@@ -13,8 +13,7 @@ const emit = defineEmits<{
   edit: [transaction: BudgetTransaction]
 }>()
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const filterLabel = computed(() => {

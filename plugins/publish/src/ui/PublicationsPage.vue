@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { formatDate } from '@arxhub/i18n'
 import { Badge, IconButton, PageLayout, Row } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { PublishExtension } from '../publish-extension'
 import type { PublicationKind } from '../publish-history'
 import PublicationActions from './PublicationActions.vue'
 import { counts, publicationsView, short } from './publications-view'
+import { usePublishUi } from './publish-ui-context'
 
-const arxhub = useArxHub()
-const publish = arxhub.extensions.get(PublishExtension)
+const publish = usePublishUi()
 const roots = publish.roots
 const history = publish.history
 const rowIconSize = useShellFrame() === 'mobile' ? 'lg' : 'sm'
@@ -41,6 +40,7 @@ function when(at: string): string {
        onto its root is easy to lose across the uikit entry — e2e needs a stable hook for "off". -->
   <div class="publications" data-testid="publications-page" :data-publishing="enabled ? 'on' : 'off'">
     <PageLayout :title="t('type.title')" :meta="[meta]">
+    <p v-if="view.error.value" role="alert">{{ view.error.value }}</p>
     <section class="block">
       <h3 class="block-title">{{ t('page.published') }}</h3>
       <p v-if="roots.length === 0" class="hint" :data-testid="enabled ? 'publications-empty' : 'publishing-off-hint'">

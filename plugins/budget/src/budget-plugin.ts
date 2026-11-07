@@ -11,9 +11,9 @@ import { manifest } from './manifest'
 import { mergeBudgets } from './merge'
 import { ReceiptPhotoStore } from './receipt-photo-store'
 import { BudgetStore } from './store'
-import BudgetMonthsSheet from './ui/BudgetMonthsSheet.vue'
-import BudgetNav from './ui/BudgetNav.vue'
-import BudgetPage from './ui/BudgetPage.vue'
+import BudgetMonthsSheet from './ui/BudgetMonthsSheetHost.vue'
+import BudgetNav from './ui/BudgetNavHost.vue'
+import BudgetPage from './ui/BudgetPageHost.vue'
 import { budgetBar, budgetSummary } from './ui/budget-view'
 
 export interface BudgetPluginArgs extends PluginArgs {

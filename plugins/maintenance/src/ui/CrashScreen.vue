@@ -20,6 +20,7 @@ const props = defineProps<{
   continuable: boolean
   // Called when the user decides to go on into the half-booted app.
   onContinue: () => void
+  onRestart?: () => void
 }>()
 
 // The description sits under the switch's label, past the track — and the phone's track is wider.
@@ -55,13 +56,15 @@ function apply(maintenance = props.maintenance): void {
   busy.value = true
   for (const it of switchable.value) props.policy.setEnabled(it.name, enabled[it.name])
   props.policy.setMaintenance(maintenance)
-  window.location.reload()
+  if (props.onRestart) props.onRestart()
+  else window.location.reload()
 }
 
 function resetPolicy(): void {
   busy.value = true
   props.policy.clear()
-  window.location.reload()
+  if (props.onRestart) props.onRestart()
+  else window.location.reload()
 }
 
 function message(error: unknown): string {

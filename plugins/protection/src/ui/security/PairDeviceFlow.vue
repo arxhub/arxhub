@@ -11,7 +11,7 @@ import SasDigits from '../entry/SasDigits.vue'
 // The first device's side of "Connect a device": the invitation (a QR, and for a device without a camera
 // the server and the code), then the digits to compare, then the outcome. The buttons that move it on are
 // the surface's footer, drawn by the task.
-const props = defineProps<{ host: PairingHost; server: string }>()
+const props = defineProps<{ host: Pick<PairingHost, 'phase' | 'invitation' | 'deviceName' | 'ttlSeconds' | 'error' | 'sas'>; server: string }>()
 
 const screen = computed(() => pairScreen(props.host.phase.value))
 const invitation = computed(() => props.host.invitation.value)

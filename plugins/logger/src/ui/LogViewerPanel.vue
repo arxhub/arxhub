@@ -2,13 +2,12 @@
 import type { LogRecord } from '@arxhub/logger'
 // biome-ignore lint/style/useImportType: ScrollArea is used in template and as a type
 import { Button, EmptyState, IconButton, Row, ScrollArea, SearchField } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import dayjs from 'dayjs'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../i18n/messages'
-import { LEVELS, levelName, logView, sessionLabel } from '../log-view'
-import { LoggerExtension } from '../logger-extension'
+import { LEVELS, levelName, sessionLabel } from '../log-view'
 import LogToolbar from './LogToolbar.vue'
+import { useLoggerUi } from './logger-ui-context'
 
 const STRUCTURAL = new Set(['level', 'time', 'msg', 'name'])
 
@@ -20,9 +19,7 @@ function levelTone(level: number): 'neutral' | 'danger' | 'warning' {
   return 'neutral'
 }
 
-const arxhub = useArxHub()
-const ext = arxhub.extensions.get(LoggerExtension)
-const view = logView(ext, arxhub.logger)
+const view = useLoggerUi()
 const { enabled, source, sessions, visible } = view
 
 function extras(record: LogRecord): string {
@@ -99,6 +96,7 @@ onBeforeUnmount(() => listening?.removeEventListener('scroll', onScroll))
       </template>
     </LogToolbar>
 
+    <p v-if="view.error.value" role="alert">{{ view.error.value }}</p>
     <ScrollArea ref="area" class="rows" content-class="rows-content">
       <EmptyState v-if="visible.length === 0" icon="lu:scroll-text" :text="t('panel.empty')" />
       <!-- An entry is read and copied, never activated, and a long message grows the line downwards. -->

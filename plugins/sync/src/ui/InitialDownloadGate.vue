@@ -12,8 +12,8 @@ import { downloadFacts } from './download-facts'
 // here, because a vault that is half down is one where a document "does not exist" that does. There is
 // no way past it on a failure either — only "Try again", which resumes rather than restarts.
 const props = defineProps<{
-  sync: SyncExtension
-  repository: RepositoryExtension
+  sync: Pick<SyncExtension, 'initialDownload' | 'downloadVault'>
+  repository: Pick<RepositoryExtension, 'materializeUpToMb'>
   onOpen: () => void
 }>()
 

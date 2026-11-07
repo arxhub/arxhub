@@ -1,23 +1,22 @@
 import { describeError, formatBytes } from '@arxhub/i18n'
 import { basename } from '@arxhub/path'
-import { toaster, useArxHub } from '@arxhub/uikit/hooks'
-import { canOpenExternally, openExternally, VaultVfs } from '@arxhub/vfs'
+import { toaster } from '@arxhub/uikit/hooks'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { t } from '../i18n/messages'
-import { mediaOf, resolveMediaSource } from '../media'
+import { mediaOf } from '../media'
+import { usePreviewUi } from './services'
 
 // Everything a media viewer knows about its file, shared by both frames' realizations: each draws its own
 // chrome around the one stage.
 export function useMedia(path: () => string) {
-  const arxhub = useArxHub()
-  const vfs = arxhub.services.get(VaultVfs)
-  const canOpen = computed(() => canOpenExternally(vfs))
+  const services = usePreviewUi()
+  const canOpen = computed(() => services.openExternal != null)
 
   async function openInSystemApp(): Promise<void> {
     try {
-      await openExternally(vfs, path())
+      await services.openExternal?.(path())
     } catch (error) {
-      arxhub.logger.error(`[preview] failed to open ${path()} in the system app:`, error)
+      services.logger.error(`[preview] failed to open ${path()} in the system app:`, error)
       const description = describeError(error)?.message || (error instanceof Error ? error.message : String(error ?? ''))
       toaster.create({ type: 'error', title: t('openExternalFailed'), description })
     }
@@ -56,7 +55,7 @@ export function useMedia(path: () => string) {
     }
     loading.value = true
     try {
-      const source = await resolveMediaSource(vfs, path(), kind.mime)
+      const source = await services.source(path(), kind.mime)
       if (current !== ticket) return
       size.value = source.size
       if (source.kind === 'too-large') {
@@ -73,7 +72,7 @@ export function useMedia(path: () => string) {
       }
     } catch (cause) {
       if (current !== ticket) return
-      arxhub.logger.error(`[preview] could not load ${path()}`, cause)
+      services.logger.error(`[preview] could not load ${path()}`, cause)
       failure.value = () => describeError(cause)?.message || (cause instanceof Error ? cause.message : t('media.loadFailed'))
     } finally {
       if (current === ticket) loading.value = false

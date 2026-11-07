@@ -1,10 +1,10 @@
 import { validation } from '@arxhub/errors'
-import { type BlockAnchor, DocumentsExtension } from '@arxhub/plugin-documents'
+import type { BlockAnchor } from '@arxhub/plugin-documents'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 import { useHotkeyLayer, useHotkeys } from '@arxhub/plugin-hotkeys/ui'
 import { useHotkeysExtension } from '@arxhub/plugin-shell/ui'
 import { createDebouncedTask } from '@arxhub/stdlib/scheduling/debounced-task'
-import { toaster, useArxHub, useFileDocument } from '@arxhub/uikit/hooks'
-import { VaultVfs, VaultWatcher } from '@arxhub/vfs'
+import { toaster, useFileDocument } from '@arxhub/uikit/hooks'
 import { computed, type InjectionKey, inject, nextTick, onMounted, onUnmounted, ref, shallowRef, toRef, triggerRef, useId, watch } from 'vue'
 import type { CalculationRequest } from '../calculation.worker'
 import { CLIPBOARD_TYPE, copyRange, csvPatch, exportCsv, fillRange, pasteRange } from '../clipboard'
@@ -18,11 +18,11 @@ import { canInsertReference, insertReference, type ReferenceInsertion } from '..
 import { MAX_SHEETS, parseWorkbook, serializeWorkbook, type Workbook, WorkbookHistory } from '../workbook'
 import { sheetAnchorTarget } from '../workbook-extract'
 import type { XlsxRequest } from '../xlsx.worker'
+import { useSheetsUi } from './services'
 
 export function createSheetSession(props: { path: string; anchor?: BlockAnchor }) {
-  const hub = useArxHub(),
-    vfs = hub.services.get(VaultVfs),
-    documents = hub.extensions.get(DocumentsExtension)
+  const { files: vfs, logger, changes } = useSheetsUi()
+  const { documents } = useDocumentsUi()
   const root = ref<HTMLElement>(),
     inputRoot = ref<HTMLElement>(),
     grid = ref<HTMLElement>()
@@ -773,7 +773,7 @@ export function createSheetSession(props: { path: string; anchor?: BlockAnchor }
       saveError.value = null
     } catch (error) {
       saveError.value = error
-      hub.logger.error(`[sheets] could not save ${target}`, error)
+      logger.error(`[sheets] could not save ${target}`, error)
       report(error)
       throw error
     } finally {
@@ -821,7 +821,7 @@ export function createSheetSession(props: { path: string; anchor?: BlockAnchor }
   }
   onUnmounted(documents.registerOpenView(() => props.path, reveal, beforeClose))
   onUnmounted(
-    hub.services.get(VaultWatcher).subscribe((change) => {
+    changes.subscribe((change) => {
       if (change.kind === 'deleted' && (change.pathname === props.path || props.path.startsWith(`${change.pathname}/`))) {
         gone.value = true
         autosave.cancel()

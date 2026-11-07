@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { formatRelative } from '@arxhub/i18n'
 import { StatusDot } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '../i18n/messages'
-import { SyncExtension } from '../sync-extension'
+import { useSyncUi } from './sync-context'
 
-const arxhub = useArxHub()
-const sync = arxhub.extensions.get(SyncExtension)
+const { sync } = useSyncUi()
 const touch = useShellFrame() === 'mobile'
 
 // The only place a conflict copy becomes visible without browsing the vault for a file that quietly

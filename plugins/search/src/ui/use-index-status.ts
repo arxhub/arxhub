@@ -1,8 +1,8 @@
 import { formatDate, formatNumber } from '@arxhub/i18n'
-import { toaster, useArxHub } from '@arxhub/uikit/hooks'
+import { toaster } from '@arxhub/uikit/hooks'
 import { type ComputedRef, computed, type Ref, ref } from 'vue'
 import { t } from '../i18n/messages'
-import { SearchExtension } from '../search-extension'
+import { useSearchServices } from './use-search-services'
 import { errorText } from '../search-texts'
 
 export interface IndexStatusView {
@@ -24,8 +24,7 @@ export interface IndexStatusView {
 // The index's own status line and its rebuild control, shared by the Search rail and the settings section.
 // Both show the same three states and offer the same one action, so the wording cannot drift between them.
 export function useIndexStatus(): IndexStatusView {
-  const arxhub = useArxHub()
-  const search = arxhub.extensions.get(SearchExtension)
+  const { search, logger } = useSearchServices()
 
   const opening = computed(() => search.status.value === 'opening')
   const unavailable = computed(() => search.status.value === 'failed')
@@ -60,7 +59,7 @@ export function useIndexStatus(): IndexStatusView {
     Promise.resolve()
       .then(() => search.reindex())
       .catch((error: unknown) => {
-        arxhub.logger.error('[search] the reindex failed', error)
+        logger.error('[search] the reindex failed', error)
         toaster.create({ title: t('index.rebuildFailed'), description: errorText(error), type: 'error' })
       })
       .finally(() => {

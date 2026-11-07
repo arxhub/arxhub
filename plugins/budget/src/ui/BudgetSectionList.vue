@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { TreeView } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetSection } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 
 defineProps<{ marked?: boolean }>()
-const view = budgetView(useArxHub().extensions.get(BudgetExtension))
+const { budget } = useBudgetUi()
+const view = budgetView(budget)
 const host = useNavHost()
 const nodes = computed(() => [
   { data: null, id: 'overview', label: t('screen.overview'), icon: 'lu:chart-pie' },

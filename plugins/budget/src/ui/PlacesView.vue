@@ -1,21 +1,33 @@
 <script setup lang="ts">
 import { Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { computed, ref } from 'vue'
-import { BudgetExtension } from '../budget-extension'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
+import { computed, provide, ref } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetPlace } from '../model'
 import { errorMessage } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import PlaceDialog from './PlaceDialog.vue'
+import { PlaceDialogKey } from './place-dialog-context'
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const iconSize = touch ? 'xl' : 'md'
 const dialogOpen = ref(false)
 const editing = ref<BudgetPlace | undefined>()
 const places = computed(() => budget.data.value.places)
+
+provide(PlaceDialogKey, {
+  categories: computed(() => budget.data.value.categories),
+  async savePlace(input, previous) {
+    try {
+      return await budget.savePlace(input, previous)
+    } catch (cause) {
+      logger.error('[budget] could not save place', cause)
+      throw cause
+    }
+  },
+})
 
 function create(): void {
   editing.value = undefined
@@ -51,7 +63,7 @@ async function remove(place: BudgetPlace): Promise<void> {
     await budget.removePlace(place)
     toaster.create({ title: t('places.removed'), description: place.name, type: 'success' })
   } catch (cause) {
-    arxhub.logger.error('[budget] could not remove place', cause)
+    logger.error('[budget] could not remove place', cause)
     toaster.create({ title: t('places.removeFailed'), description: errorMessage(cause), type: 'error' })
   }
 }

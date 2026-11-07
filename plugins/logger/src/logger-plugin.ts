@@ -9,10 +9,10 @@ import { LogFileWriter } from './log-file-writer'
 import { logBar, logView } from './log-view'
 import { LoggerExtension } from './logger-extension'
 import { manifest } from './manifest'
-import LogFilterField from './ui/LogFilterField.vue'
-import LogLevelsSheet from './ui/LogLevelsSheet.vue'
+import LogFilterField from './ui/LogFilterFieldHost.vue'
+import LogLevelsSheet from './ui/LogLevelsSheetHost.vue'
 import LogStatus from './ui/LogStatus.vue'
-import LogViewerPanel from './ui/LogViewerPanel.vue'
+import LogViewerPanel from './ui/LogViewerPanelHost.vue'
 
 // Provides logging via DI (binds the instance's base logger as RootLogger + a per-plugin scoped
 // Logger), exposes the application LogBuffer to the UI via LoggerExtension, contributes the "Logs"

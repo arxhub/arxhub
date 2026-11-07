@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { describeError, formatBytes } from '@arxhub/i18n'
-import { type BlockAnchor, DocumentsExtension } from '@arxhub/plugin-documents'
-import { VfsExtension } from '@arxhub/plugin-vfs'
+import type { BlockAnchor } from '@arxhub/plugin-documents'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 // biome-ignore lint/style/useImportType: used in the template and as InstanceType<typeof ScrollArea>
 import { ScrollArea } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { getDocument, type PDFDocumentProxy, RenderingCancelledException, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { computed, onBeforeUnmount, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { t } from '../i18n/messages'
@@ -12,14 +11,14 @@ import { canvasPixelSize, DEFAULT_ZOOM, fitWidthSize, formatPageCount, pageAtOff
 import { createPdfRangeLoadingTask, type PdfRangeLoadingTask } from '../pdf-range'
 import { configurePdfWorker } from '../pdf-worker'
 import PdfShell from './PdfShell.vue'
+import { usePreviewUi } from './services'
 
 configurePdfWorker()
 
 const props = defineProps<{ path: string; anchor?: BlockAnchor }>()
 
-const arxhub = useArxHub()
-const vfs = arxhub.extensions.get(VfsExtension)
-const documents = arxhub.extensions.get(DocumentsExtension)
+const services = usePreviewUi()
+const { documents } = useDocumentsUi()
 
 const loading = ref(false)
 // What went wrong, kept as a function so the message follows a language switch while it is on screen.
@@ -95,11 +94,11 @@ function rangeFailure(current: number, task: PdfRangeLoadingTask<PDFDocumentProx
   size.value = null
   pages.length = 0
   loading.value = false
-  arxhub.logger.error(`[preview] could not read ${props.path}: ${cause instanceof Error ? cause.message : String(cause)}`, cause)
+  services.logger.error(`[preview] could not read ${props.path}: ${cause instanceof Error ? cause.message : String(cause)}`, cause)
   failure.value = failureText(cause, () => t('pdf.readFailed'))
   // Idempotent: the range helper starts this teardown as soon as the read rejects. Awaiting is not
   // needed to show the error, and containing the promise keeps a cleanup failure out of the console.
-  void task.destroy().catch((cleanupCause: unknown) => arxhub.logger.error('[preview] could not close the failed PDF task', cleanupCause))
+  void task.destroy().catch((cleanupCause: unknown) => services.logger.error('[preview] could not close the failed PDF task', cleanupCause))
 }
 
 async function load() {
@@ -115,7 +114,7 @@ async function load() {
   try {
     // One reader is one storage snapshot. Pending repository files may advance their manifest while a
     // PDF is open; every range for this document must still come from the head whose size is below.
-    const reader = await vfs.openRangeReader(props.path)
+    const reader = await services.openRangeReader(props.path)
     if (current !== ticket) return
     const task = createPdfRangeLoadingTask(reader, (options) => getDocument(options))
     loadingTask = task
@@ -146,13 +145,13 @@ async function load() {
     const failedTask = loadingTask
     loadingTask = null
     doc = null
-    arxhub.logger.error(`[preview] could not load ${props.path}`, cause)
+    services.logger.error(`[preview] could not load ${props.path}`, cause)
     failure.value = failureText(cause, () => t('pdf.openFailed'))
     // Show the failure in this tick. Worker teardown may take longer and a new path may start while it
     // runs; it must not let this old catch resume later and overwrite the new panel state.
     void failedTask
       ?.destroy()
-      .catch((cleanupCause: unknown) => arxhub.logger.error('[preview] could not close the failed PDF task', cleanupCause))
+      .catch((cleanupCause: unknown) => services.logger.error('[preview] could not close the failed PDF task', cleanupCause))
   } finally {
     if (current === ticket) loading.value = false
   }
@@ -268,7 +267,7 @@ async function renderPageNow(index: number, canvas: HTMLCanvasElement) {
     if (current === ticket && !(cause instanceof RenderingCancelledException)) {
       // The message is in the line itself: the webview relays only the first argument of a console error,
       // and 'could not render' without the reason is a report nobody can act on.
-      arxhub.logger.error(
+      services.logger.error(
         `[preview] could not render page ${index} of ${props.path}: ${cause instanceof Error ? cause.message : String(cause)}`,
         cause,
       )
@@ -329,7 +328,7 @@ onBeforeUnmount(() => {
   ticket++
   stageObserver?.disconnect()
   stageArea.value?.viewport?.removeEventListener('scroll', updateCurrentPage)
-  void closeDoc().catch((cause: unknown) => arxhub.logger.error('[preview] could not close the PDF task', cause))
+  void closeDoc().catch((cause: unknown) => services.logger.error('[preview] could not close the PDF task', cause))
 })
 </script>
 

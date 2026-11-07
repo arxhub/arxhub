@@ -1,63 +1,19 @@
 <script setup lang="ts">
 import { ShellExtension } from '@arxhub/plugin-shell'
-import { EmptyState } from '@arxhub/uikit/core'
+import { useHotkeysExtension } from '@arxhub/plugin-shell/ui'
 import { useArxHub } from '@arxhub/uikit/hooks'
-import { onMounted, watch } from 'vue'
+import { provide, watch } from 'vue'
 import { SETTINGS_TYPE_ID } from '../contributions'
-import { t } from '../i18n/messages'
 import { SettingsExtension } from '../settings-extension'
-import SettingsChangesBar from './SettingsChangesBar.vue'
-import SettingsPageHost from './SettingsPageHost.vue'
+import SettingsWorkspace from './SettingsWorkspace.vue'
+import { SettingsUiKey } from './settings-ui-context'
 
-const arxhub = useArxHub()
-const settings = arxhub.extensions.get(SettingsExtension)
-const storage = arxhub.extensions.get(ShellExtension).workspaceStorage
-const savedSection = storage.navOf(SETTINGS_TYPE_ID)
+const hub = useArxHub()
+const settings = hub.extensions.get(SettingsExtension)
+const storage = hub.extensions.get(ShellExtension).workspaceStorage
+const saved = storage.navOf(SETTINGS_TYPE_ID)
+const initialSection = typeof saved === 'string' && settings.sections.value.some((section) => section.id === saved) ? saved : undefined
+provide(SettingsUiKey, { settings, hotkeys: useHotkeysExtension(), logError: (message, cause) => hub.logger.error(message, cause) })
 watch(settings.activeId, (id) => storage.setNav(SETTINGS_TYPE_ID, id))
-
-onMounted(() => {
-  // First open: show the active (or first) section, so the screen is never blank behind a full list.
-  if (settings.openedIds.value.length > 0) return
-  const saved = typeof savedSection === 'string' && settings.sections.value.some((section) => section.id === savedSection) ? savedSection : null
-  const id = saved ?? settings.activeId.value ?? settings.sections.value[0]?.id
-  if (id) settings.open(id)
-})
 </script>
-
-<template>
-  <div class="settings-content">
-    <div class="settings-pages">
-      <!-- Every section that has been shown stays mounted; only the active one is displayed —
-           exactly what the panel store this replaced did. A `v-if` would tear the page down on
-           every switch, and a page holds more than the pending-changes registry can hand back to
-           it: its scroll position, a config read still in flight, the index report a custom
-           section renders. -->
-      <div v-for="id in settings.openedIds.value" v-show="id === settings.activeId.value" :key="id" class="settings-page">
-        <SettingsPageHost :section-id="id" />
-      </div>
-      <EmptyState v-if="settings.openedIds.value.length === 0" fill icon="lu:settings" :text="t('page.none')" />
-    </div>
-    <SettingsChangesBar />
-  </div>
-</template>
-
-<style scoped>
-.settings-content {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
-.settings-pages {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.settings-page {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-</style>
+<template><SettingsWorkspace :initial-section="initialSection" /></template>

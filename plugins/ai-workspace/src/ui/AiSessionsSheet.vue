@@ -2,15 +2,13 @@
 import { posix } from '@arxhub/path'
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { EmptyState, Row, SectionLabel } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
-import { AiWorkspaceExtension } from '../ai-workspace-extension'
 import { t } from '../i18n/messages'
 import type { SessionView } from '../session-view'
-import { aiWorkspaceState, CHANGE_ICONS, kindLabel, sessionDetail } from './use-ai-workspace'
+import { type AiWorkspaceCore, CHANGE_ICONS, kindLabel, sessionDetail } from './use-ai-workspace'
 
 // The second tap on the AI workspace: its sessions, and under the open one the files its proposal changes — the
 // same files the band's name opens, reached here without first going back to the proposal.
-const state = aiWorkspaceState(useArxHub().extensions.get(AiWorkspaceExtension))
+const { state } = defineProps<{ state: AiWorkspaceCore }>()
 const navHost = useNavHost()
 const { sessions, active, selectedPath, diffOpen } = state
 

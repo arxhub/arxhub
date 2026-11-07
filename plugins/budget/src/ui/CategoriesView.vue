@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, ref } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetCategory } from '../model'
 import { errorMessage } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import CategoryDialog from './CategoryDialog.vue'
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const iconSize = touch ? 'xl' : 'md'
@@ -28,7 +27,10 @@ function edit(category: BudgetCategory): void {
 }
 
 function used(category: BudgetCategory): boolean {
-  return budget.data.value.transactions.some((entry) => entry.categoryId === category.id) || budget.data.value.places.some((place) => place.categoryId === category.id)
+  return (
+    budget.data.value.transactions.some((entry) => entry.categoryId === category.id) ||
+    budget.data.value.places.some((place) => place.categoryId === category.id)
+  )
 }
 
 function confirmRemove(category: BudgetCategory): void {
@@ -46,7 +48,7 @@ async function remove(category: BudgetCategory): Promise<void> {
     await budget.removeCategory(category)
     toaster.create({ title: t('categories.removed'), description: category.name, type: 'success' })
   } catch (cause) {
-    arxhub.logger.error('[budget] could not remove category', cause)
+    logger.error('[budget] could not remove category', cause)
     toaster.create({ title: t('categories.removeFailed'), description: errorMessage(cause), type: 'error' })
   }
 }

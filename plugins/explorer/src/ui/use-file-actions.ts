@@ -1,16 +1,15 @@
 import { describeError, readText } from '@arxhub/i18n'
 import { basename, dirname } from '@arxhub/path'
-import { DOCUMENTS_TYPE_ID } from '@arxhub/plugin-documents'
-import { ShellExtension } from '@arxhub/plugin-shell'
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { type ActionItem, modals } from '@arxhub/uikit/core'
-import { toaster, useArxHub } from '@arxhub/uikit/hooks'
-import { canOpenExternally, openExternally, type VirtualFileSystem } from '@arxhub/vfs'
+import { toaster } from '@arxhub/uikit/hooks'
+import { canOpenExternally, type VirtualFileSystem } from '@arxhub/vfs'
 import { isImportIncomplete } from '../errors'
-import { ExplorerExtension, type TreeNode } from '../explorer-extension'
+import type { TreeNode } from '../explorer-extension'
 import { t } from '../i18n/messages'
 import { describeImport, describeImportFailure } from '../import-files'
 import { pickFiles } from './pick-files'
+import { useExplorerUi } from './services'
 
 // Pure so the rule is unit-testable without the Vue plumbing the composable needs: a file (not a
 // directory), not pending (a file left in the cloud has nothing on disk to hand over), and the vault's
@@ -32,9 +31,8 @@ function reasonOf(error: unknown): string {
 }
 
 export function useFileActions() {
-  const arxhub = useArxHub()
-  const explorer = arxhub.extensions.get(ExplorerExtension)
-  const shell = arxhub.extensions.get(ShellExtension)
+  const services = useExplorerUi()
+  const { explorer, openExternal } = services
   const navHost = useNavHost()
 
   // Action descriptors are fire-and-forget (the menu/modal invokers don't await onSelect/onConfirm),
@@ -48,7 +46,7 @@ export function useFileActions() {
   // what the toast says, in the reader's language — two arguments because the log stays English.
   function runAction(action: Promise<unknown>, context: string, title: string): void {
     action.catch((error) => {
-      arxhub.logger.error(`[explorer] failed to ${context}:`, error)
+      services.logger.error(`[explorer] failed to ${context}:`, error)
       toaster.create({ title, description: reasonOf(error), type: 'error' })
     })
   }
@@ -57,7 +55,7 @@ export function useFileActions() {
   // panel, which names the file and stays put. The toast that used to refuse here vanished in seconds
   // and left the tree looking as if the click had done nothing.
   async function openPath(path: string): Promise<void> {
-    await shell.workspace.openObject(DOCUMENTS_TYPE_ID, { id: path })
+    await services.open(path)
     navHost?.navigated?.()
   }
 
@@ -138,14 +136,13 @@ export function useFileActions() {
     if (node.entry.kind === 'file') {
       return [
         { id: 'open', label: t('menu.open'), icon: 'lu:file-plus', onSelect: () => openFile(node), opensObject: true },
-        ...(offersExternalOpen(node, explorer.vfs)
+        ...(node.entry.kind === 'file' && !node.pending && openExternal != null
           ? [
               {
                 id: 'open-externally',
                 label: t('menu.openExternally'),
                 icon: 'lu:external-link',
-                onSelect: () =>
-                  runAction(openExternally(explorer.vfs, node.entry.pathname), 'open the file in the system app', t('failed.openExternally')),
+                onSelect: () => runAction(openExternal(node.entry.pathname), 'open the file in the system app', t('failed.openExternally')),
               } satisfies ActionItem,
             ]
           : []),

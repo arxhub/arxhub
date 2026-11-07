@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // biome-ignore lint/correctness/noUnusedImports: ScrollArea is used in template
 import { Button, Field, Icon, Input, ScrollArea, Segmented } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { budgetError } from '../errors'
 import { fiscalQr, type ImportedReceipt, parseFiscalFields, parseFiscalQr, parseReceiptJson } from '../fiscal'
 import { t } from '../i18n/messages'
 import type { FiscalReceipt } from '../model'
 import { amountInput, errorMessage, money } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 
 const props = defineProps<{
   active: boolean
@@ -24,8 +24,7 @@ const emit = defineEmits<{
   photo: [file: File]
 }>()
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const glyphSize = touch ? 16 : 14

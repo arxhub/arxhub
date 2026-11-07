@@ -1,6 +1,5 @@
-import { DocumentsExtension } from '@arxhub/plugin-documents'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 import { type ActionItem, actionMenu } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { onUnmounted } from 'vue'
 import { t } from '../i18n/messages'
 import { MAX_SHEETS } from '../workbook'
@@ -16,7 +15,7 @@ function filled(count: number): string {
 // the only input a cell is typed into — which is left directly on the keyboard while typing, because the
 // frame puts the band away when a viewer declares no editing toolbar of its own.
 export function useSheetBar(path: () => string, session: SheetSession): void {
-  const documents = useArxHub().extensions.get(DocumentsExtension)
+  const { documents } = useDocumentsUi()
   onUnmounted(
     documents.registerViewBar(path, () => {
       const { book, sheetId, sheetName, editable, selectingRange, selectionLabel, status, saveState } = session

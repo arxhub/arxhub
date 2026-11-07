@@ -2,10 +2,10 @@
 import { DEFAULT_SEARCH_LIMIT, SEARCH_QUALIFIERS } from '@arxhub/sql'
 // biome-ignore lint/style/useImportType: SearchField is used in the template and as InstanceType<typeof SearchField>
 import { IconButton, ScrollArea, SearchField, SectionLabel, StatusDot, Strip } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, onUnmounted, ref } from 'vue'
 import { t } from '../i18n/messages'
-import { SearchExtension } from '../search-extension'
+import { useSearchServices } from './use-search-services'
 import SearchFilters from './SearchFilters.vue'
 // biome-ignore lint/style/useImportType: used in the template and as InstanceType<typeof SearchResultList>
 import SearchResultList from './SearchResultList.vue'
@@ -14,8 +14,7 @@ import { useSearchPreferences } from './search-preferences'
 import { useIndexStatus } from './use-index-status'
 import { useOpenConsole } from './use-open-console'
 
-const arxhub = useArxHub()
-const search = arxhub.extensions.get(SearchExtension)
+const { search, logger } = useSearchServices()
 const preferences = useSearchPreferences()
 const sqlConsole = useOpenConsole()
 // The same status line and the same rebuild control the settings section shows — one wording for both.
@@ -34,7 +33,7 @@ const controller = createSearchController({
   // Named rather than left to the engine's own default, so the page size is visible at the call site —
   // APP-01-06 routes it (and the debounce) through the plugin's config schema.
   limit: DEFAULT_SEARCH_LIMIT,
-  onError: (error) => arxhub.logger.error('[search] the search failed', error),
+  onError: (error) => logger.error('[search] the search failed', error),
 })
 
 // What each qualifier narrows by. Driven off the parser's own list, so the hint cannot promise a filter

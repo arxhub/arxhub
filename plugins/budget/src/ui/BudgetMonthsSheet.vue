@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { Row, SectionLabel } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import { budgetMonths, monthName } from '../months'
 import BudgetSectionList from './BudgetSectionList.vue'
 import { localMonth } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import { budgetView, spentLabel } from './budget-view'
 
 // The second tap on Budget: the periods, newest first under their year, each with what it cost. Choosing
 // one is the whole job, so the sheet goes away with it.
-const budget = useArxHub().extensions.get(BudgetExtension)
+const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const navHost = useNavHost()
 const current = localMonth()

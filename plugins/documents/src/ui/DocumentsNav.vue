@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { EmptyState } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
-import { DocumentsExtension } from '../documents-extension'
 import { t } from '../i18n/messages'
+import { useDocumentsUi } from './services'
 
 // A wrapper with a permanent identity. The type is registered once and for good, while its navigation
 // is put in by the explorer — a plugin that can be switched off and that configures later. Putting the
 // component in directly is not an option: the type registry keeps its entries `markRaw`, and swapping
 // a field there would go unnoticed.
-const documents = useArxHub().extensions.get(DocumentsExtension)
+const { documents } = useDocumentsUi()
 </script>
 
 <template>

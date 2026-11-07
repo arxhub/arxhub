@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Button, Field, Input, ModalSurface } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { ref, useId, watch } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetCategory } from '../model'
 import { errorMessage } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 
 const props = defineProps<{
   open: boolean
@@ -18,8 +18,7 @@ const emit = defineEmits<{
 
 const instanceId = useId()
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'md'
 const name = ref('')
 const error = ref<string | null>(null)
@@ -32,6 +31,7 @@ watch(
     name.value = props.previous?.name ?? ''
     error.value = null
   },
+  { immediate: true },
 )
 
 async function save(): Promise<void> {
@@ -49,7 +49,7 @@ async function save(): Promise<void> {
     emit('update:open', false)
     emit('saved', saved)
   } catch (cause) {
-    arxhub.logger.error('[budget] could not save category', cause)
+    logger.error('[budget] could not save category', cause)
     error.value = errorMessage(cause)
   } finally {
     saving.value = false

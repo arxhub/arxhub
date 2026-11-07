@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { Button, EmptyState, IconButton, modals, Row } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, ref, watch } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import { accountBalance, type BudgetAccount } from '../model'
 import AccountDialog from './AccountDialog.vue'
 import { errorMessage, money } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const iconSize = touch ? 'xl' : 'md'
@@ -51,7 +50,7 @@ async function remove(account: BudgetAccount): Promise<void> {
     await budget.removeAccount(account)
     toaster.create({ title: t('accounts.removed'), description: account.name, type: 'success' })
   } catch (cause) {
-    arxhub.logger.error('[budget] could not remove account', cause)
+    logger.error('[budget] could not remove account', cause)
     toaster.create({ title: t('accounts.removeFailed'), description: errorMessage(cause), type: 'error' })
   }
 }

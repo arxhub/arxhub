@@ -3,9 +3,10 @@ import { defineConfig } from 'vite'
 
 export default defineConfig((env) =>
   createVueConfig(__dirname, env, {
-    entries: ['src/index.ts', 'src/manifest.ts'],
+    entries: ['src/index.ts', 'src/manifest.ts', 'src/ui.ts'],
     external: [
       '@arxhub/core',
+      '@arxhub/errors',
       '@arxhub/uikit',
       '@arxhub/plugin-hotkeys',
       '@arxhub/plugin-hotkeys/ui',

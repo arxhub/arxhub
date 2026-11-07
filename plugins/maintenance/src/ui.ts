@@ -1,2 +1,6 @@
 export { type BootScreenHandle, watchBoot } from './boot-screen'
 export { type CrashScreenOptions, showCrashScreen, startWithCrashScreen } from './crash-screen'
+export { default as BootScreen } from './ui/BootScreen.vue'
+export { default as CrashScreen } from './ui/CrashScreen.vue'
+export { default as PluginsSettingsPage } from './ui/PluginsSettingsPage.vue'
+export { type PluginsSettingsContext, providePluginsSettings } from './ui/plugins-settings-context'

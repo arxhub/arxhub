@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { DEFAULT_SEARCH_LIMIT } from '@arxhub/sql'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { SearchExtension } from '../search-extension'
+import { useSearchServices } from './use-search-services'
 // biome-ignore lint/style/useImportType: used in the template and as InstanceType<typeof SearchResultList>
 import SearchResultList from './SearchResultList.vue'
 import { createSearchController } from './search-controller'
@@ -20,8 +19,7 @@ const emit = defineEmits<{
   opened: []
 }>()
 
-const arxhub = useArxHub()
-const search = arxhub.extensions.get(SearchExtension)
+const { search, logger } = useSearchServices()
 
 // A copy rather than the prop itself: the controller watches a writable ref, and the prop is the field's.
 const asked = ref(props.query)
@@ -42,7 +40,7 @@ const controller = createSearchController({
   indexRevision: search.revision,
   canRefresh: () => selected.value < 0,
   limit: DEFAULT_SEARCH_LIMIT,
-  onError: (error) => arxhub.logger.error('[search] the document finder failed', error),
+  onError: (error) => logger.error('[search] the document finder failed', error),
 })
 
 const list = ref<InstanceType<typeof SearchResultList> | null>(null)

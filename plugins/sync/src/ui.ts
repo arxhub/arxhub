@@ -1,1 +1,5 @@
 export { holdForInitialDownload } from './ui/hold-initial-download'
+export { default as InitialDownloadGate } from './ui/InitialDownloadGate.vue'
+export { default as SyncActions } from './ui/SyncActions.vue'
+export { default as SyncStatus } from './ui/SyncStatus.vue'
+export { provideSyncUi, type SyncUiContext } from './ui/sync-context'

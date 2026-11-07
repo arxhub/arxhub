@@ -1,1 +1,8 @@
 export { type DeviceEntry, type ResolveDeviceEntryOptions, resolveDeviceEntry } from './entry/resolve-device-entry'
+export type { SecurityTaskDeps, SecurityTaskKind } from './security/security-task'
+export { default as EntryFlowView } from './ui/entry/EntryFlow.vue'
+export { default as SecuritySettingsPage } from './ui/SecuritySettingsPage.vue'
+export { default as PairDeviceFlow } from './ui/security/PairDeviceFlow.vue'
+export { default as RecoveryPhraseView } from './ui/security/RecoveryPhraseView.vue'
+export { default as SecurityTaskView } from './ui/security/SecurityTaskView.vue'
+export { provideSecuritySettings, type SecuritySettingsContext } from './ui/security-settings-context'

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { type BlockAnchor, DocumentsExtension } from '@arxhub/plugin-documents'
+import type { BlockAnchor } from '@arxhub/plugin-documents'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 import { useHotkeyLayer } from '@arxhub/plugin-hotkeys/ui'
 import { useHotkeysExtension } from '@arxhub/plugin-shell/ui'
 import { createDebouncedTask } from '@arxhub/stdlib/scheduling/debounced-task'
 import type { ActionItem } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useFileDocument } from '@arxhub/uikit/hooks'
-import { VaultVfs } from '@arxhub/vfs'
+import { toaster, useFileDocument } from '@arxhub/uikit/hooks'
 import { LanguageDescription } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { openSearchPanel } from '@codemirror/search'
@@ -22,6 +22,7 @@ import { isMarkdown, markdownProfile } from '../markdown-profile'
 import { livePhrases } from '../phrases'
 import CodeMirrorShell from './CodeMirrorShell.vue'
 import EditingToolbar from './EditingToolbar.vue'
+import { useCodeMirrorUi } from './services'
 
 // Fires this long after the last keystroke, mirroring the search plugin's index-queue debounce shape
 // (a burst of edits coalesces into one write, not one per keystroke) and the ProseMirror editor's own
@@ -40,9 +41,8 @@ const markdownKeymap = [
   { key: 'Mod-Shift-k', run: insertLink },
 ]
 
-const arxhub = useArxHub()
-const vfs = arxhub.services.get(VaultVfs)
-const documents = arxhub.extensions.get(DocumentsExtension)
+const { files: vfs, logger } = useCodeMirrorUi()
+const { documents } = useDocumentsUi()
 const editorEl = ref<HTMLDivElement>()
 // shallowRef so the markdown toolbar can reach the live view; the view is not reactive data.
 const view = shallowRef<EditorView | null>(null)
@@ -187,7 +187,7 @@ async function doSave() {
     savedEdits = saving
   } catch (error) {
     // Don't swallow — a failed write silently loses edits.
-    arxhub.logger.error(`[codemirror] failed to save ${props.path}:`, error)
+    logger.error(`[codemirror] failed to save ${props.path}:`, error)
     toaster.create({ title: t('saveFailed.title'), description: t('saveFailed.description', { path: props.path }), type: 'error' })
     throw error
   }

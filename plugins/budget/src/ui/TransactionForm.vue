@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Button, Dropdown, Field, Icon, Input, MenuItem, modals, Row, Segmented } from '@arxhub/uikit/core'
-import { useArxHub, useBackStack } from '@arxhub/uikit/hooks'
+import { useBackStack } from '@arxhub/uikit/hooks'
 import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, ref, useSlots, watch } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { calculate } from '../calculator'
 import { t } from '../i18n/messages'
 import type { BudgetAttachment, BudgetPlace, BudgetTransaction, FiscalReceipt, TransactionKind } from '../model'
@@ -11,6 +10,7 @@ import { nearestKnownPlace } from '../places'
 import AccountDialog from './AccountDialog.vue'
 import { appendAmountKey, stepAfterAmount, stepAfterPlace } from './amount-controller'
 import { accountCurrency, amountInput, errorMessage, localDate, money } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import CategoryDialog from './CategoryDialog.vue'
 import { createEditSession } from './edit-controller'
 import PurchaseItemsEditor from './PurchaseItemsEditor.vue'
@@ -20,8 +20,7 @@ import ReceiptPhotosEditor from './ReceiptPhotosEditor.vue'
 const props = defineProps<{ open: boolean; previous?: BudgetTransaction; initialKind?: TransactionKind; initialAccountId?: string }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; saved: [] }>()
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const slots = useSlots()
 const step = ref<'place' | 'amount' | 'category' | 'details'>('amount')
 const title = ref('')
@@ -226,7 +225,7 @@ async function findNearbyPlace(): Promise<void> {
     }
   } catch (cause) {
     if (run !== locationRun || controller.signal.aborted) return
-    arxhub.logger.info('[budget] current place was not available', cause)
+    logger.info('[budget] current place was not available', cause)
     locationState.value = 'unavailable'
   } finally {
     if (run === locationRun) locationController = null
@@ -252,7 +251,7 @@ async function saveInlinePlace(): Promise<void> {
     addingPlace.value = false
     choosePlace(saved.id, saved)
   } catch (cause) {
-    arxhub.logger.error('[budget] could not save place', cause)
+    logger.error('[budget] could not save place', cause)
     error.value = errorMessage(cause)
   } finally {
     savingPlace.value = false
@@ -308,7 +307,7 @@ async function discardPhoto(attachment: BudgetAttachment): Promise<void> {
   try {
     await budget.discardReceiptPhoto(attachment)
   } catch (cause) {
-    arxhub.logger.warn('[budget] could not discard unused receipt photo', cause)
+    logger.warn('[budget] could not discard unused receipt photo', cause)
   }
 }
 
@@ -447,7 +446,7 @@ async function save(): Promise<void> {
     if (!props.previous) emit('update:open', false)
     emit('saved')
   } catch (cause) {
-    arxhub.logger.error('[budget] could not save transaction', cause)
+    logger.error('[budget] could not save transaction', cause)
     error.value = errorMessage(cause)
   } finally {
     saving.value = false

@@ -1,15 +1,38 @@
 import { errorReason } from '@arxhub/i18n'
-import { useArxHub } from '@arxhub/uikit/hooks'
-import { type MaybeRefOrGetter, type Ref, readonly, ref, type ShallowRef, shallowReadonly, shallowRef, toValue, watch } from 'vue'
+import { ARXHUB_KEY } from '@arxhub/uikit/hooks'
+import {
+  type InjectionKey,
+  inject,
+  type MaybeRefOrGetter,
+  type Ref,
+  readonly,
+  ref,
+  type ShallowRef,
+  shallowReadonly,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue'
 import { DEFAULT_DIFF_SETTINGS, type DiffSettings } from '../diff-config'
 import { DiffExtension } from '../diff-extension'
 import type { DiffRequest } from '../differ'
 import { t } from '../i18n/messages'
 import type { DiffResult } from '../model'
 
-function diffExtension(): DiffExtension | null {
-  const extensions = useArxHub().extensions
-  return extensions.has(DiffExtension) ? extensions.get(DiffExtension) : null
+export interface DiffUiContext {
+  diff(request: DiffRequest): Promise<DiffResult>
+  settings: Readonly<Ref<DiffSettings>>
+}
+
+export const DiffUiKey: InjectionKey<DiffUiContext> = Symbol('DiffUiContext')
+
+function diffExtension(): DiffUiContext | null {
+  const provided = inject(DiffUiKey, null)
+  if (provided) return provided
+  const extensions = inject(ARXHUB_KEY, null)?.extensions
+  if (!extensions?.has(DiffExtension)) return null
+  const extension = extensions.get(DiffExtension)
+  return { diff: (request) => extension.diff(request), settings: extension.settings }
 }
 
 // Runs the registry for every new request. Answers can arrive out of order (a large workbook, then a small note),

@@ -2,8 +2,8 @@ import type { ObjectBar } from '@arxhub/plugin-shell'
 import { toaster } from '@arxhub/uikit/hooks'
 import { computed, ref } from 'vue'
 import { t } from '../i18n/messages'
-import type { PublishExtension } from '../publish-extension'
 import type { PublicationRecord } from '../publish-history'
+import type { PublishUiContext } from './publish-ui-context'
 
 export function counts(entry: PublicationRecord): string {
   return `${t('counts.roots', { count: entry.roots.length })} · ${t('counts.files', { count: entry.files })}`
@@ -19,6 +19,7 @@ export class PublicationsView {
   // One operation at a time: the Publisher serialises them anyway, so a second tap would only queue a
   // duplicate behind the first.
   readonly busy = ref(false)
+  readonly error = ref<string | null>(null)
   private readonly chosen = ref<string | null>(null)
 
   // The chosen path while it is still published, otherwise the first — a band naming a path that was just
@@ -28,7 +29,7 @@ export class PublicationsView {
     return this.chosen.value != null && roots.includes(this.chosen.value) ? this.chosen.value : (roots[0] ?? null)
   })
 
-  constructor(private readonly publish: PublishExtension) {}
+  constructor(private readonly publish: PublishUiContext) {}
 
   choose(root: string): void {
     this.chosen.value = root
@@ -36,10 +37,16 @@ export class PublicationsView {
 
   private act(action: Promise<void>, context: string, failure: string): void {
     this.busy.value = true
+    this.error.value = null
     this.publish.run(
-      action.finally(() => {
-        this.busy.value = false
-      }),
+      action
+        .catch((cause) => {
+          this.error.value = cause instanceof Error ? cause.message : String(cause)
+          throw cause
+        })
+        .finally(() => {
+          this.busy.value = false
+        }),
       context,
       failure,
     )
@@ -98,9 +105,9 @@ export class PublicationsView {
   }
 }
 
-const views = new WeakMap<PublishExtension, PublicationsView>()
+const views = new WeakMap<PublishUiContext, PublicationsView>()
 
-export function publicationsView(publish: PublishExtension): PublicationsView {
+export function publicationsView(publish: PublishUiContext): PublicationsView {
   let view = views.get(publish)
   if (view == null) {
     view = new PublicationsView(publish)
@@ -111,7 +118,7 @@ export function publicationsView(publish: PublishExtension): PublicationsView {
 
 // The phone's band in Publications: the path in hand and what is done to it — its link first, the rest in More
 // with Unpublish last. Nothing published leaves a name and no keys: there is nothing to act on.
-export function publicationsBar(publish: PublishExtension): ObjectBar {
+export function publicationsBar(publish: PublishUiContext): ObjectBar {
   const view = publicationsView(publish)
   const count = publish.roots.value.length
   const root = view.current.value

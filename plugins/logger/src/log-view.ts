@@ -4,6 +4,8 @@ import { computed, ref, shallowRef } from 'vue'
 import { t } from './i18n/messages'
 import type { LoggerExtension } from './logger-extension'
 
+export type LoggerUiPort = Pick<LoggerExtension, 'records' | 'listSessions' | 'loadSession' | 'clear'>
+
 export type LevelName = 'debug' | 'info' | 'warn' | 'error'
 
 export const LEVELS: { name: LevelName; value: number }[] = [
@@ -33,6 +35,7 @@ export class LogView {
   readonly search = ref('')
   // '' is the live buffer, anything else a past session file.
   readonly source = ref('')
+  readonly error = ref('')
   readonly sessions = ref<string[]>([])
   private readonly loaded = shallowRef<LogRecord[]>([])
   private ticket = 0
@@ -51,8 +54,8 @@ export class LogView {
   readonly allLevels = computed(() => LEVELS.every((level) => this.enabled.value[level.name]))
 
   constructor(
-    private readonly ext: LoggerExtension,
-    private readonly logger: Logger,
+    private readonly ext: LoggerUiPort,
+    private readonly logger: Pick<Logger, 'error'>,
   ) {}
 
   toggle(name: LevelName): void {
@@ -64,12 +67,19 @@ export class LogView {
   }
 
   async loadSessions(): Promise<void> {
-    this.sessions.value = await this.ext.listSessions()
+    this.error.value = ''
+    try {
+      this.sessions.value = await this.ext.listSessions()
+    } catch (cause) {
+      this.logger.error('Failed to list log sessions', cause)
+      this.error.value = cause instanceof Error ? cause.message : String(cause)
+    }
   }
 
   // Two picks in a row load in parallel; only the last one's records are kept.
   async showSource(source: string): Promise<void> {
     this.source.value = source
+    this.error.value = ''
     const ticket = ++this.ticket
     if (source === '') {
       this.loaded.value = []
@@ -80,6 +90,7 @@ export class LogView {
       if (ticket === this.ticket) this.loaded.value = records
     } catch (error) {
       this.logger.error('Failed to load log session', error)
+      if (ticket === this.ticket) this.error.value = error instanceof Error ? error.message : String(error)
       if (ticket === this.ticket) this.loaded.value = []
     }
   }
@@ -89,9 +100,9 @@ export class LogView {
   }
 }
 
-const views = new WeakMap<LoggerExtension, LogView>()
+const views = new WeakMap<LoggerUiPort, LogView>()
 
-export function logView(ext: LoggerExtension, logger: Logger): LogView {
+export function logView(ext: LoggerUiPort, logger: Pick<Logger, 'error'>): LogView {
   let view = views.get(ext)
   if (view == null) {
     view = new LogView(ext, logger)

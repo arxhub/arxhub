@@ -3,23 +3,22 @@ import type { PluginConfig } from '@arxhub/config'
 import { ConfigForm } from '@arxhub/config/ui'
 import type { Messages } from '@arxhub/i18n'
 import { PageLayout } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import type { TObject } from '@sinclair/typebox'
 import { ref, watch } from 'vue'
-import { SettingsExtension } from '../settings-extension'
+import { useSettingsUi } from './settings-ui-context'
 
 const props = defineProps<{
   sectionId: string
   title: string
   schema: TObject
-  config: PluginConfig
+  config: Pick<PluginConfig, 'read' | 'write'>
   description?: string
   messages?: Messages
 }>()
 
-const arxhub = useArxHub()
-const settings = arxhub.extensions.get(SettingsExtension)
+const { settings, logError } = useSettingsUi()
 
+const failure = ref<string | null>(null)
 const values = ref<Record<string, unknown>>({})
 const draft = ref<Record<string, unknown> | undefined>(undefined)
 const form = ref<{ revert: () => void } | null>(null)
@@ -32,11 +31,13 @@ watch(
     // Read once, inside the callback, so restoring the draft does not become a reactive dependency
     // that would re-seed the form from its own output on every keystroke.
     const staged = settings.changes.draftFor(sectionId)
+    failure.value = null
     let cfg: Record<string, unknown>
     try {
       cfg = (await props.config.read(props.schema)) as Record<string, unknown>
     } catch (error) {
-      arxhub.logger.error(`[settings] failed to load config for ${sectionId}:`, error)
+      logError(`[settings] failed to load config for ${sectionId}:`, error)
+      if (sectionId === props.sectionId) failure.value = error instanceof Error ? error.message : String(error)
       cfg = {}
     }
     // Drop a stale resolution: if the active section changed while this load was in flight, applying
@@ -71,6 +72,7 @@ function onChange(next: { values: Record<string, unknown>; changedKeys: string[]
 
 <template>
   <PageLayout :title="title" :description="description ?? schema.description">
+    <p v-if="failure" role="alert">{{ failure }}</p>
     <ConfigForm ref="form" :schema="schema" :values="values" :draft="draft" :messages="messages" @change="onChange" />
   </PageLayout>
 </template>

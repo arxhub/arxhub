@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { Button, Dropdown, Field, Input, MenuItem, ModalSurface } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { ref, useId, watch } from 'vue'
-import { BudgetExtension } from '../budget-extension'
+import { illegalState } from '@arxhub/errors'
+import { Button, Field, Input } from '@arxhub/uikit/core'
+import { useShellFrame } from '@arxhub/uikit/hooks'
+import { inject, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetPlace } from '../model'
 import { errorMessage } from './budget-ui'
+import PlaceDialogDesktop from './PlaceDialogDesktop.vue'
+import PlaceDialogMobile from './PlaceDialogMobile.vue'
+import { PlaceDialogKey } from './place-dialog-context'
 
 const props = defineProps<{
   open: boolean
@@ -16,9 +19,12 @@ const emit = defineEmits<{
   saved: [place: BudgetPlace]
 }>()
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
-const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'md'
+const context = inject(PlaceDialogKey)
+if (!context) throw illegalState('PlaceDialog requires a PlaceDialogKey provider')
+const { categories, savePlace } = context
+const frame = useShellFrame()
+const Surface = frame === 'mobile' ? PlaceDialogMobile : PlaceDialogDesktop
+const buttonSize = frame === 'mobile' ? 'lg' : 'md'
 const instanceId = useId()
 const categoryId = ref<string | null>(null)
 const name = ref('')
@@ -26,10 +32,15 @@ const latitude = ref('')
 const longitude = ref('')
 const error = ref<string | null>(null)
 const saving = ref(false)
+const session = ref(0)
+
+onBeforeUnmount(() => session.value++)
 
 watch(
-  () => props.open,
-  (open) => {
+  () => [props.open, props.previous] as const,
+  ([open]) => {
+    session.value++
+    saving.value = false
     if (!open) return
     name.value = props.previous?.name ?? ''
     categoryId.value = props.previous?.categoryId ?? null
@@ -37,6 +48,7 @@ watch(
     longitude.value = props.previous?.longitude == null ? '' : String(props.previous.longitude)
     error.value = null
   },
+  { immediate: true },
 )
 
 function coordinates(): Pick<BudgetPlace, 'latitude' | 'longitude'> | null {
@@ -61,6 +73,7 @@ function coordinates(): Pick<BudgetPlace, 'latitude' | 'longitude'> | null {
 }
 
 async function save(): Promise<void> {
+  if (saving.value || !props.open) return
   error.value = null
   const normalizedName = name.value.trim()
   if (!normalizedName) {
@@ -70,38 +83,41 @@ async function save(): Promise<void> {
   const point = coordinates()
   if (!point) return
 
+  const current = session.value
   try {
     saving.value = true
-    const place = await budget.savePlace({ name: normalizedName, categoryId: categoryId.value, ...point }, props.previous)
+    const place = await savePlace({ name: normalizedName, categoryId: categoryId.value, ...point }, props.previous)
+    if (current !== session.value || !props.open) return
     emit('update:open', false)
     emit('saved', place)
   } catch (cause) {
-    arxhub.logger.error('[budget] could not save place', cause)
+    if (current !== session.value || !props.open) return
     error.value = errorMessage(cause)
   } finally {
-    saving.value = false
+    if (current === session.value) saving.value = false
   }
 }
 </script>
 
 <template>
-  <ModalSurface
+  <component
+    :is="Surface"
+    :key="session"
+    v-model:category-id="categoryId"
     :open="open"
     :title="previous ? t('places.dialogEdit') : t('places.dialogNew')"
-    size="sm"
+    :form-id="`budget-place-form-${instanceId}`"
+    :saving="saving"
+    :categories="categories"
     @close="!saving && emit('update:open', false)"
+    @submit="save"
   >
-    <form :id="`budget-place-form-${instanceId}`" class="form" @submit.prevent="save">
+    <template #name>
       <Field :label="t('common.name')" :for="`budget-place-name-${instanceId}`">
         <Input :id="`budget-place-name-${instanceId}`" v-model="name" autocomplete="off" :placeholder="t('places.namePlaceholder')" :disabled="saving" />
       </Field>
-      <Field :label="t('transaction.category')">
-        <Dropdown>
-          <template #trigger><Button variant="secondary" :disabled="saving">{{ budget.data.value.categories.find(entry => entry.id === categoryId)?.name ?? t('common.uncategorized') }}</Button></template>
-          <MenuItem value="none" @select="categoryId = null">{{ t('common.uncategorized') }}</MenuItem>
-          <MenuItem v-for="entry in budget.data.value.categories" :key="entry.id" :value="entry.id" @select="categoryId = entry.id">{{ entry.name }}</MenuItem>
-        </Dropdown>
-      </Field>
+    </template>
+    <template #coordinates>
       <div class="coordinates">
         <Field :label="t('places.latitude')" :for="`budget-place-latitude-${instanceId}`" :hint="t('common.optional')">
           <Input :id="`budget-place-latitude-${instanceId}`" v-model="latitude" inputmode="decimal" autocomplete="off" placeholder="54.7104" :disabled="saving" />
@@ -112,23 +128,19 @@ async function save(): Promise<void> {
       </div>
       <p class="hint">{{ t('places.coordinatesHint') }}</p>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    </form>
-    <template #footer>
+    </template>
+    <template #cancel>
       <Button :size="buttonSize" variant="secondary" :disabled="saving" @click="emit('update:open', false)">{{ t('common.cancel') }}</Button>
-      <Button :size="buttonSize" type="submit" :form="`budget-place-form-${instanceId}`" :disabled="saving">
+    </template>
+    <template #save="{ block }">
+      <Button :size="buttonSize" :block="block" type="submit" :form="`budget-place-form-${instanceId}`" :disabled="saving">
         {{ saving ? t('common.saving') : t('places.save') }}
       </Button>
     </template>
-  </ModalSurface>
+  </component>
 </template>
 
 <style scoped>
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .coordinates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

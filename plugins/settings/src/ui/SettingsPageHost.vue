@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { readText } from '@arxhub/i18n'
 import { PageLayout } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { SettingsExtension } from '../settings-extension'
 import SchemaSettingsPage from './SchemaSettingsPage.vue'
+import { useSettingsUi } from './settings-ui-context'
 
 const props = defineProps<{ sectionId: string }>()
 
-const arxhub = useArxHub()
-const settings = arxhub.extensions.get(SettingsExtension)
+const { settings } = useSettingsUi()
 
 const section = computed(() => settings.sections.value.find((s) => s.id === props.sectionId))
 </script>

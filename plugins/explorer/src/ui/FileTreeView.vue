@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { basename, dirname, posix } from '@arxhub/path'
-import { DOCUMENTS_TYPE_ID } from '@arxhub/plugin-documents'
-import { ShellExtension } from '@arxhub/plugin-shell'
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { actionMenu, Icon, type TreeDragDropOptions, TreeView, type TreeViewNode } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, onMounted, ref, watch } from 'vue'
-import { ExplorerExtension, type TreeNode } from '../explorer-extension'
+import type { TreeNode } from '../explorer-extension'
 import { t } from '../i18n/messages'
 import FileRowActions from './FileRowActions.vue'
 import FileTreeLabel from './FileTreeLabel.vue'
 import { fileIcon } from './file-icon'
+import { useExplorerUi } from './services'
 import { useFileActions } from './use-file-actions'
 import VaultStrip from './VaultStrip.vue'
 
-const arxhub = useArxHub()
-const explorer = arxhub.extensions.get(ExplorerExtension)
+const services = useExplorerUi()
+const { explorer } = services
 const actions = useFileActions()
 
 function mapNode(node: TreeNode): TreeViewNode<TreeNode> {
@@ -91,9 +90,7 @@ function keydown({ data: node }: TreeViewNode<TreeNode>, event: KeyboardEvent) {
   actions.startRename(node)
 }
 
-const shell = arxhub.extensions.get(ShellExtension)
-const storage = shell.workspaceStorage
-const saved = storage.navOf(DOCUMENTS_TYPE_ID)
+const saved = services.expanded()
 const expanded = Array.isArray(saved) ? saved.filter((path): path is string => typeof path === 'string') : []
 const navHost = useNavHost()
 let restored = false
@@ -104,8 +101,7 @@ onMounted(() => {
         await explorer.loadRoot()
         await explorer.restoreExpanded(expanded)
         if (navHost?.revealActive !== true) return
-        const active = shell.attachedWorkspace?.activeTab(DOCUMENTS_TYPE_ID)
-        const path = active == null ? null : shell.attachedWorkspace?.objectOf(DOCUMENTS_TYPE_ID, active.key)?.props.path
+        const path = services.activePath()
         if (typeof path === 'string') {
           await explorer.reveal(path)
           explorer.selectedPath.value = path
@@ -121,7 +117,7 @@ onMounted(() => {
 watch(
   () => explorer.expandedPaths(),
   (paths) => {
-    if (restored) storage.setNav(DOCUMENTS_TYPE_ID, paths)
+    if (restored) services.saveExpanded(paths)
   },
   { deep: true },
 )

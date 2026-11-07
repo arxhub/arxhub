@@ -3,11 +3,11 @@ import type { ObjectBar } from '@arxhub/plugin-shell'
 import type { ActionItem } from '@arxhub/uikit/core'
 import { toaster } from '@arxhub/uikit/hooks'
 import { ref, shallowRef } from 'vue'
-import type { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction, TransactionKind } from '../model'
 import { budgetMonths, monthName } from '../months'
 import { type BudgetSection, errorMessage, isValidMonth, localMonth, money, type TransactionFilter } from './budget-ui'
+import type { BudgetUiPort } from './budget-ui-context'
 
 // What the budget screen is looking at. It outlives the page because two things outside the page read and
 // move it: the phone's band names the month and offers a new purchase, and the second-tap sheet picks the
@@ -68,9 +68,9 @@ export class BudgetView {
   }
 }
 
-const views = new WeakMap<BudgetExtension, BudgetView>()
+const views = new WeakMap<BudgetUiPort, BudgetView>()
 
-export function budgetView(budget: BudgetExtension): BudgetView {
+export function budgetView(budget: BudgetUiPort): BudgetView {
   let view = views.get(budget)
   if (view == null) {
     view = new BudgetView()
@@ -83,7 +83,7 @@ export function spentLabel(expenses: { currency: string; amount: number }[]): st
   return expenses.length === 0 ? t('month.nothingSpent') : expenses.map((entry) => money(entry.amount, entry.currency)).join(' · ')
 }
 
-export async function refreshBudget(budget: BudgetExtension, logger: Logger, announce: boolean): Promise<void> {
+export async function refreshBudget(budget: BudgetUiPort, logger: Pick<Logger, 'error'>, announce: boolean): Promise<void> {
   try {
     await budget.refresh()
     if (announce) toaster.create({ title: t('refresh.done'), type: 'success' })
@@ -97,11 +97,11 @@ export async function refreshBudget(budget: BudgetExtension, logger: Logger, ann
 // No band until the budget is open — a New purchase key over "Budget could not be opened" would be a
 // control for data that is not there.
 // The month the page stands on, as the second line of Budget's row in "Open or switch to".
-export function budgetSummary(budget: BudgetExtension): string | undefined {
+export function budgetSummary(budget: BudgetUiPort): string | undefined {
   return budget.status.value === 'ready' ? monthName(budgetView(budget).month.value) : undefined
 }
 
-export function budgetBar(budget: BudgetExtension, logger: Logger): ObjectBar | null {
+export function budgetBar(budget: BudgetUiPort, logger: Pick<Logger, 'error'>): ObjectBar | null {
   if (budget.status.value !== 'ready') return null
   const view = budgetView(budget)
   const data = budget.data.value
@@ -132,7 +132,11 @@ export function budgetBar(budget: BudgetExtension, logger: Logger): ObjectBar | 
   ]
   const section = view.section.value
   if (section === 'accounts' || section === 'categories' || section === 'places') {
-    return { icon: section === 'accounts' ? 'lu:wallet' : section === 'categories' ? 'lu:tags' : 'lu:map-pin', name: t(`${section}.title`), actions }
+    return {
+      icon: section === 'accounts' ? 'lu:wallet' : section === 'categories' ? 'lu:tags' : 'lu:map-pin',
+      name: t(`${section}.title`),
+      actions,
+    }
   }
   return { icon: 'lu:calendar', name: monthName(month), sub: spent == null ? undefined : spentLabel(spent.expenses), actions }
 }

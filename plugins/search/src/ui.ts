@@ -30,3 +30,5 @@ export { parseConsoleQuery, SQL_CONSOLE_EXAMPLE, SQL_CONSOLE_QUERY_KEY, useConso
 export { type IndexStatusView, useIndexStatus } from './ui/use-index-status'
 export { type OpenConsole, useOpenConsole } from './ui/use-open-console'
 export { type OpenAt, type OpenDocument, useOpenDocument } from './ui/use-open-document'
+
+export { SearchUiKey, type SearchUiContext } from './ui/search-ui-context'

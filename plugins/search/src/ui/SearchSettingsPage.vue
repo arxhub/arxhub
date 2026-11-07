@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { ConfigForm } from '@arxhub/config/ui'
-import { SettingsExtension } from '@arxhub/plugin-settings'
 import { Button, PageLayout, StatusDot } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, onMounted, ref } from 'vue'
 import { SEARCH_SETTINGS_SECTION } from '../contributions'
 import { messages, t } from '../i18n/messages'
 import { type SearchConfig, SearchConfigSchema, toSearchSettings } from '../search-config'
-import { SearchExtension } from '../search-extension'
+import { useSearchServices } from './use-search-services'
 import { errorText } from '../search-texts'
 import { useIndexStatus } from './use-index-status'
 
-const arxhub = useArxHub()
-const search = arxhub.extensions.get(SearchExtension)
-const settings = arxhub.extensions.get(SettingsExtension)
+const { search, logger, changes } = useSearchServices()
 const index = useIndexStatus()
 const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'sm'
 const values = ref<Record<string, unknown>>({})
@@ -27,13 +24,13 @@ const meta = computed(() => [t('settings.fields', { count: fieldCount.value }), 
 // Read once, on mount. The staged draft is read inside the same step rather than watched: reading it
 // reactively would re-seed the form from its own output on every keystroke.
 onMounted(async () => {
-  const staged = settings.changes.draftFor(SEARCH_SETTINGS_SECTION)
+  const staged = changes.draftFor(SEARCH_SETTINGS_SECTION)
   try {
     values.value = (await search.config.read(SearchConfigSchema)) as Record<string, unknown>
   } catch (error) {
     // A section that cannot read its file must not offer to write one: a form seeded from defaults would
     // save those defaults over settings it never saw.
-    arxhub.logger.error('[search] could not load the search settings', error)
+    logger.error('[search] could not load the search settings', error)
     loadError.value = errorText(error)
   }
   draft.value = staged
@@ -42,14 +39,14 @@ onMounted(async () => {
 // No Save of its own (the OpenWrt model): the draft goes to the shared set of pending changes and one
 // action applies every section at once.
 function onChange(next: { values: Record<string, unknown>; changedKeys: string[]; invalid: boolean }): void {
-  settings.changes.stage({
+  changes.stage({
     sectionId: SEARCH_SETTINGS_SECTION,
     title: t('settings.title'),
     values: next.values,
     keys: next.changedKeys,
     invalid: next.invalid,
     commit: async () => {
-      const snapshot = settings.changes.draftFor(SEARCH_SETTINGS_SECTION)
+      const snapshot = changes.draftFor(SEARCH_SETTINGS_SECTION)
       if (!snapshot) return
       await search.config.write(SearchConfigSchema, snapshot as Partial<SearchConfig>)
       values.value = { ...snapshot }
@@ -68,7 +65,7 @@ function onChange(next: { values: Record<string, unknown>; changedKeys: string[]
       // the tables and starts over. Not awaited either: a walk of the whole store takes minutes, and the
       // apply that triggered it spans every section, so holding it open would look like a hung button.
       search.reindex().catch((error: unknown) => {
-        arxhub.logger.error('[search] the rebuild after a settings change failed', error)
+        logger.error('[search] the rebuild after a settings change failed', error)
         toaster.create({ title: t('index.rebuildFailed'), description: errorText(error), type: 'error' })
       })
     },

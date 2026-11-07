@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { formatNumber } from '@arxhub/i18n'
-import { DocumentsExtension } from '@arxhub/plugin-documents'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 import { stepZoomValue } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { onUnmounted } from 'vue'
 import { t } from '../i18n/messages'
 import { DEFAULT_ZOOM, formatPageOf, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from '../pdf'
@@ -17,7 +16,7 @@ const props = defineProps<{
   onPage: (index: number) => void
 }>()
 
-const documents = useArxHub().extensions.get(DocumentsExtension)
+const { documents } = useDocumentsUi()
 const scale = { min: MIN_ZOOM, max: MAX_ZOOM, step: ZOOM_STEP }
 
 // The phone's PDF has no chrome of its own: the name, the pages and zoom are the object band's, so the

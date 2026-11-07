@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Input } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, nextTick, ref } from 'vue'
-import { DocumentsExtension } from '../documents-extension'
 import { t } from '../i18n/messages'
 import { renameDocument } from './rename-document'
+import { useDocumentsUi } from './services'
 
 // What an open object is called, at the top of whatever is showing it (OR-02). It lives with the type
 // rather than in each viewer because a viewer's business is the content — five copies of "the name,
@@ -14,8 +14,7 @@ import { renameDocument } from './rename-document'
 // renaming one is rare, and the top of a phone screen is where a rare thing belongs.
 const props = defineProps<{ path: string; inline?: boolean; disabled?: boolean }>()
 
-const arxhub = useArxHub()
-const documents = arxhub.extensions.get(DocumentsExtension)
+const { documents, logger } = useDocumentsUi()
 const touch = useShellFrame() === 'mobile'
 
 // OR-03: the name as every other surface shows it — the tree hid a known extension while this strip
@@ -47,7 +46,7 @@ function cancel(): void {
 function commit(): void {
   if (!renaming.value) return
   renaming.value = false
-  renameDocument(documents, arxhub.logger, props.path, draft.value)
+  renameDocument(documents, logger, props.path, draft.value)
 }
 </script>
 

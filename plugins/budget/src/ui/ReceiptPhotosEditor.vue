@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Button, Dialog, Icon, IconButton } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
+import { useBudgetUi } from './budget-ui-context'
 
 type Attachment = BudgetTransaction['attachments'][number]
 
@@ -18,8 +18,7 @@ const emit = defineEmits<{
   'remove-existing': [attachment: Attachment]
 }>()
 
-const arxhub = useArxHub()
-const budget = arxhub.extensions.get(BudgetExtension)
+const { budget, logger } = useBudgetUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const iconSize = touch ? 'xl' : 'md'
@@ -68,7 +67,7 @@ watch(
         }
         next.set(attachment.id, URL.createObjectURL(blob))
       } catch (cause) {
-        arxhub.logger.warn('[budget] could not preview receipt photo', cause)
+        logger.warn('[budget] could not preview receipt photo', cause)
       }
     }
     if (run !== previewRun) {

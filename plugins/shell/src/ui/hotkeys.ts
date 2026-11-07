@@ -1,7 +1,7 @@
 import { APP_LAYER, HotkeysExtension } from '@arxhub/plugin-hotkeys'
 import { useHotkeyLayer, useHotkeys } from '@arxhub/plugin-hotkeys/ui'
 import { useArxHub } from '@arxhub/uikit/hooks'
-import type { Ref } from 'vue'
+import { type InjectionKey, inject, provide, type Ref } from 'vue'
 import { t } from '../i18n/messages'
 
 // The shell's side of the keyboard: the layer ids both frames push, and the two chords the frame owns.
@@ -23,8 +23,14 @@ export function overlayLayerId(id: string): string {
 
 export const SHEET_LAYER = overlayLayerId('shell.sheet')
 
+const HotkeysKey: InjectionKey<HotkeysExtension> = Symbol('shell.hotkeys')
+
+export function provideHotkeysExtension(hotkeys: HotkeysExtension): void {
+  provide(HotkeysKey, hotkeys)
+}
+
 export function useHotkeysExtension(): HotkeysExtension {
-  return useArxHub().extensions.get(HotkeysExtension)
+  return inject(HotkeysKey, null) ?? useArxHub().extensions.get(HotkeysExtension)
 }
 
 // ⌘K, the one operation that is the same in both frames: open, or switch to. Declared in the `app`

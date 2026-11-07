@@ -3,59 +3,31 @@ import { keyringFromMnemonic, validateMnemonic } from '@arxhub/crypto'
 import {
   type CodeShape,
   changeUnlockCode,
-  deviceCodeBackoff,
   disableDeviceLock,
   enableDeviceLock,
   getCodeShape,
   isDeviceLocked,
-  KeyStoreExtension,
-  LocalStorageKeyStore,
   verifyUnlockCode,
 } from '@arxhub/plugin-keystore'
-import { SettingsExtension } from '@arxhub/plugin-settings'
 import { Button, Card, modals, PageLayout, Row } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { VaultVfs } from '@arxhub/vfs'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, markRaw, onMounted, ref, shallowRef } from 'vue'
 import { errorText } from '../error-text'
 import { t } from '../i18n/messages'
 import { IDENTITY_MNEMONIC_KEY } from '../identity'
-import { KeyringExtension } from '../keyring-extension'
 import { decideIdentityChange } from '../owner-decision'
-import { PairingExtension } from '../pairing-extension'
 import type { SecurityTaskDeps, SecurityTaskKind } from '../security/security-task'
 import { clearVaultWorkingTree, isVaultEmpty, noVaultToClear } from '../vault-reset'
 import OwnerHandoverDialog from './OwnerHandoverDialog.vue'
 import SecurityTaskView from './security/SecurityTaskView.vue'
+import { useSecuritySettings } from './security-settings-context'
 
-const arxhub = useArxHub()
+const context = useSecuritySettings()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'sm'
-const keystoreExt = arxhub.extensions.get(KeyStoreExtension)
-const keystore = keystoreExt.keystore
-const deviceLockRequired = keystoreExt.deviceLockRequired
-const keyrings = arxhub.extensions.get(KeyringExtension)
+const { keystore, rawKeystore, deviceLockRequired, keyrings, pairingServer, settings, vault } = context
 const keyring = keyrings.keyring
-const pairingServer = arxhub.extensions.get(PairingExtension).server
-const settings = arxhub.extensions.has(SettingsExtension) ? arxhub.extensions.get(SettingsExtension) : null
-// "Connect a server" leads to sync's own section, which exists only while sync is registered.
 const canOpenSync = computed(() => settings?.sections.value.some((section) => section.id === 'sync') ?? false)
-
-// This page is the one surface that may delete the working tree, so it reads the vault view itself
-// rather than borrowing one from a plugin that happens to hold it. An instance without a vault (there
-// is nothing to lose there) leaves it null.
-const vault = (() => {
-  try {
-    return arxhub.services.get(VaultVfs)
-  } catch {
-    return null
-  }
-})()
-
-// The lock operations rewrite the raw entries, so they need the undecorated localStorage view rather
-// than whatever decorated store the app booted on. A LocalStorageKeyStore holds no state of its own,
-// so a fresh one is the same store.
-const rawKeystore = new LocalStorageKeyStore()
 
 // Unknown until read: a task started before then must not guess "no lock" and skip the code.
 const locked = ref<boolean | null>(null)
@@ -79,7 +51,7 @@ async function startTask(kind: SecurityTaskKind): Promise<void> {
   const deps: SecurityTaskDeps = {
     locked: isLocked,
     codeShape: shape,
-    backoff: deviceCodeBackoff,
+    backoff: context.backoff,
     verify: (code) => verifyUnlockCode(rawKeystore, code),
     readPhrase: () => keystore.get(IDENTITY_MNEMONIC_KEY),
     changeCode: async (current, next) => void (await changeUnlockCode(rawKeystore, current, next)),
@@ -106,7 +78,7 @@ function appliedTitle(kind: SecurityTaskKind): string {
 // before ArxHub.start() — so, as with replacing the identity, the way to apply it is a fresh boot.
 function applied(kind: SecurityTaskKind): void {
   toaster.create({ title: appliedTitle(kind), type: 'success' })
-  window.location.reload()
+  context.restart()
 }
 
 function openSyncSettings(): void {
@@ -251,8 +223,8 @@ async function applyIdentity(mnemonic: string, publicKey: string, wipeVault: boo
     // reported as “could not replace the identity”. The cost of losing it is that the next boot does
     // not know the handover was deliberate — which errs towards discarding the previous owner's
     // derived state, never towards keeping it.
-    await keyrings.claimOwner(publicKey).catch((error) => arxhub.logger.warn('[protection] could not record the identity handover', error))
-    window.location.reload()
+    await keyrings.claimOwner(publicKey).catch((error) => context.warn('[protection] could not record the identity handover', error))
+    context.restart()
   } catch (error) {
     replaceBusy.value = false
     throw error

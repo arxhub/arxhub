@@ -2,7 +2,7 @@
   "name": "@arxhub/plugin-logger",
   "sideEffects": false,
   "version": "0.1.0",
-  "description": "Logger provider plugin for ArxHub — binds a per-plugin scoped logger",
+  "description": "Logger provider plugin for ArxHub \u2014 binds a per-plugin scoped logger",
   "keywords": [
     "arxhub"
   ],
@@ -11,7 +11,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./manifest": "./src/manifest.ts"
+    "./manifest": "./src/manifest.ts",
+    "./ui": "./src/ui.ts"
   },
   "files": [
     "dist"
@@ -39,7 +40,8 @@
     "@arxhub/path": "workspace:*",
     "@arxhub/plugin-shell": "workspace:*",
     "@arxhub/uikit": "workspace:*",
-    "@arxhub/vfs": "workspace:*"
+    "@arxhub/vfs": "workspace:*",
+    "@arxhub/errors": "workspace:*"
   },
   "publishConfig": {
     "exports": {
@@ -50,6 +52,10 @@
       "./manifest": {
         "import": "./dist/manifest.js",
         "types": "./dist/manifest.d.ts"
+      },
+      "./ui": {
+        "import": "./dist/ui.js",
+        "types": "./dist/ui.d.ts"
       }
     }
   }

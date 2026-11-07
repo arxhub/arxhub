@@ -7,11 +7,11 @@ import { LANGUAGE_SECTION_ID } from './language-section'
 import { manifest } from './manifest'
 import { settingsBar } from './settings-bar'
 import { SettingsExtension } from './settings-extension'
-import LanguageSettingsPage from './ui/LanguageSettingsPage.vue'
+import LanguageSettingsPage from './ui/LanguageSettingsHost.vue'
 import PendingChangesStatus from './ui/PendingChangesStatus.vue'
 import SettingsLayout from './ui/SettingsLayout.vue'
-import SettingsNav from './ui/SettingsNav.vue'
-import SettingsSectionList from './ui/SettingsSectionList.vue'
+import SettingsNav from './ui/SettingsNavHost.vue'
+import SettingsSectionList from './ui/SettingsSectionListHost.vue'
 
 export class SettingsPlugin extends Plugin {
   constructor(args: PluginArgs) {

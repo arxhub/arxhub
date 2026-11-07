@@ -1,0 +1,9 @@
+{
+  "extends": "@arxhub/toolchain-tsconfig",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "lib": ["esnext", "DOM", "DOM.Iterable"],
+    "jsx": "preserve"
+  },
+  "include": ["src/**/*", ".storybook/**/*.ts", "review/**/*.ts", "review/**/*.tsx"]
+}

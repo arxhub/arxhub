@@ -1,3 +1,5 @@
 export { AI_WORKSPACE_TYPE_ID } from './contributions'
+export { default as AiSessionsSheet } from './ui/AiSessionsSheet.vue'
 export { default as AiWorkspaceHost } from './ui/AiWorkspaceHost.vue'
 export { default as AiWorkspacePage } from './ui/AiWorkspacePage.vue'
+export { type AiWorkspaceCore, type AiWorkspaceProps, createAiWorkspaceState } from './ui/use-ai-workspace'

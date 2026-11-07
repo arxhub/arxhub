@@ -58,6 +58,8 @@ export class ThemePlugin extends Plugin {
       component: markRaw({
         render: () =>
           h(ThemeSettingsPage, {
+            themes: themes.themes.value,
+            activeId: themes.activeId.value,
             onSelect: (id: string) => {
               themes.apply(id)
               // Persist through the plugin's own config, so the choice travels with the vault.

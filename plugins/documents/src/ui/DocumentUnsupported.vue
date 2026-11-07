@@ -1,26 +1,24 @@
 <script setup lang="ts">
 import { Button, Icon, Strip } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
-import { canOpenExternally, openExternally } from '@arxhub/vfs'
+import { toaster, useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
-import { DocumentsExtension } from '../documents-extension'
 import { errorReason } from '../i18n/error-reason'
 import { t } from '../i18n/messages'
 import DocumentName from './DocumentName.vue'
+import { useDocumentsUi } from './services'
 
 const props = defineProps<{ path: string }>()
 
-const arxhub = useArxHub()
-const documents = arxhub.extensions.get(DocumentsExtension)
+const { logger, openExternal } = useDocumentsUi()
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'sm'
-const canOpen = computed(() => canOpenExternally(documents.vfs))
+const canOpen = computed(() => openExternal != null)
 
 async function openInSystemApp(): Promise<void> {
   try {
-    await openExternally(documents.vfs, props.path)
+    await openExternal?.(props.path)
   } catch (error) {
-    arxhub.logger.error(`[documents] failed to open ${props.path} in the system app:`, error)
+    logger.error(`[documents] failed to open ${props.path} in the system app:`, error)
     toaster.create({ type: 'error', title: t('unsupported.openFailed'), description: errorReason(error) })
   }
 }

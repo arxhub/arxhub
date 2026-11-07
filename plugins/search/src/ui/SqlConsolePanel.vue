@@ -3,18 +3,16 @@ import { formatNumber } from '@arxhub/i18n'
 import { CodeEditor } from '@arxhub/plugin-codemirror/ui'
 // biome-ignore lint/correctness/noUnusedImports: ScrollArea is used in template
 import { EmptyState, modals, ScrollArea, Strip } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed, ref } from 'vue'
 import { t } from '../i18n/messages'
-import { SearchExtension } from '../search-extension'
+import { useSearchServices } from './use-search-services'
 import { rejectionText } from '../search-texts'
 import SqlConsoleActions from './SqlConsoleActions.vue'
 import SqlSchemaReference from './SqlSchemaReference.vue'
 import { createSqlConsoleController, formatCell, type SqlCell } from './sql-console-controller'
 import { SQL_CONSOLE_EXAMPLE, useConsoleQuery } from './sql-console-state'
 
-const arxhub = useArxHub()
-const search = arxhub.extensions.get(SearchExtension)
+const { search } = useSearchServices()
 
 // The text survives the panel: closing the console must not cost a half-written question (FR-236).
 const query = useConsoleQuery()

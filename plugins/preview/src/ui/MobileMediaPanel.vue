@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { DocumentsExtension } from '@arxhub/plugin-documents'
-import { useArxHub } from '@arxhub/uikit/hooks'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 import { onUnmounted } from 'vue'
 import { t } from '../i18n/messages'
 import MediaStage from './MediaStage.vue'
 import type { MediaState } from './use-media'
 
 const props = defineProps<{ path: string; state: MediaState }>()
-const documents = useArxHub().extensions.get(DocumentsExtension)
+const { documents } = useDocumentsUi()
 
 const ICONS = { image: 'lu:image', video: 'lu:video', audio: 'lu:music' } as const
 

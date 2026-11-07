@@ -1,7 +1,7 @@
 import { illegalState } from '@arxhub/errors'
 import { HotkeysExtension } from '@arxhub/plugin-hotkeys'
 import { useHotkeyLayer } from '@arxhub/plugin-hotkeys/ui'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { ARXHUB_KEY, useShellFrame } from '@arxhub/uikit/hooks'
 import {
   type ComputedRef,
   computed,
@@ -78,7 +78,7 @@ function stopElement(root: HTMLElement, target: string): HTMLElement | null {
 // The wiring both realizations share and no renderer should repeat: the keyboard layer, the extension's view
 // registry that the Alt+↑/↓ bindings step, and turning a controller's `reveal` into focus and scroll.
 export function useDiffView(controller: DiffController, root: Ref<HTMLElement | null>): DiffViewContext {
-  const arxhub = useArxHub()
+  const arxhub = inject(ARXHUB_KEY, null)
   const context: DiffViewContext = {
     controller,
     settings: useDiffSettings(),
@@ -87,14 +87,14 @@ export function useDiffView(controller: DiffController, root: Ref<HTMLElement | 
   }
   provide(DIFF_VIEW_KEY, context)
 
-  if (arxhub.extensions.has(HotkeysExtension)) {
+  if (arxhub?.extensions.has(HotkeysExtension)) {
     useHotkeyLayer(arxhub.extensions.get(HotkeysExtension), { id: DIFF_LAYER, kind: 'object' }, root)
   }
 
   let detach: (() => void) | null = null
   onMounted(() => {
     const element = root.value
-    if (element == null || !arxhub.extensions.has(DiffExtension)) return
+    if (element == null || !arxhub?.extensions.has(DiffExtension)) return
     detach = arxhub.extensions.get(DiffExtension).attachView({ element, step: controller.step })
   })
   onBeforeUnmount(() => {

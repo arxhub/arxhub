@@ -1,4 +1,5 @@
-import { effectScope, type Ref, ref, watch } from 'vue'
+import { effectScope, inject, type Ref, ref, watch } from 'vue'
+import { SearchUiKey } from './search-ui-context'
 
 // The query the owner last had in the console. Device-local and not config: a half-written question is a
 // property of the machine it was typed on, and closing the panel must not cost it (FR-236).
@@ -47,6 +48,8 @@ const persistScope = effectScope(true)
 // One shared, persisted query text. Shared because two console panels would otherwise drift apart, and
 // because the value has to be there when the panel comes back.
 export function useConsoleQuery(): Ref<string> {
+  const context = inject(SearchUiKey, null)
+  if (context) return context.consoleQuery
   let query = shared
   if (query == null) {
     query = ref(parseConsoleQuery(safeGetItem(SQL_CONSOLE_QUERY_KEY)))

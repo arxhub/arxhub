@@ -1,5 +1,6 @@
 import type { SearchSort } from '@arxhub/sql'
-import { effectScope, type Ref, ref, watch } from 'vue'
+import { effectScope, inject, type Ref, ref, watch } from 'vue'
+import { SearchUiKey } from './search-ui-context'
 
 // How the owner left the search field set up. Device-local and not config: which scope and which order
 // suit the machine in front of you is a property of that machine, and syncing it would have a phone
@@ -78,6 +79,8 @@ const persistScope = effectScope(true)
 // One shared, persisted set of toggles. Shared because the rail is torn down on every navigation away from
 // the mini-app, and the values have to be there when it comes back (FR-231).
 export function useSearchPreferences(): Ref<SearchPreferences> {
+  const context = inject(SearchUiKey, null)
+  if (context) return context.preferences
   let preferences = shared
   if (preferences == null) {
     preferences = ref(parseSearchPreferences(safeGetItem(SEARCH_PREFERENCES_KEY)))

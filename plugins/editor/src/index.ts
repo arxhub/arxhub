@@ -6,6 +6,7 @@ export type { ArxHistoryStore, ArxSavedVersion, ArxVersionContent } from './docu
 export type { ArxDocumentLinks, BlockDestination, DocumentDestination } from './document-links'
 export type { ArxFormatConfig, ArxJsonNode } from './document-migrations'
 export { type ArxEditorComponent, type ArxEditorContribution, ArxEditorExtension, type ArxEditorKit } from './editor-extension'
+export { serialize as serializeArxDocument } from './editor-format'
 export type { ControlPolicy, EditorMode } from './editor-mode'
 export { ArxEditorPlugin } from './editor-plugin'
 export { schema as editorSchema } from './editor-schema'

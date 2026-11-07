@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { formatNumber } from '@arxhub/i18n'
-import { DocumentsExtension, folderOf } from '@arxhub/plugin-documents'
+import { folderOf } from '@arxhub/plugin-documents'
 import { type SearchDocument, type SearchSnippet, snippetSegments } from '@arxhub/sql'
 // biome-ignore lint/correctness/noUnusedImports: Row, ScrollArea and SectionLabel are used in the template
 import { EmptyState, Row, ScrollArea, SectionLabel } from '@arxhub/uikit/core'
-import { useArxHub, useShellFrame } from '@arxhub/uikit/hooks'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { t } from '../i18n/messages'
+import { useSearchServices } from './use-search-services'
 import { useOpenDocument } from './use-open-document'
 
 const props = withDefaults(
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 }>()
 
 const workspace = useOpenDocument()
-const viewers = useArxHub().extensions.get(DocumentsExtension)
+const { viewers } = useSearchServices()
 const touch = useShellFrame() === 'mobile'
 
 const idPrefix = useId()

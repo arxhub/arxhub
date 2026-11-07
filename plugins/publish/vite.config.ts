@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 // generic config — so vite fell back to an app build and failed looking for an index.html.
 export default defineConfig((env) =>
   createVueConfig(__dirname, env, {
-    entries: ['src/index.ts', 'src/manifest.ts', 'src/server.ts'],
+    entries: ['src/index.ts', 'src/manifest.ts', 'src/server.ts', 'src/ui.ts'],
     external: [
       '@arxhub/config',
       '@arxhub/core',

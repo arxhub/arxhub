@@ -1,7 +1,9 @@
 import { DOCUMENTS_TYPE_ID } from '@arxhub/plugin-documents'
 import { ShellExtension } from '@arxhub/plugin-shell'
 import { toaster, useArxHub } from '@arxhub/uikit/hooks'
+import { inject } from 'vue'
 import { t } from '../i18n/messages'
+import { SearchUiKey } from './search-ui-context'
 
 // What a result row hands the opener: the matched text, and — when the index has it — the exact place
 // to land on rather than merely the first one that reads the same. `blockId` is the unit in its format's
@@ -20,6 +22,8 @@ export interface OpenDocument {
 }
 
 export function useOpenDocument(): OpenDocument {
+  const context = inject(SearchUiKey, null)
+  if (context) return context.openDocument
   const arxhub = useArxHub()
   const shell = arxhub.extensions.get(ShellExtension)
 

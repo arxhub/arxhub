@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { Segmented } from '@arxhub/uikit/core'
-import { useArxHub } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
-import { BudgetExtension } from '../budget-extension'
 import { t } from '../i18n/messages'
 import { isValidMonth } from './budget-ui'
+import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 import MonthPicker from './MonthPicker.vue'
 
 withDefaults(defineProps<{ monthPicker?: boolean }>(), { monthPicker: true })
 
-const budget = useArxHub().extensions.get(BudgetExtension)
+const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const currencies = computed(() => [
   { value: '', label: t('screen.allCurrencies') },

@@ -1,0 +1,61 @@
+{
+  "name": "@arxhub/examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --host 127.0.0.1 --port 6006 --exact-port --ci --no-open --disable-telemetry",
+    "build": "storybook build --output-dir dist --disable-telemetry",
+    "typecheck": "vue-tsc --noEmit",
+    "preview": "vite preview --outDir dist --host 127.0.0.1 --port 6006 --strictPort"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@arxhub/crypto": "workspace:*",
+    "@arxhub/events": "workspace:*",
+    "@arxhub/i18n": "workspace:*",
+    "@arxhub/logger": "workspace:*",
+    "@arxhub/plugin-ai-workspace": "workspace:*",
+    "@arxhub/plugin-budget": "workspace:*",
+    "@arxhub/plugin-codemirror": "workspace:*",
+    "@arxhub/plugin-diff": "workspace:*",
+    "@arxhub/plugin-documents": "workspace:*",
+    "@arxhub/plugin-editor": "workspace:*",
+    "@arxhub/plugin-explorer": "workspace:*",
+    "@arxhub/plugin-hotkeys": "workspace:*",
+    "@arxhub/plugin-keystore": "workspace:*",
+    "@arxhub/plugin-logger": "workspace:*",
+    "@arxhub/plugin-maintenance": "workspace:*",
+    "@arxhub/plugin-panels": "workspace:*",
+    "@arxhub/plugin-preview": "workspace:*",
+    "@arxhub/plugin-protection": "workspace:*",
+    "@arxhub/plugin-publish": "workspace:*",
+    "@arxhub/plugin-search": "workspace:*",
+    "@arxhub/plugin-settings": "workspace:*",
+    "@arxhub/plugin-sheets": "workspace:*",
+    "@arxhub/plugin-shell": "workspace:*",
+    "@arxhub/plugin-sync": "workspace:*",
+    "@arxhub/plugin-theme": "workspace:*",
+    "@arxhub/sql": "workspace:*",
+    "@arxhub/theme": "workspace:*",
+    "@arxhub/theme-preset": "workspace:*",
+    "@arxhub/uikit": "workspace:*",
+    "@arxhub/vfs": "workspace:*",
+    "@sinclair/typebox": "catalog:shared",
+    "html-to-image": "^1.11.13",
+    "vue": "catalog:client"
+  },
+  "devDependencies": {
+    "@arxhub/toolchain-tsconfig": "workspace:*",
+    "@storybook/vue3-vite": "10.6.6",
+    "@types/node": "catalog:toolchain",
+    "@types/react": "^19.3.0",
+    "@vitejs/plugin-vue": "catalog:toolchain",
+    "react": "19.3.1",
+    "storybook": "10.6.6",
+    "typescript": "catalog:toolchain",
+    "vite": "catalog:toolchain",
+    "vue-tsc": "catalog:toolchain"
+  }
+}

@@ -19,7 +19,7 @@ export interface SettingsSection {
   // The owning plugin's scoped config service (e.g. ctx.services.get(PluginConfig)). Required when
   // `schema` is set — the schema form persists through it, so a section can never write outside its
   // owner's sandbox.
-  config?: PluginConfig
+  config?: Pick<PluginConfig, 'read' | 'write'>
   // The owner's catalog, for a schema page: its `config` section names the fields (see @arxhub/config/ui).
   messages?: Messages
   component?: Component

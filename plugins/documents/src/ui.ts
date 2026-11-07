@@ -1,1 +1,5 @@
 export { default as DocumentName } from './ui/DocumentName.vue'
+export { default as DocumentsNav } from './ui/DocumentsNav.vue'
+export { default as DocumentUnsupported } from './ui/DocumentUnsupported.vue'
+export { default as RenameDocumentDialog } from './ui/RenameDocumentDialog.vue'
+export { DocumentsUiKey, type DocumentsUiServices, useDocumentsUi } from './ui/services'

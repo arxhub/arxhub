@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { validation } from '@arxhub/errors'
 import { basename, dirname } from '@arxhub/path'
-import { type BlockAnchor, DocumentsExtension } from '@arxhub/plugin-documents'
+import type { BlockAnchor } from '@arxhub/plugin-documents'
 import { useHotkeyLayer } from '@arxhub/plugin-hotkeys/ui'
 import { useHotkeysExtension } from '@arxhub/plugin-shell/ui'
 import { createDebouncedTask } from '@arxhub/stdlib/scheduling/debounced-task'
 // biome-ignore lint/style/useImportType: ScrollArea is also rendered in the template, not only read as a type
 import { actionMenu, Button, ScrollArea } from '@arxhub/uikit/core'
-import { toaster, useArxHub, useFileDocument, useKeyboardInset, usePanelChrome, useShellFrame } from '@arxhub/uikit/hooks'
-import { VaultVfs, VaultWatcher } from '@arxhub/vfs'
+import { toaster, useFileDocument, useKeyboardInset, usePanelChrome, useShellFrame } from '@arxhub/uikit/hooks'
 import { closeHistory, history } from 'prosemirror-history'
 import { inputRules } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
@@ -32,7 +31,6 @@ import { documentId, withDocumentId } from '../document-history'
 import { documentBlocks, documentHref, documentLinksPlugin, revealBlock } from '../document-links'
 import { focusDocument } from '../document-navigation'
 import { documentSearchKey, documentSearchPlugin } from '../document-search'
-import { ArxEditorExtension } from '../editor-extension'
 import { deserialize, emptyDoc, serialize } from '../editor-format'
 import { buildInputRules } from '../editor-input-rules'
 import { buildKeymap, interactiveKeydown } from '../editor-keymap'
@@ -60,8 +58,10 @@ import LinkDialog from './LinkDialog.vue'
 import SelectionFormatting from './SelectionFormatting.vue'
 import SlashMenu from './SlashMenu.vue'
 import 'prosemirror-view/style/prosemirror.css'
+import { useDocumentsUi } from '@arxhub/plugin-documents/ui'
 import { editorError, reasonText } from '../errors'
 import { t } from '../i18n/messages'
+import { useArxEditorUi } from './services'
 
 // Fires this long after the last keystroke, mirroring the search plugin's index-queue debounce shape
 // (a burst of edits coalesces into one write, not one per keystroke).
@@ -73,14 +73,12 @@ const props = defineProps<{ path: string; anchor?: BlockAnchor }>()
 const buttonSize = useShellFrame() === 'mobile' ? 'lg' : 'sm'
 const touch = useShellFrame() === 'mobile'
 
-const arxhub = useArxHub()
-const extension = arxhub.extensions.get(ArxEditorExtension)
+const { editor: extension, files: vfs, changes, logger } = useArxEditorUi()
 const kit = extension.kit
 const { schema } = kit
-const vfs = arxhub.services.get(VaultVfs)
 const assets = createAssetSession(extension.assets ?? createAssetStore(vfs))
 provide(ARX_ASSETS, assets)
-const documents = arxhub.extensions.get(DocumentsExtension)
+const { documents } = useDocumentsUi()
 const editorArea = ref<InstanceType<typeof ScrollArea> | null>(null)
 const editorEl = computed(() => editorArea.value?.viewport ?? undefined)
 const editorBody = ref<HTMLElement>()
@@ -205,7 +203,7 @@ async function buildState(path: string, bytes: Uint8Array): Promise<EditorState>
         if (previous.path !== path && (await vfs.exists(previous.path))) id = null
       }
     } catch (error) {
-      arxhub.logger.warn(`[editor] could not inspect history for ${path}; keeping the current document available:`, error)
+      logger.warn(`[editor] could not inspect history for ${path}; keeping the current document available:`, error)
     }
   }
   doc = identifyBlocks(withDocumentId(doc, id ?? crypto.randomUUID()))
@@ -386,7 +384,7 @@ async function doSave() {
   } catch (error) {
     saveError.value = true
     // Don't swallow a failed write — that silently loses the user's edits. Surface it loudly.
-    arxhub.logger.error(`[editor] failed to save ${props.path}:`, error)
+    logger.error(`[editor] failed to save ${props.path}:`, error)
     toaster.create({ title: t('status.saveFailed'), description: t('toast.saveFailedPath', { path: props.path }), type: 'error' })
     throw error
   } finally {
@@ -427,7 +425,7 @@ onMounted(() => {
   window.addEventListener('focus', checkExternal)
 })
 onUnmounted(
-  arxhub.services.get(VaultWatcher).subscribe((change) => {
+  changes.subscribe((change) => {
     if (change.pathname === props.path && change.kind === 'written') queueMicrotask(checkExternal)
   }),
 )
