@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { Button, Dialog } from '@arxhub/uikit/core'
 import type { Prototype } from './controller'
+import DesktopOverlayContent from './DesktopOverlayContent.vue'
+import DesktopPage from './DesktopPage.vue'
 import { t } from './messages'
 import OverlayActions from './OverlayActions.vue'
-import OverlayContent from './OverlayContent.vue'
-import PageContent from './PageContent.vue'
 
 defineProps<{ c: Prototype }>()
 </script>
 
 <template>
   <main class="desktop-prototype" data-testid="desktop-prototype">
-    <PageContent :c="c" />
+    <DesktopPage :c="c" />
     <Dialog :open="!!c.state.overlay" :title="c.title()" @update:open="!$event && c.back()">
-      <OverlayContent :c="c" />
+      <DesktopOverlayContent :c="c" />
       <template #footer>
         <Button v-if="c.state.overlay !== 'edit' || !c.existing()" variant="secondary" @click="c.back()">{{ t('back') }}</Button>
         <OverlayActions :c="c" />

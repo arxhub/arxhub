@@ -17,7 +17,10 @@ async function launch(page: Page, mobile: boolean, extra = '') {
 }
 const screen = (page: Page) => page.locator('[data-screen]')
 async function digits(page: Page, value: string) {
-  for (const digit of value) await page.getByTestId(`key-${digit}`).click()
+  if (await page.getByTestId('desktop-prototype').count()) {
+    await page.getByTestId('amount-input').focus()
+    for (const digit of value) await page.keyboard.press(digit)
+  } else for (const digit of value) await page.getByTestId(`key-${digit}`).click()
 }
 async function newTransaction(page: Page, kind = 'Expense') {
   await page.getByTestId('new-transaction').click()
@@ -162,7 +165,7 @@ test('empty fixture creates first account and category inline', async ({ page, i
 })
 
 for (const theme of ['light', 'dark']) {
-  for (const width of [320, 375, 412, 1280]) {
+  for (const width of [320, 375, 412, 640, 1280]) {
     test(`viewport ${width} ${theme}: long names and visible amount footer`, async ({ page, isMobile }, testInfo) => {
       test.skip(isMobile !== width < 640, 'Each project verifies its own frame.')
       await page.setViewportSize({ width, height: width < 640 ? 740 : 900 })
@@ -182,3 +185,56 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+
+test('desktop layout and keyboard entry at wide and narrow widths', async ({ page, isMobile }) => {
+  test.skip(isMobile)
+  for (const width of [1280, 640]) {
+    await page.setViewportSize({ width, height: 768 })
+    await launch(page, false)
+    await expect(page.getByRole('navigation', { name: 'Budget sections' })).toBeVisible()
+    const summary = page.getByRole('region', { name: 'Balance' })
+    const ledger = page.getByRole('region', { name: 'Transactions' })
+    await expect(summary).toBeVisible()
+    await expect(ledger).toBeVisible()
+    const a = await summary.boundingBox()
+    const b = await ledger.boundingBox()
+    if (!a || !b) throw new Error('Desktop summary or ledger is not laid out')
+    if (width === 1280) expect(b.x).toBeGreaterThan(a.x + a.width - 1)
+    else expect(b.y).toBeGreaterThan(a.y)
+    await newTransaction(page)
+    await expect(page.getByTestId('amount-input')).toBeFocused()
+    await page.keyboard.press('1')
+    await page.keyboard.press('2')
+    await page.keyboard.press('5')
+    await page.keyboard.press(',')
+    await page.keyboard.press('5')
+    await expect(page.getByTestId('amount-input')).toHaveValue('125.5')
+    await page.keyboard.press('Enter')
+    await expect(screen(page)).toHaveAttribute('data-screen', 'category')
+    await expect(screen(page).locator('input').first()).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(screen(page)).toHaveAttribute('data-screen', 'edit')
+    await page.reload()
+  }
+})
+
+test('desktop calculator keys and dialog focus return', async ({ page, isMobile }) => {
+  test.skip(isMobile)
+  await launch(page, false)
+  const opener = page.getByTestId('transaction-groceries')
+  await opener.focus()
+  await page.keyboard.press('Enter')
+  await page.getByTestId('edit-amount').click()
+  await page.getByRole('button', { name: 'Calculator', exact: true }).click()
+  const input = page.getByTestId('calculator-input')
+  await expect(input).toBeFocused()
+  await input.fill('2*(3+4)')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('calculator-result')).toContainText('14.00')
+  await page.keyboard.press('Control+Enter')
+  await expect(page.getByTestId('amount-input')).toHaveValue('14.00')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+})
