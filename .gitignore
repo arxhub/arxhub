@@ -105,14 +105,14 @@ dist
 
 # Playwright
 test-results
+e2e/test-results-*/
 playwright-report
-
-# Harness worktrees for delegated agents
-.claude/worktrees/
 
 # Project-owned skills; other local Agent Skills remain ignored.
 !.agents/
 .agents/*
+!.agents/README.md
+!.agents/rules/
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/ui/

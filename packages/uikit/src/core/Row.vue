@@ -4,7 +4,7 @@ import { useShellFrame } from '../hooks/useShellFrame'
 import Icon from './Icon.vue'
 
 // One item of an enumeration: a tree node, a menu item, a settings section, a search result, a log entry.
-// Density is chosen by the FRAME, not by the consumer (AD-03 / .claude/rules/design.md): the frame is
+// Density is chosen by the FRAME, not by the consumer (AD-03 / .agents/rules/design.md): the frame is
 // decided once at boot and never changes, so it is a property of the frame rather than a decision each
 // list makes for itself. There is deliberately no `density` prop — that would be the second place a row
 // height is defined, which is what this component exists to remove.

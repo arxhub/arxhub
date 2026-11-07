@@ -86,7 +86,7 @@ test.describe('finding a note by a word in its text', () => {
     await expect(app.locator('.summary')).toContainText(/document/)
 
     // A result is a row of an enumeration, so it takes the frame's density and grows down from it because a
-    // title carries its path (.claude/rules/design.md §Roles). Measured here rather than in design.spec: a
+    // title carries its path (.agents/rules/design.md §Roles). Measured here rather than in design.spec: a
     // filled list needs the index to have caught up, which is what this test already waits for.
     const role = (await isMobileFrame(app)) ? '--size-xl' : '--size-2xs'
     const density = Number.parseFloat(

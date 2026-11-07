@@ -5,7 +5,7 @@ const touch = useShellFrame() === 'mobile'
 
 // The one band above content: a header, a tab bar, a formatting row, a filter row. Geometry lives here
 // and nowhere else (DS-1) — a consumer passes content, never a height, a padding, a surface or a border.
-// A strip with a title and a strip with only controls are the SAME role (DS-2 in .claude/rules/design.md),
+// A strip with a title and a strip with only controls are the SAME role (DS-2 in .agents/rules/design.md),
 // which is why the title is a slot rather than a second component: eight implementations with five
 // paddings, two surfaces and two border steps is what the second component produced.
 withDefaults(

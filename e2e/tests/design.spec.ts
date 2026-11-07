@@ -1,4 +1,4 @@
-// The rendered half of the design discipline (.claude/rules/design.md §Enforcement). It refuses what a
+// The rendered half of the design discipline (.agents/rules/design.md §Enforcement). It refuses what a
 // source check cannot see: a strip assembled by hand out of perfectly good tokens, a role that renders at
 // the wrong density because nothing asked the frame, a panel that moves where content starts.
 //
