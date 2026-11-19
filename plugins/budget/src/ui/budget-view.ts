@@ -24,9 +24,11 @@ export class BudgetView {
   constructor(private readonly budget: BudgetUiPort) {}
 
   readonly walletId = ref<string>()
+  readonly reportOpen = ref(false)
+  readonly reportWalletId = ref<string>()
   readonly wallet = computed(() => {
     const accounts = this.budget.data.value.accounts
-    return accounts.length === 1 ? accounts[0] : accounts.find((account) => account.id === this.walletId.value)
+    return accounts.length === 1 ? accounts[0] : accounts.find((account) => account.id === (this.reportWalletId.value ?? this.walletId.value))
   })
 
   private returnSection: BudgetSection = 'overview'
@@ -40,13 +42,18 @@ export class BudgetView {
   readonly displayCurrency = computed(() =>
     this.currencies.value.includes(this.balanceCurrency.value) ? this.balanceCurrency.value : this.currencies.value[0],
   )
+  readonly reportingCurrency = computed(
+    () =>
+      this.wallet.value?.currency ??
+      this.budget.data.value.accounts.find((account) => account.includeInBalance)?.currency ??
+      this.currencies.value[0],
+  )
   readonly filter = ref<TransactionFilter>({})
   readonly journal = reactive<JournalCriteria>({ query: '', filter: {} })
   private readonly detailJournal = reactive<JournalCriteria>({ query: '', filter: {} })
   get activeJournal(): JournalCriteria {
     return this.section.value === 'transactions' && Object.keys(this.filter.value).length ? this.detailJournal : this.journal
   }
-  readonly reportCurrency = ref<string>()
   readonly statistic = ref<'income' | 'expense' | null>(null)
   readonly statisticCurrency = ref<string>()
   readonly newKind = ref<TransactionKind | undefined>()
@@ -75,7 +82,8 @@ export class BudgetView {
   }
 
   navigate(section: BudgetSection): void {
-    this.reportCurrency.value = undefined
+    this.reportOpen.value = false
+    this.reportWalletId.value = undefined
     this.section.value = section
     this.filter.value = {}
     this.statistic.value = null
@@ -127,7 +135,9 @@ export function budgetView(budget: BudgetUiPort): BudgetView {
 }
 
 export function spentLabel(expenses: { currency: string; amount: number }[]): string {
-  return expenses.length === 0 ? t('month.nothingSpent') : expenses.map((entry) => money(entry.amount, entry.currency)).join(' · ')
+  if (expenses.length === 0) return t('month.nothingSpent')
+  if (expenses.length > 1) return t('month.currencyCount', { count: expenses.length })
+  return money(expenses[0].amount, expenses[0].currency)
 }
 
 export async function refreshBudget(budget: BudgetUiPort, logger: Pick<Logger, 'error'>): Promise<void> {

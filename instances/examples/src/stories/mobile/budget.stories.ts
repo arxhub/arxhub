@@ -19,6 +19,7 @@ function render(fixture = {}) {
   })
 }
 export const Populated: Story = { name: 'Обзор бюджета', render: render({ balanceScenario: 'overview' }) }
+export const Portfolio: Story = { name: 'Обзор восьми валют', render: render({ balanceScenario: 'portfolio' }) }
 export const Empty: Story = { render: render({ state: 'empty' }) }
 export const Failure: Story = { render: render({ state: 'error' }) }
 export const Opening: Story = { render: render({ state: 'opening' }) }

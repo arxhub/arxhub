@@ -8,30 +8,19 @@ import { money } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 
-const props = defineProps<{ compact?: boolean; nativeCurrency?: string }>()
+defineProps<{ compact?: boolean }>()
 
 const { budget, estimateBalance } = useBudgetUi()
-const { wallet, balanceCurrency, currencies, displayCurrency } = budgetView(budget)
+const { wallet, balanceCurrency, currencies, displayCurrency, reportingCurrency } = budgetView(budget)
 const desktop = useShellFrame() === 'desktop'
-const nativeBalances = computed(() => {
-  const sums = new Map<string, bigint>()
-  const data = budget.data.value
-  for (const account of data.accounts) {
-    if (account.includeInBalance) sums.set(account.currency, (sums.get(account.currency) ?? 0n) + BigInt(accountBalance(data, account.id)))
-  }
-  return sums
-})
-const currency = computed(
-  () =>
-    props.nativeCurrency ??
-    (props.compact && !wallet.value && nativeBalances.value.size === 1 ? nativeBalances.value.keys().next().value : undefined) ??
-    displayCurrency.value,
-)
+const currency = desktop ? displayCurrency : reportingCurrency
 const combined = computed(() => {
   if (wallet.value || !currency.value) return
-  const missing = props.nativeCurrency ? [] : [...nativeBalances.value.keys()].filter((code) => code !== currency.value)
+  const data = budget.data.value
+  const included = data.accounts.filter((account) => account.includeInBalance)
+  const missing = [...new Set(included.map((account) => account.currency).filter((code) => code !== currency.value))]
   if (missing.length) return estimateBalance ? estimateBalance(currency.value) : { missing }
-  const amount = Number(nativeBalances.value.get(currency.value) ?? 0n)
+  const amount = Number(included.reduce((sum, account) => sum + BigInt(accountBalance(data, account.id)), 0n))
   return Number.isSafeInteger(amount) ? { amount, converted: false } : null
 })
 const balanceAmount = computed(() =>
@@ -47,16 +36,13 @@ const balanceText = computed(() => {
     const estimated = combined.value && 'converted' in combined.value && combined.value.converted
     return (estimated ? '≈ ' : '') + money(value, currency.value)
   }
-  return combined.value && 'missing' in combined.value
-    ? t('summary.missingRates', { currencies: combined.value.missing.join(', ') })
-    : t('summary.unavailableBalance')
+  if (combined.value && 'missing' in combined.value)
+    return desktop ? t('summary.missingRates', { currencies: combined.value.missing.join(', ') }) : t('summary.needsRates')
+  return t('summary.unavailableBalance')
 })
 </script>
 <template>
-  <span v-if="compact && !wallet && nativeBalances.size > 1" class="native-balances">
-    <span v-for="[code, amount] in nativeBalances" :key="code" :class="{ negative: amount < 0n }">{{ Number.isSafeInteger(Number(amount)) ? money(Number(amount), code) : t('summary.unavailableBalance') }}</span>
-  </span>
-  <span v-else-if="compact && currency" class="header-balance" :class="{ negative: balanceAmount !== undefined && balanceAmount < 0, unavailable: balanceAmount === undefined }">{{ balanceText }}</span>
+  <span v-if="compact && currency" class="header-balance" :class="{ negative: balanceAmount !== undefined && balanceAmount < 0, unavailable: balanceAmount === undefined }">{{ balanceText }}</span>
   <section v-else-if="currency" class="current-balance" :class="{ mobile: !desktop }" data-testid="budget-current-balance">
     <div class="balance-layout">
       <div class="balance-head">
@@ -88,10 +74,9 @@ const balanceText = computed(() => {
 h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--gray-12); line-height: var(--line-height-tight); }
 .balance { color: var(--gray-12); }
 .balance strong { font-size: var(--font-size-2xl); line-height: var(--line-height-tight); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.native-balances { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
 .header-balance { color: var(--gray-12); font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; line-height: var(--line-height-tight); white-space: normal; overflow-wrap: anywhere; }
 .header-balance.unavailable { color: var(--gray-11); font-size: var(--font-size-sm); font-weight: var(--font-weight-normal); }
-.native-balances .negative, .header-balance.negative, .balance-total.negative { color: var(--danger-11); }
+.header-balance.negative, .balance-total.negative { color: var(--danger-11); }
 .muted, .mobile h2 { color: var(--gray-11); font-size: var(--font-size-sm); }
 .mobile h2 { font-weight: var(--font-weight-medium); }
 </style>

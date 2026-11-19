@@ -60,7 +60,7 @@ function accountName(id: string | null) {
             </span>
           </span>
         </Row>
-        <div v-if="day.rows.length > 1 && day.net.size" class="day-net">
+        <div v-if="day.rows.length > 1 && day.net.size === 1" class="day-net">
           <span>{{ t('summary.dayTotal') }}</span>
           <span v-for="[currency, amount] in day.net" :key="currency">{{ amount > 0 ? '+' : '' }}{{ money(amount, currency) }}</span>
         </div>

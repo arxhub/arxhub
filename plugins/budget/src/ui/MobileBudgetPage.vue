@@ -26,7 +26,7 @@ const choosingWallet = ref(false)
 const balanceDescription = useId()
 
 const overview = computed(() => view.section.value === 'overview')
-const reportVisible = computed(() => !!view.reportCurrency.value && overview.value && !view.statistic.value)
+const reportVisible = computed(() => view.reportOpen.value && overview.value && !view.statistic.value)
 const periodLabel = computed(() => {
   const range = view.range.value
   return range ? `${displayDay(range.start)} – ${displayDay(range.end)}` : monthName(view.month.value)
@@ -40,7 +40,12 @@ const section = view.section
 const journal = computed(() => view.activeJournal)
 const detail = computed(() => section.value === 'transactions' && Object.keys(view.filter.value).length > 0)
 const depth = computed(
-  () => Number(Boolean(view.reportCurrency.value)) + Number(Boolean(view.statistic.value)) + Number(detail.value) + Number(searching.value),
+  () =>
+    Number(view.reportOpen.value) +
+    Number(Boolean(view.reportWalletId.value)) +
+    Number(Boolean(view.statistic.value)) +
+    Number(detail.value) +
+    Number(searching.value),
 )
 const hasJournal = computed(
   () =>
@@ -73,7 +78,8 @@ function goUp() {
   if (searching.value) searching.value = false
   else if (detail.value) view.back()
   else if (view.statistic.value) view.statistic.value = null
-  else view.reportCurrency.value = undefined
+  else if (view.reportWalletId.value) view.reportWalletId.value = undefined
+  else view.reportOpen.value = false
 }
 const visible = useStageVisible()
 useBackStack(
@@ -93,7 +99,10 @@ watch(depth, async (next, previous) => {
   if (next > previous)
     positions.set(previous, {
       top: viewport.scrollTop,
-      link: (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-budget-link]')?.dataset.budgetLink,
+      link:
+        reportVisible.value && view.reportWalletId.value
+          ? 'report-wallet'
+          : (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-budget-link]')?.dataset.budgetLink,
     })
   const target = next < previous ? positions.get(next) : undefined
   await nextTick()
@@ -107,7 +116,8 @@ function createAccount() {
 }
 
 function selectWallet(id?: string) {
-  view.selectWallet(id)
+  if (reportVisible.value) view.reportWalletId.value = id
+  else view.selectWallet(id)
   choosingWallet.value = false
 }
 </script>
@@ -131,8 +141,10 @@ function selectWallet(id?: string) {
       </template>
 
       <section v-if="reportVisible" class="report" data-testid="budget-totals">
-        <BudgetBalance :native-currency="view.reportCurrency.value" />
-        <p class="report-period">{{ periodLabel }} <Icon name="lu:wallet" :size="16" /> {{ wallet?.name ?? t('summary.allWallets') }}</p>
+        <BudgetBalance />
+        <p class="report-period">{{ periodLabel }} <Button v-if="!view.walletId.value && budget.data.value.accounts.length > 1" variant="ghost" icon="lu:wallet"
+          data-budget-link="report-wallet" aria-haspopup="dialog" @click="choosingWallet = true">{{ wallet?.name ?? t('summary.allWallets') }} <Icon name="lu:chevron-down" :size="16" /></Button>
+          <span v-else>{{ wallet?.name }}</span></p>
         <BudgetSummary report />
       </section>
       <section v-else-if="(overview && !searching) || (section === 'transactions' && !budget.data.value.accounts.length)" class="budget-overview" data-testid="budget-summary">
@@ -171,6 +183,7 @@ function selectWallet(id?: string) {
 .budget-overview, .report { min-width: 0; }
 .report { display: grid; gap: var(--size-xs-half); }
 .report-period { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: 0; color: var(--gray-11); }
+.report-period button { max-width: 100%; height: auto; min-height: var(--size-xl); white-space: normal; overflow-wrap: anywhere; }
 .wallet-trigger { display: grid; align-content: center; justify-items: start; gap: 0; max-width: 100%; height: auto; min-height: var(--size-xl); padding-inline: 0; }
 .wallet-caption { display: flex; align-items: center; gap: 4px; max-width: 100%; }
 .wallet-trigger > span { min-width: 0; }

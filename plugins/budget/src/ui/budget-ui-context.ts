@@ -30,6 +30,7 @@ export type BudgetUiPort = Pick<
 >
 export interface BudgetUiContext {
   budget: BudgetUiPort
+  convertAmount?: (minor: number, from: string, to: string) => number | undefined
   estimateBalance?: (currency: string) => { amount: number; converted: boolean } | { missing: string[] } | null
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
 }

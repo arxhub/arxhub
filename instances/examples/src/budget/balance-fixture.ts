@@ -1,6 +1,6 @@
 import { accountBalance, type BudgetAccount, type BudgetData } from '@arxhub/plugin-budget'
 
-export type BalanceScenario = 'overview' | 'single' | 'banks' | 'many' | 'missing'
+export type BalanceScenario = 'overview' | 'single' | 'banks' | 'many' | 'missing' | 'portfolio'
 
 export function extraBalanceAccounts(scenario?: BalanceScenario): BudgetAccount[] {
   if (!scenario || scenario === 'single') return []
@@ -48,8 +48,9 @@ export function extraBalanceAccounts(scenario?: BalanceScenario): BudgetAccount[
       includeInBalance: false,
     },
   ]
-  if (scenario === 'many') {
-    for (const currency of ['CHF', 'GBP', 'CAD', 'PLN', 'SEK']) {
+  if (scenario === 'many' || scenario === 'portfolio') {
+    const extra = scenario === 'portfolio' ? ['CHF', 'GBP', 'CAD', 'BTC', 'ETH'] : ['CHF', 'GBP', 'CAD', 'PLN', 'SEK']
+    for (const currency of extra) {
       accounts.push({
         id: currency,
         name: `Счёт в ${currency}`,
@@ -127,8 +128,20 @@ export function estimateFixtureBalance(data: BudgetData, target: string, scenari
     else missing.add(account.currency)
   }
   if (!targetQuote || missing.size) return { missing: [...missing] }
-  const magnitude = rubMinor < 0n ? -rubMinor : rubMinor
-  const rounded = (magnitude * 2n + targetQuote) / (targetQuote * 2n)
-  const amount = Number(rubMinor < 0n ? -rounded : rounded)
-  return Number.isSafeInteger(amount) ? { amount, converted: true } : null
+  const amount = roundedQuote(rubMinor, targetQuote)
+  return amount === undefined ? null : { amount, converted: true }
+}
+
+function roundedQuote(value: bigint, divisor: bigint) {
+  const magnitude = value < 0n ? -value : value
+  const rounded = (magnitude * 2n + divisor) / (divisor * 2n)
+  const amount = Number(value < 0n ? -rounded : rounded)
+  return Number.isSafeInteger(amount) ? amount : undefined
+}
+
+export function convertFixtureAmount(minor: number, from: string, to: string, scenario: BalanceScenario) {
+  if (scenario === 'missing' && (from === 'USD' || to === 'USD')) return
+  const source = rubQuotes[from]
+  const target = rubQuotes[to]
+  if (source && target) return roundedQuote(BigInt(minor) * source, target)
 }

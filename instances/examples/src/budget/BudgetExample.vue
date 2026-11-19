@@ -13,7 +13,7 @@ import {
 } from '@arxhub/plugin-budget/ui'
 import { computed, provide, ref, shallowRef } from 'vue'
 import ExampleOverlays from '../ExampleOverlays.vue'
-import { addJournalMonth, type BalanceScenario, estimateFixtureBalance, extraBalanceAccounts } from './balance-fixture'
+import { addJournalMonth, type BalanceScenario, convertFixtureAmount, estimateFixtureBalance, extraBalanceAccounts } from './balance-fixture'
 
 const props = defineProps<{
   state?: 'populated' | 'empty' | 'error' | 'opening'
@@ -101,6 +101,11 @@ if (props.balanceScenario === 'overview' && data.value.accounts.length) {
       note: '',
     },
   )
+}
+if (props.balanceScenario === 'portfolio') {
+  for (const account of data.value.accounts.filter((item) => item.currency !== 'RUB')) {
+    data.value.transactions.push({ ...data.value.transactions[0], id: account.id, accountId: account.id, title: account.name, amount: 100 })
+  }
 }
 const status = ref<BudgetUiPort['status']['value']>(props.state === 'error' ? 'failed' : props.state === 'opening' ? 'opening' : 'ready')
 const failure = shallowRef<unknown>(props.state === 'error' ? new Error('Не удалось открыть данные бюджета') : null)
@@ -190,6 +195,7 @@ const port: BudgetUiPort = {
 const scenario = props.balanceScenario
 provide(BudgetUiKey, {
   budget: port,
+  convertAmount: scenario ? (minor, from, to) => convertFixtureAmount(minor, from, to, scenario) : undefined,
   estimateBalance: scenario ? (currency) => estimateFixtureBalance(data.value, currency, scenario) : undefined,
   logger: { info() {}, warn() {}, error() {} },
 })

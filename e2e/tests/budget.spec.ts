@@ -61,7 +61,7 @@ async function section(app: Page, name: string): Promise<void> {
 }
 async function selectReport(app: Page, label: 'Totals' | 'Transactions'): Promise<void> {
   if (!(await isMobileFrame(app))) return
-  if (label === 'Totals') await app.getByRole('button', { name: 'Totals in RUB', exact: true }).click()
+  if (label === 'Totals') await app.getByRole('button', { name: 'Totals', exact: true }).click()
   else await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
 }
 
@@ -276,6 +276,46 @@ test('opens the combined balance and switches to a single wallet', async ({ app,
   if (mobile) await selectReport(app, 'Totals')
   await expect(card.getByRole('heading')).toHaveText('Wallet balance')
   await expect(card.locator('strong')).toContainText(/1,000/)
+})
+
+test('mobile mixed currencies open one report and drill into a wallet without quotes', async ({ app, vault }) => {
+  test.skip(!(await isMobileFrame(app)), 'mobile wallet report')
+  const usd = { type: 'account', id: 'usd', name: 'Travel', currency: 'USD', openingBalance: 10000 }
+  const purchase = {
+    type: 'transaction',
+    id: 'local',
+    accountId: 'rub',
+    categoryId: 'food',
+    kind: 'expense',
+    amount: 100,
+    date: '2026-09-01',
+    note: 'Lunch',
+    placeId: null,
+    items: [],
+    attachments: [],
+    fiscalReceipt: null,
+  }
+  const abroad = { ...purchase, id: 'abroad', accountId: 'usd', amount: 1250 }
+  await vault.writeData(storage, [captureSeed, ...[usd, purchase, abroad].map((entry) => JSON.stringify(entry))].join('\n') + '\n')
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  await showMonth(app, '2026-09')
+  await selectReport(app, 'Totals')
+  const report = app.getByTestId('budget-totals')
+  await expect(report.getByRole('heading', { name: 'By transaction count' })).toBeVisible()
+  await expect(report.getByRole('button', { name: /^Expenses/ })).toContainText('2 transactions')
+  await report.getByRole('button', { name: 'All wallets' }).click()
+  await app
+    .getByRole('dialog')
+    .getByRole('button', { name: /Travel/ })
+    .click()
+  await expect(report.getByRole('button', { name: /^Expenses/ })).toContainText('12.50')
+  await report.getByRole('button', { name: /Food/ }).click()
+  await expect(app.locator('[data-transaction-id]')).toHaveCount(1)
+  await expect(app.locator('[data-transaction-id="abroad"]')).toBeVisible()
+  await app.goBack()
+  await app.goBack()
+  await expect(report.getByRole('button', { name: 'All wallets' })).toBeFocused()
 })
 
 test('integrated review and entry preserve context, keyboard and money', async ({ app, vault }, info) => {
