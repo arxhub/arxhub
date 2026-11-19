@@ -124,11 +124,13 @@ function metadata(entry: BudgetTransaction): string {
     </div>
 
     <div class="journal-tools">
-      <h2 v-if="touch && (filtered || !embedded)" aria-live="polite">{{ t('transactions.found', { count: transactions.length }) }}</h2>
+      <slot v-if="$slots.period" name="period" />
+      <h2 v-else-if="touch && (filtered || !embedded)" aria-live="polite">{{ t('transactions.found', { count: transactions.length }) }}</h2>
       <h2 v-else-if="touch">{{ t('transactions.title') }}<span class="journal-count"> · {{ transactions.length }}</span></h2>
       <SearchField v-else v-model="journal.query" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" />
       <JournalFilters v-model="journal.filter" :context="filter" :categories="budget.data.value.categories" :currencies="currencies" />
     </div>
+    <span v-if="$slots.period && filtered" class="journal-count" aria-live="polite">{{ t('transactions.found', { count: transactions.length }) }}</span>
     <div v-if="filtered && criteriaLabel" class="filter-status">
       <span role="status">{{ criteriaLabel }}</span>
       <Button variant="ghost" @click="resetJournal">{{ t('transactions.reset') }}</Button>
@@ -137,7 +139,7 @@ function metadata(entry: BudgetTransaction): string {
     <EmptyState v-else-if="transactions.length === 0" icon="lu:receipt" :text="range ? t('transactions.emptyPeriod') : t('transactions.empty')">
       <template v-if="!touch" #actions><Button @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
     </EmptyState>
-    <MobileTransactionHistory v-else-if="touch" :transactions="transactions" :account-id="filter?.accountId" @edit="emit('edit', $event)" />
+    <MobileTransactionHistory v-else-if="touch" :transactions="transactions" :show-month="!embedded || (!!range && range.start.slice(0, 7) !== range.end.slice(0, 7))" :account-id="filter?.accountId" @edit="emit('edit', $event)" />
     <div v-else class="list">
       <Row
         v-for="transaction in transactions"

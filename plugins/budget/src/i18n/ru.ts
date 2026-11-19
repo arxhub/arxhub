@@ -55,6 +55,7 @@ export const ru: Translation<typeof en> = {
     loadFailed: 'Не удалось загрузить бюджет',
   },
   summary: {
+    dayTotal: 'За день',
     totals: 'Итоги',
     currentBalance: 'Текущий остаток',
     wallets: 'Кошельки',

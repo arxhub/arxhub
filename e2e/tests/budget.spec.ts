@@ -122,9 +122,9 @@ test.describe('budget accounting', () => {
     }
     await showMonth(app, '2026-09')
     const summary = app.getByTestId('budget-summary')
-    await expect(summary).toContainText('2,749.50')
     await selectReport(app, 'Totals')
     const report = (await isMobileFrame(app)) ? app.getByTestId('budget-totals') : summary
+    await expect(report).toContainText('2,749.50')
     for (const amount of ['2,000.00', '250.50', '1,749.50']) await expect(report).toContainText(amount)
     const lines = (await vault.readData(storage))
       .trim()
@@ -161,7 +161,8 @@ test.describe('budget accounting', () => {
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(dialog).toBeHidden()
     await expect(app.getByTestId('budget-transactions')).not.toContainText('Lunch corrected')
-    await expect(summary).toContainText('3,000.00')
+    await selectReport(app, 'Totals')
+    await expect(report).toContainText('3,000.00')
   })
 
   test('manual photo and items work, and legacy fiscal details survive editing', async ({ app, vault }) => {
@@ -264,12 +265,15 @@ test('opens the combined balance and switches to a single wallet', async ({ app,
   await vault.writeData(storage, `${captureSeed}\n${JSON.stringify(savings)}\n`)
   await app.reload()
   await openType(app, 'Budget', 'arxhub.budget')
+  if (mobile) await selectReport(app, 'Totals')
   const card = app.getByTestId('budget-current-balance')
   await expect(card.getByRole('heading')).toHaveText('Total balance')
   await expect(card.locator('strong')).toContainText(/3,000/)
+  if (mobile) await app.getByRole('button', { name: 'Back', exact: true }).click()
   await app.getByRole('button', { name: 'Wallet: All wallets' }).click()
   const account = mobile ? app.getByRole('dialog').getByRole('button', { name: /Everyday/ }) : app.getByRole('menuitem', { name: /Everyday/ })
   await account.click()
+  if (mobile) await selectReport(app, 'Totals')
   await expect(card.getByRole('heading')).toHaveText('Wallet balance')
   await expect(card.locator('strong')).toContainText(/1,000/)
 })

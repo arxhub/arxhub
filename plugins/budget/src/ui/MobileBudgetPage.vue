@@ -117,16 +117,20 @@ function selectWallet(id?: string) {
       <template v-if="searching" #title>
         <SearchField v-model="journal.query" flush autofocus enterkeyhint="search" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" @keydown.esc="goUp" />
       </template>
-      <template v-if="hasJournal && !searching" #actions>
-        <Button v-if="!detail && budget.data.value.accounts.length > 1" class="wallet-trigger" align="start" variant="ghost" :icon="wallet?.icon"
+      <template v-else-if="hasJournal && !detail" #title>
+        <Button v-if="budget.data.value.accounts.length > 1" class="wallet-trigger" align="start" variant="ghost" :icon="wallet?.icon"
           aria-haspopup="dialog" :aria-label="t('summary.walletChoice', { name: wallet?.name ?? t('summary.allWallets') })" @click="choosingWallet = true">
           <span class="wallet-name">{{ wallet?.name ?? t('summary.allWallets') }}</span><Icon name="lu:chevron-down" :size="16" />
         </Button>
-        <span v-else-if="!detail" class="wallet-name single">{{ wallet?.name }}</span>
+        <h1 v-else class="wallet-name single">{{ wallet?.name }}</h1>
+      </template>
+      <template v-if="hasJournal && !searching" #actions>
+        <Button v-if="overview" variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}</Button>
         <IconButton size="xl" icon="lu:search" data-budget-link="search" :aria-label="t('transactions.search')" @click="searching = true" />
       </template>
 
-      <section v-if="reportVisible" data-testid="budget-totals">
+      <section v-if="reportVisible" class="report" data-testid="budget-totals">
+        <BudgetBalance />
         <p class="report-period">{{ periodLabel }} · {{ wallet?.name ?? t('summary.allWallets') }}</p>
         <BudgetSummary />
       </section>
@@ -135,19 +139,16 @@ function selectWallet(id?: string) {
           <template #actions><Button @click="createAccount">{{ t('accounts.createFirst') }}</Button></template>
         </EmptyState>
         <BudgetSummary v-else-if="view.statistic.value" />
-        <template v-else>
-          <BudgetBalance />
-          <section class="period" :aria-label="periodLabel">
-            <div class="period-head">
-              <Button variant="ghost" icon="lu:calendar" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
-                {{ periodLabel }}
+        <TransactionsView v-else embedded :month="view.month.value" :range="view.range.value"
+          :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)">
+          <template #period>
+            <h1 class="period-title">
+              <Button class="period-picker" align="start" variant="ghost" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
+                <span>{{ periodLabel }}</span><Icon name="lu:chevron-down" :size="16" />
               </Button>
-              <Button variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
-            </div>
-            <TransactionsView embedded :month="view.month.value" :range="view.range.value"
-              :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)" />
-          </section>
-        </template>
+            </h1>
+          </template>
+        </TransactionsView>
       </section>
       <TransactionsView v-else-if="searching || section === 'transactions'" :searching="searching" :month="view.month.value" :range="view.range.value"
         :filter="wallet ? { accountId: wallet.id, ...view.filter.value } : view.filter.value" @edit="view.editTransaction($event)" />
@@ -165,12 +166,13 @@ function selectWallet(id?: string) {
   </BudgetScreen>
 </template>
 <style scoped>
-.budget-overview, .period { display: grid; min-width: 0; align-content: start; }
-.budget-overview { gap: var(--size-xs-half); }
-.period { gap: var(--size-xs-half); }
-.period-head { margin-inline: calc(-1 * var(--size-xs-half)); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
-.report-period { margin: 0 0 var(--space-2); color: var(--gray-11); }
-.wallet-trigger, .single { max-inline-size: 15rem; }
+.budget-overview, .report { min-width: 0; }
+.report { display: grid; gap: var(--size-xs-half); }
+.report-period { margin: 0; color: var(--gray-11); }
+.wallet-trigger { max-width: 100%; margin-inline-start: calc(-1 * var(--size-xs-half)); }
 .wallet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.single { color: var(--gray-11); }
+.single { margin: 0; font-size: var(--font-size-lg); }
+.period-title { margin: 0; }
+.period-picker { max-width: 100%; height: auto; min-height: var(--size-xl); padding-inline: 0; color: var(--gray-12); }
+.period-picker span { font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); letter-spacing: var(--letter-spacing-tight); line-height: var(--line-height-tight); white-space: normal; overflow-wrap: anywhere; }
 </style>
