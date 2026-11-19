@@ -121,7 +121,7 @@ function share(amount: number, currency: string) {
 .period-net { margin-block-start: 4px; padding-block-start: var(--space-2); }
 .period-net .name, .period-net .amount { color: var(--gray-12); font-weight: var(--font-weight-semibold); }
 .period-summary .income, .period-net .positive { color: var(--success-11); }
-.period-summary .expense, .period-net .negative { color: var(--danger-11); }
+.flow .expense, .period-summary .expense, .period-net .negative { color: var(--danger-11); }
 h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--gray-12); }
 .muted { color: var(--gray-11); font-size: var(--font-size-sm); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: start; }
@@ -137,5 +137,4 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .flow-amount { font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; line-height: var(--line-height-tight); }
 .flow-amount:nth-child(2) { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
 .flow .income, .mobile .period-summary .income, .mobile .period-net .positive { color: var(--success-12); }
-.flow .expense, .mobile .period-summary .expense, .mobile .period-net .negative { color: var(--danger-12); }
 </style>
