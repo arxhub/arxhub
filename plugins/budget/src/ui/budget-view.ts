@@ -39,6 +39,7 @@ export class BudgetView {
   readonly month = ref(localMonth())
   readonly range = ref<DateRange | null>(null)
   readonly section = ref<BudgetSection>('overview')
+  readonly balanceHidden = ref(false)
   readonly balanceCurrency = ref('')
   readonly currencies = computed(() =>
     this.wallet.value ? [this.wallet.value.currency] : [...new Set(this.budget.data.value.accounts.map((account) => account.currency))],

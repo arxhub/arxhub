@@ -63,6 +63,8 @@ export const en = {
     walletChoice: 'Wallet: {name}',
     walletBalance: 'Wallet balance',
     allWallets: 'All wallets',
+    hideBalance: 'Hide balance',
+    showBalance: 'Show balance',
     totalBalance: 'Total balance',
     needsRates: 'Exchange rates needed',
     missingRates: 'Total unavailable without an exchange rate for {currencies}',

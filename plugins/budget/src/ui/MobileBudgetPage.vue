@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useStageVisible } from '@arxhub/plugin-shell/ui'
 // biome-ignore lint/style/useImportType: PageLayout also renders in the template
-import { Button, EmptyState, IconButton, PageLayout, SearchField } from '@arxhub/uikit/core'
+import { BottomSheet, Button, EmptyState, Icon, IconButton, PageLayout, SearchField } from '@arxhub/uikit/core'
 import { useBackStack } from '@arxhub/uikit/hooks'
 import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import { t } from '../i18n/messages'
 import { monthName } from '../months'
 import AccountsView from './AccountsView.vue'
 import BudgetBalance from './BudgetBalance.vue'
+import BudgetMonthsSheet from './BudgetMonthsSheet.vue'
 import BudgetScreen from './BudgetScreen.vue'
 import BudgetSummary from './BudgetSummary.vue'
 import { displayDay } from './budget-ui'
@@ -30,6 +31,7 @@ const periodLabel = computed(() => {
 
 const page = ref<InstanceType<typeof PageLayout>>()
 const collection = ref<{ create(): void }>()
+const choosingMonth = ref(false)
 const searching = view.searching
 const section = view.section
 const journal = computed(() => view.activeJournal)
@@ -47,6 +49,7 @@ const hasJournal = computed(
     !!budget.data.value.accounts.length &&
     (section.value === 'transactions' || (overview.value && !view.statistic.value && !reportVisible.value)),
 )
+const journalHeader = computed(() => hasJournal.value && !detail.value && !searching.value)
 const title = computed(() => {
   if (detail.value) {
     const { categoryId, accountId } = view.filter.value
@@ -112,18 +115,19 @@ function createAccount() {
 </script>
 <template>
   <BudgetScreen>
-    <PageLayout ref="page" :title="title" :class="{ 'journal-header': hasJournal && !detail && !searching }">
+    <PageLayout ref="page" :title="journalHeader ? undefined : title">
       <template v-if="depth" #leading><IconButton size="xl" icon="lu:arrow-left" :aria-label="t('screen.back')" @click="goUp" /></template>
       <template v-if="searching" #title>
         <SearchField v-model="journal.query" flush autofocus enterkeyhint="search" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" @keydown.esc="goUp" />
       </template>
-      <template v-else-if="hasJournal && !detail" #title>
-        <BudgetBalance compact />
-      </template>
-      <template v-if="hasJournal && !searching" #actions>
+      <template v-if="hasJournal && detail && !searching" #actions>
         <IconButton size="xl" icon="lu:search" data-budget-link="search" :aria-label="t('transactions.search')" @click="searching = true" />
       </template>
 
+      <header v-if="journalHeader" class="journal-header" data-testid="budget-journal-header">
+        <BudgetBalance compact />
+        <IconButton size="xl" icon="lu:search" data-budget-link="search" :aria-label="t('transactions.search')" @click="searching = true" />
+      </header>
       <section v-if="reportVisible" class="report" data-testid="budget-totals">
         <BudgetBalance />
         <p class="report-period">{{ periodLabel }}</p>
@@ -138,7 +142,11 @@ function createAccount() {
           :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)">
           <template #summary><BudgetSummary glance /></template>
           <template #period>
-            <h2 class="period-title">{{ periodLabel }}</h2>
+            <h2 class="period-title">
+              <Button class="period-trigger" variant="ghost" aria-haspopup="dialog" :aria-expanded="choosingMonth" @click="choosingMonth = true">
+                {{ periodLabel }} <Icon name="lu:chevron-down" :size="16" />
+              </Button>
+            </h2>
           </template>
         </TransactionsView>
       </section>
@@ -148,12 +156,24 @@ function createAccount() {
       <CategoriesView v-else-if="section === 'categories'" ref="collection" />
       <PlacesView v-else-if="section === 'places'" ref="collection" />
     </PageLayout>
+    <BottomSheet :open="choosingMonth" :title="t('type.months')" @close="choosingMonth = false">
+      <BudgetMonthsSheet v-if="choosingMonth" months-only @picked="choosingMonth = false" />
+    </BottomSheet>
   </BudgetScreen>
 </template>
 <style scoped>
 .budget-overview, .report { min-width: 0; }
 .report { display: grid; gap: var(--size-xs-half); }
 .report-period { margin: 0; color: var(--gray-11); }
-.journal-header :deep(.header) { background: var(--gray-3); }
+.journal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--size-xs-half));
+  padding: var(--space-2) 0 var(--space-2) var(--size-xs-half);
+  background: var(--gray-3);
+}
+.period-trigger { max-width: 100%; padding-inline: 0 var(--space-2); color: var(--gray-12); white-space: normal; text-align: start; }
 .period-title { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-medium); }
 </style>

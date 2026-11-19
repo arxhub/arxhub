@@ -10,6 +10,8 @@ import { useBudgetUi } from './budget-ui-context'
 import { budgetView, spentLabel } from './budget-view'
 
 // The frame closes its sheet when the owner selects a section or period.
+const props = defineProps<{ monthsOnly?: boolean }>()
+const emit = defineEmits<{ picked: [] }>()
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const navHost = useNavHost()
@@ -23,14 +25,15 @@ function detail(month: string, expenses: { currency: string; amount: number }[])
 
 function pick(month: string): void {
   view.showMonth(month)
-  navHost?.navigated?.()
+  if (props.monthsOnly) emit('picked')
+  else navHost?.navigated?.()
 }
 </script>
 
 <template>
-  <nav :aria-label="t('screen.sections')" data-testid="budget-months">
-    <BudgetSectionList marked />
-    <SectionLabel inset>{{ t('type.months') }}</SectionLabel>
+  <nav :aria-label="monthsOnly ? t('month.list') : t('screen.sections')" data-testid="budget-months">
+    <BudgetSectionList v-if="!monthsOnly" marked />
+    <SectionLabel v-if="!monthsOnly" inset>{{ t('type.months') }}</SectionLabel>
     <template v-for="year in years" :key="year.year">
       <SectionLabel inset>{{ year.year }}</SectionLabel>
       <Row
