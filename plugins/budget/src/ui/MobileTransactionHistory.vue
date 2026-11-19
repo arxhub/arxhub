@@ -50,11 +50,13 @@ function accountName(id: string | null) {
             <span class="row-title">{{ entry.title || entry.note || (entry.kind === 'transfer' ? t('common.transfer') : category?.name ?? t('common.uncategorized')) }}</span>
             <span class="amount" :class="entry.kind">{{ transactionAmount(entry, accounts.get(entry.accountId)!.currency, accountId) }}</span>
           </span>
-          <span v-if="entry.kind === 'transfer'" class="row-meta"><Icon name="lu:arrow-left-right" :size="16" />{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
-          <span v-else class="metadata">
-            <span v-if="entry.title || entry.note" class="row-meta"><Icon :name="category?.icon ?? 'lu:tag'" :size="16" />{{ category?.name ?? t('common.uncategorized') }}</span>
-            <span v-if="!accountId">{{ accountName(entry.accountId) }}</span>
-            <time v-if="entry.time">{{ entry.time }}</time>
+          <span class="entry-details">
+            <span v-if="entry.kind === 'transfer'" class="row-meta"><Icon name="lu:arrow-left-right" :size="16" />{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
+            <span v-else class="metadata">
+              <span v-if="entry.title || entry.note" class="row-meta"><Icon :name="category?.icon ?? 'lu:tag'" :size="16" />{{ category?.name ?? t('common.uncategorized') }}</span>
+              <span v-if="!accountId">{{ accountName(entry.accountId) }}</span>
+            </span>
+            <time v-if="entry.time" :datetime="entry.time">{{ entry.time }}</time>
           </span>
         </span>
       </Row>
@@ -70,7 +72,7 @@ function accountName(id: string | null) {
 .day-head { flex-wrap: wrap; padding: calc(var(--space-2) / 2) var(--size-xs-half); background: var(--gray-3); }
 .day-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
 .day-head h3 { margin: 0; color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
-.weekday, .day-net, .metadata, .row-meta { color: var(--gray-11); font-size: var(--font-size-sm); }
+.weekday, .day-net, .entry-details { color: var(--gray-11); font-size: var(--font-size-sm); }
 .day-net { display: grid; margin-inline-start: auto; min-width: 0; overflow-wrap: anywhere; text-align: end; font-variant-numeric: tabular-nums; }
 .entry { display: grid; width: 100%; min-width: 0; gap: 4px; text-align: start; line-height: var(--line-height-tight); overflow-wrap: anywhere; }
 .entry-head { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); }
@@ -78,6 +80,8 @@ function accountName(id: string | null) {
 .amount { text-align: end; font-variant-numeric: tabular-nums; }
 .income { color: var(--success-11); }
 .expense { color: var(--danger-11); }
+.entry-details { display: flex; align-items: baseline; gap: var(--space-2); }
+.entry-details time { margin-inline-start: auto; flex: none; font-variant-numeric: tabular-nums; }
 .metadata, .row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .metadata > :not(:first-child)::before { content: '·'; margin-inline-end: 4px; }
 </style>

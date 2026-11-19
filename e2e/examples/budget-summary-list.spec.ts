@@ -292,6 +292,14 @@ for (const [width, theme] of [
     await expect(rows).toHaveCount(15)
     const route = rows.filter({ hasText: 'Сбербанк → Т-Банк' }).locator('.row-meta')
     expect(await route.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    for (const id of ['purchase-28', 'consultation', 'transfer']) {
+      const row = page.locator(`[data-transaction-id="${id}"]`)
+      const amount = await row.locator('.amount').boundingBox()
+      const time = await row.locator('time').boundingBox()
+      if (!amount || !time) throw new Error(`Missing amount or time on ${id}`)
+      expect(time.y).toBeGreaterThanOrEqual(amount.y + amount.height)
+      expect(time.x + time.width).toBeCloseTo(amount.x + amount.width)
+    }
     const expenseColor = await rows
       .locator('.amount.expense')
       .first()
