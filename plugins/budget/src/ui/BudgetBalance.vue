@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Dropdown, Icon, MenuItem } from '@arxhub/uikit/core'
+import { Button, ConcealedValue, Dropdown, MenuItem } from '@arxhub/uikit/core'
 import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
@@ -45,13 +45,10 @@ const balanceText = computed(() => {
   <section v-if="!desktop && currency" class="mobile-balance" :class="{ compact, unavailable: balanceAmount === undefined }" :data-testid="compact ? undefined : 'budget-current-balance'">
     <div class="balance-heading">
       <component :is="compact ? 'h1' : 'h2'" class="caption">{{ t(wallet ? 'summary.walletBalance' : 'summary.totalBalance') }}</component>
-      <Button v-if="balanceAmount !== undefined" class="balance-toggle" variant="ghost"
-        :aria-label="balanceHidden ? t('summary.showBalance') : balanceText + ', ' + t('summary.hideBalance')" @click="balanceHidden = !balanceHidden">
-        <span class="balance-value" :class="{ concealed: balanceHidden }" :aria-hidden="balanceHidden || undefined">
-          <strong :class="{ negative: !balanceHidden && balanceAmount < 0 }">{{ balanceHidden ? balanceText.replace(/\p{Nd}/gu, '8') : balanceText }}</strong>
-        </span>
-        <Icon :name="balanceHidden ? 'lu:eye-off' : 'lu:eye'" :size="16" />
-      </Button>
+      <ConcealedValue v-if="balanceAmount !== undefined" v-model:hidden="balanceHidden" class="balance-toggle"
+        :show-label="t('summary.showBalance')" :hide-label="t('summary.hideBalance')">
+        <strong :class="{ negative: balanceAmount < 0 }">{{ balanceText }}</strong>
+      </ConcealedValue>
       <span v-else class="muted">{{ balanceText }}</span>
     </div>
     <span v-if="!compact && wallet && !wallet.includeInBalance" class="muted">{{ t('summary.excluded') }}</span>
@@ -90,40 +87,9 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .caption, .muted { color: var(--gray-11); font-size: var(--font-size-sm); font-weight: var(--font-weight-normal); }
 .caption { margin: 0; }
 .unavailable.compact .caption { color: var(--gray-12); font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); }
-.balance-toggle {
-  display: flex;
-  align-items: center;
-  max-width: 100%;
-  gap: var(--space-2);
-  height: auto;
-  padding: 0;
-  border: 0;
-  color: var(--gray-11);
-  font-size: var(--font-size-2xl);
-  line-height: var(--line-height-tight);
-  text-align: start;
-  white-space: normal;
-}
+.balance-heading .balance-toggle { min-height: 0; color: var(--gray-11); font-size: var(--font-size-2xl); }
 .compact .balance-toggle { font-size: var(--font-size-xl); }
 .balance-toggle::after { content: ''; position: absolute; inset: 50% 0 auto; height: max(100%, var(--size-xl)); transform: translateY(-50%); }
 .balance-toggle strong { color: var(--gray-12); font-weight: var(--font-weight-semibold); letter-spacing: var(--letter-spacing-tight); font-variant-numeric: tabular-nums; }
 .balance-toggle strong.negative, .balance-total.negative { color: var(--danger-11); }
-.balance-value { position: relative; min-width: 0; isolation: isolate; border-radius: var(--radius-sm); }
-.balance-value strong { display: block; transition: filter var(--duration-normal) ease-out, opacity var(--duration-normal) ease-out; }
-.balance-value::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--gray-1) 55%, transparent), var(--gray-a4));
-  box-shadow: inset 0 1px 0 var(--gray-a5);
-  opacity: 0;
-  transition: opacity var(--duration-normal) ease-out;
-}
-.balance-value.concealed { overflow: hidden; user-select: none; }
-.balance-value.concealed strong { filter: blur(.22em); opacity: .65; }
-.balance-value.concealed::after { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .balance-value strong, .balance-value::after { transition: none; }
-}
 </style>

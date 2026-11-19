@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { Row, SectionLabel } from '@arxhub/uikit/core'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import { budgetMonths, monthName } from '../months'
-import BudgetSectionList from './BudgetSectionList.vue'
 import { localMonth } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView, spentLabel } from './budget-view'
 
-// The frame closes its sheet when the owner selects a section or period.
-const props = defineProps<{ monthsOnly?: boolean }>()
 const emit = defineEmits<{ picked: [] }>()
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
-const navHost = useNavHost()
 const current = localMonth()
 const years = computed(() => budgetMonths(budget.data.value, current))
 
@@ -25,15 +20,12 @@ function detail(month: string, expenses: { currency: string; amount: number }[])
 
 function pick(month: string): void {
   view.showMonth(month)
-  if (props.monthsOnly) emit('picked')
-  else navHost?.navigated?.()
+  emit('picked')
 }
 </script>
 
 <template>
-  <nav :aria-label="monthsOnly ? t('month.list') : t('screen.sections')" data-testid="budget-months">
-    <BudgetSectionList v-if="!monthsOnly" marked />
-    <SectionLabel v-if="!monthsOnly" inset>{{ t('type.months') }}</SectionLabel>
+  <nav :aria-label="t('month.list')" data-testid="budget-months">
     <template v-for="year in years" :key="year.year">
       <SectionLabel inset>{{ year.year }}</SectionLabel>
       <Row

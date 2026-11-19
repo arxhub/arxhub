@@ -123,24 +123,15 @@ test.describe('mobile navigation v2', () => {
     await expect(key).toHaveAttribute('aria-label', `Documents, ${before - 1} open`)
   })
 
-  test("Budget's second tap is its months by year, the current one marked", async ({ app }) => {
+  test("Budget's second tap opens the sections", async ({ app }) => {
     await openType(app, 'Budget', 'arxhub.budget')
     await activeTypeKey(app).click()
     const sheet = app.getByRole('dialog', { name: 'Budget', exact: true })
-    await expect(sheet).toBeVisible()
-
-    const now = new Date()
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-    const current = sheet.getByTestId(`budget-month:${month}`)
-    await expect(sheet).toContainText(String(now.getFullYear()))
-    await expect(current).toHaveAttribute('aria-current', 'true')
-    await expect(current).toContainText('this month')
-    // Months are a choice, not a search.
-    await expect(sheet.getByRole('searchbox')).toHaveCount(0)
-    await expect(sheet.getByTestId('type-sheet-find')).toHaveCount(0)
-
-    await current.click()
+    await expect(sheet.getByRole('tree', { name: 'Budget sections' })).toBeVisible()
+    await expect(sheet.getByTestId('budget-months')).toHaveCount(0)
+    await sheet.getByRole('treeitem', { name: 'Accounts', exact: true }).click()
     await expect(sheet).toBeHidden()
+    await expect(app.getByTestId('object-bar')).toContainText('Accounts')
   })
 
   test('the vault opens over the whole screen with its finder focused, and reveals where you are', async ({ app, vault }) => {

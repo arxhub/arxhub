@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge, Button, Field, Input, PageLayout, Row, Switch } from '@arxhub/uikit/core'
+import { Badge, Button, ConcealedValue, Field, Input, PageLayout, Row, Switch } from '@arxhub/uikit/core'
 import { ref, useId } from 'vue'
 import { t } from '../i18n/messages'
 
@@ -27,6 +27,13 @@ const enabled = ref(true)
           <Input :id="`${id}-example-title`" v-model="title" :invalid="!title.trim()" />
         </Field>
         <Switch v-model="enabled" :label="t('showInNavigation')" />
+      </section>
+      <section :aria-labelledby="`${id}-concealed`">
+        <h2 :id="`${id}-concealed`">{{ t('concealedValues') }}</h2>
+        <div class="actions">
+          <ConcealedValue>1234</ConcealedValue>
+          <ConcealedValue>{{ t('examplePrivateText') }}</ConcealedValue>
+        </div>
       </section>
       <section :aria-labelledby="`${id}-rows`">
         <h2 :id="`${id}-rows`">{{ t('rows') }}</h2>

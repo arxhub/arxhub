@@ -7,6 +7,7 @@ export const ru: Translation<typeof en> = {
   confirm: 'Подтвердить',
   create: 'Создать',
   dismiss: 'Скрыть',
+  concealed: { show: 'Показать значение', hide: 'Скрыть значение' },
   dateRange: {
     from: 'С',
     to: 'По',

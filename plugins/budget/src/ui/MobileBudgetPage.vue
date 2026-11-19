@@ -157,7 +157,7 @@ function createAccount() {
       <PlacesView v-else-if="section === 'places'" ref="collection" />
     </PageLayout>
     <BottomSheet :open="choosingMonth" :title="t('type.months')" @close="choosingMonth = false">
-      <BudgetMonthsSheet v-if="choosingMonth" months-only @picked="choosingMonth = false" />
+      <BudgetMonthsSheet v-if="choosingMonth" @picked="choosingMonth = false" />
     </BottomSheet>
   </BudgetScreen>
 </template>
@@ -174,6 +174,6 @@ function createAccount() {
   padding: var(--space-2) 0 var(--space-2) var(--size-xs-half);
   background: var(--gray-3);
 }
-.period-trigger { max-width: 100%; padding-inline: 0 var(--space-2); color: var(--gray-12); white-space: normal; text-align: start; }
+.period-trigger { width: 100%; height: 100%; min-height: var(--size-xl); justify-content: space-between; padding-inline: var(--size-xs-half); color: var(--gray-12); white-space: normal; text-align: start; }
 .period-title { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-medium); }
 </style>

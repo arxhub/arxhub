@@ -51,7 +51,7 @@ function apply() {
 }
 </script>
 <template>
-  <Button v-if="!context?.kind || canPickCategory || canPickCurrency" variant="ghost" icon="lu:list-filter"
+  <Button v-if="!context?.kind || canPickCategory || canPickCurrency" class="filter-trigger" variant="ghost" icon="lu:list-filter"
     aria-haspopup="dialog" :aria-label="label" :active="count > 0" @click="edit"><span>{{ t('transactions.filters') }}</span><span v-if="count">{{ count }}</span></Button>
   <ModalSurface :open="open" size="sm" :title="t('transactions.filters')" @close="open = false">
     <Field v-if="!context?.kind" :label="t('transaction.type')">

@@ -4,6 +4,7 @@ export const en = {
   confirm: 'Confirm',
   create: 'Create',
   dismiss: 'Dismiss',
+  concealed: { show: 'Show value', hide: 'Hide value' },
   dateRange: {
     from: 'From',
     to: 'To',

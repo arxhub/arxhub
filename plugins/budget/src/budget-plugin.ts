@@ -9,9 +9,9 @@ import { manifest } from './manifest'
 import { mergeBudgets } from './merge'
 import { ReceiptPhotoStore } from './receipt-photo-store'
 import { BudgetStore } from './store'
-import BudgetMonthsSheet from './ui/BudgetMonthsSheetHost.vue'
 import BudgetNav from './ui/BudgetNavHost.vue'
 import BudgetPage from './ui/BudgetPageHost.vue'
+import BudgetSectionList from './ui/BudgetSectionListHost.vue'
 import { budgetType } from './ui/budget-type'
 
 export interface BudgetPluginArgs extends PluginArgs {
@@ -49,7 +49,7 @@ export class BudgetPlugin extends Plugin {
     super.configure(ctx)
     const repository = ctx.extensions.get(RepositoryExtension)
     const budget = ctx.extensions.get(BudgetExtension)
-    ctx.extensions.get(ShellExtension).types.register(budgetType(budget, BudgetPage, BudgetNav, BudgetMonthsSheet))
+    ctx.extensions.get(ShellExtension).types.register(budgetType(budget, BudgetPage, BudgetNav, BudgetSectionList))
     this.unwatch = watch(repository.storageRevision, () => {
       void budget.refresh().catch((error) => this.logger.error('Could not reload the budget after sync', error))
     })

@@ -38,6 +38,8 @@ export const ru = {
   reviewScreenshot: 'Открыть снимок',
   reviewLocate: 'Показать элемент',
   controls: 'Элементы управления',
+  examplePrivateText: 'Пример фрагмента личной заметки',
+  concealedValues: 'Скрытие значений',
   controlsDescription: 'Компоненты UIKit в их текущем виде. Основа для совместной настройки размеров, цвета и состояний.',
   actions: 'Действия',
   save: 'Сохранить',

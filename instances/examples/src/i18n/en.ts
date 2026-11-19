@@ -35,6 +35,8 @@ export const en = {
   reviewScreenshot: 'Open screenshot',
   reviewLocate: 'Locate element',
   controls: 'Controls',
+  examplePrivateText: 'Example fragment of a private note',
+  concealedValues: 'Sensitive values',
   controlsDescription: 'Current UIKit components. A starting point for reviewing sizes, colors and states.',
   actions: 'Actions',
   save: 'Save',

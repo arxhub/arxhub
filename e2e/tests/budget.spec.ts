@@ -20,7 +20,7 @@ const receiptPhotoPng = Buffer.from(
   ].join(''),
   'base64',
 )
-// The period on screen: the desktop page's own month control, the second tap's list of months on a phone.
+// Both frames open the period picker from the journal.
 async function showMonth(app: Page, month: string): Promise<void> {
   if (!(await isMobileFrame(app))) {
     const picker = app.getByRole('button', { name: 'Budget months' })
@@ -40,7 +40,7 @@ async function showMonth(app: Page, month: string): Promise<void> {
     }
     return
   }
-  await activeTypeKey(app).click()
+  await app.locator('.period-trigger').click()
   const months = app.getByTestId('budget-months')
   await months.getByTestId(`budget-month:${month}`).click()
   await expect(months).toBeHidden()

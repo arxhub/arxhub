@@ -182,8 +182,24 @@ function metadata(entry: BudgetTransaction) {
 .journal-tools { display: flex; align-items: center; min-width: 0; gap: var(--space-2); }
 .journal-tools > :first-child { flex: 1; min-width: 0; }
 .touch { min-width: 0; gap: var(--space-2); }
-.touch .journal-tools { min-height: var(--size-xl); flex-wrap: wrap; }
-.touch .journal-tools h2 { flex: 1 1 auto; font-size: var(--font-size-md); }
+.touch .journal-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  margin-inline: calc(-1 * var(--size-xs-half));
+  min-height: var(--size-xl);
+}
+.touch .journal-tools h2 { align-self: center; padding-inline: var(--size-xs-half); font-size: var(--font-size-md); overflow-wrap: anywhere; }
+.touch .journal-tools h2:has(button) { align-self: stretch; padding: 0; }
+.touch .journal-tools > :deep(button) {
+  justify-content: start;
+  height: auto;
+  padding-inline: var(--size-xs-half);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.touch .journal-tools > :deep(.filter-trigger > :first-child) { order: 1; margin-inline-start: auto; }
 .filter-status { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }
 .section :deep(.lucide-dot), .row-meta :deep(svg) { vertical-align: middle; }
 .filter-status span { overflow-wrap: anywhere; min-width: 0; }

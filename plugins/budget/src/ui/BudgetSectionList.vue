@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { useNavHost } from '@arxhub/plugin-shell/ui'
 import { TreeView } from '@arxhub/uikit/core'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetSection } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 
-const props = defineProps<{ marked?: boolean }>()
+const marked = useShellFrame() === 'mobile'
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const host = useNavHost()
 const nodes = computed(() => [
   { data: null, id: 'overview', label: t('screen.overview'), icon: 'lu:chart-pie' },
-  ...(props.marked && budget.data.value.accounts.length
+  ...(marked && budget.data.value.accounts.length
     ? [{ data: null, id: 'report', label: t('summary.totals'), icon: 'lu:chart-column' }]
     : []),
   { data: null, id: 'transactions', label: t('transactions.title'), icon: 'lu:list' },

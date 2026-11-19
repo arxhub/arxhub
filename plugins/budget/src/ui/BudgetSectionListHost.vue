@@ -2,7 +2,7 @@
 import { useArxHub } from '@arxhub/uikit/hooks'
 import { provide } from 'vue'
 import { BudgetExtension } from '../budget-extension'
-import View from './BudgetMonthsSheet.vue'
+import View from './BudgetSectionList.vue'
 import { BudgetUiKey } from './budget-ui-context'
 
 const hub = useArxHub()

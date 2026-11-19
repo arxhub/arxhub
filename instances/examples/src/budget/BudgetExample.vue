@@ -5,6 +5,7 @@ import {
   BudgetMonthsSheet,
   BudgetNav,
   BudgetPage,
+  BudgetSectionList,
   BudgetUiKey,
   type BudgetUiPort,
   budgetType,
@@ -204,7 +205,7 @@ provide(BudgetUiKey, {
 })
 // biome-ignore lint/correctness/useHookAtTopLevel: Vue script setup is the component setup function
 const framed = useShellFrame() === 'mobile' && (!props.surface || props.surface === 'page')
-const app = framed ? budgetType(port, BudgetPage, BudgetNav, BudgetMonthsSheet) : undefined
+const app = framed ? budgetType(port, BudgetPage, BudgetNav, BudgetSectionList) : undefined
 const view = budgetView(port)
 view.month.value = '2026-07'
 view.section.value = props.section ?? 'overview'

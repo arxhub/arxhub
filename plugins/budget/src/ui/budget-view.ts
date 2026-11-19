@@ -18,8 +18,7 @@ import {
 import type { BudgetUiPort } from './budget-ui-context'
 
 // What the budget screen is looking at. It outlives the page because two things outside the page read and
-// move it: the phone's band names the month and the second-tap sheet picks the
-// month. State held in the page component would be three copies that disagree after the first tap.
+// move it: the phone's band names the current period, and its navigation sheet picks a section.
 export class BudgetView {
   constructor(private readonly budget: BudgetUiPort) {}
 
