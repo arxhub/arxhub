@@ -64,7 +64,7 @@ export const en = {
     walletBalance: 'Wallet balance',
     allWallets: 'All wallets',
     totalBalance: 'Total balance',
-    needsRates: 'Exchange rates needed for total balance',
+    needsRates: 'Exchange rates needed',
     missingRates: 'Total unavailable without an exchange rate for {currencies}',
     unavailableBalance: 'Total unavailable',
     balanceCurrency: 'Balance currency: {currency}',

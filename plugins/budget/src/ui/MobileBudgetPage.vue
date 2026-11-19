@@ -112,13 +112,13 @@ function createAccount() {
 </script>
 <template>
   <BudgetScreen>
-    <PageLayout ref="page" :title="title">
+    <PageLayout ref="page" :title="title" :class="{ 'journal-header': hasJournal && !detail && !searching }">
       <template v-if="depth" #leading><IconButton size="xl" icon="lu:arrow-left" :aria-label="t('screen.back')" @click="goUp" /></template>
       <template v-if="searching" #title>
         <SearchField v-model="journal.query" flush autofocus enterkeyhint="search" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" @keydown.esc="goUp" />
       </template>
       <template v-else-if="hasJournal && !detail" #title>
-        <div class="balance-heading"><span>{{ wallet ? t('summary.walletBalance') : t('summary.totalBalance') }}</span><BudgetBalance compact /></div>
+        <BudgetBalance compact />
       </template>
       <template v-if="hasJournal && !searching" #actions>
         <IconButton size="xl" icon="lu:search" data-budget-link="search" :aria-label="t('transactions.search')" @click="searching = true" />
@@ -138,7 +138,7 @@ function createAccount() {
           :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)">
           <template #summary><BudgetSummary glance /></template>
           <template #period>
-            <h1 class="period-title">{{ periodLabel }}</h1>
+            <h2 class="period-title">{{ periodLabel }}</h2>
           </template>
         </TransactionsView>
       </section>
@@ -154,7 +154,6 @@ function createAccount() {
 .budget-overview, .report { min-width: 0; }
 .report { display: grid; gap: var(--size-xs-half); }
 .report-period { margin: 0; color: var(--gray-11); }
-.balance-heading { display: grid; }
-.balance-heading > span:first-child { color: var(--gray-11); font-size: var(--font-size-sm); }
+.journal-header :deep(.header) { background: var(--gray-3); }
 .period-title { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-medium); }
 </style>

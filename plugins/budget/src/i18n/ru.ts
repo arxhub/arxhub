@@ -67,7 +67,7 @@ export const ru: Translation<typeof en> = {
     walletBalance: 'Остаток кошелька',
     allWallets: 'Все кошельки',
     totalBalance: 'Общий баланс',
-    needsRates: 'Для оценки баланса нужны курсы',
+    needsRates: 'Нужны курсы валют',
     missingRates: 'Общий баланс недоступен без курса {currencies}',
     unavailableBalance: 'Общий баланс недоступен',
     balanceCurrency: 'Валюта остатка: {currency}',

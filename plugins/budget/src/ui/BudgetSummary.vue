@@ -99,11 +99,11 @@ function share(amount: number, currency: string) {
       <h2 v-if="desktop">{{ statistic === 'income' ? t('summary.incomeStats') : t('summary.expenseStats') }}</h2>
     </template>
     <div v-else-if="glance" class="glance">
-      <div class="flow-labels"><span>{{ t('summary.incomes') }}</span><span>{{ t('summary.expenses') }}</span></div>
       <Button v-for="total in totals" :key="total.currency" class="category-chart" variant="ghost" block
         data-budget-link="chart" :aria-label="t('summary.totals')"
         :aria-description="t('summary.incomes') + ' ' + displayAmount(total.income, total.currency) + ', ' + t('summary.expenses') + ' ' + displayAmount(total.expense, total.currency)"
         @click="view.reportOpen.value = true">
+        <span class="flow-labels"><span>{{ t('summary.incomes') }}</span><span>{{ t('summary.expenses') }}</span></span>
         <span class="flow-values"><span>{{ displayAmount(total.income, total.currency) }}</span><span>{{ displayAmount(total.expense, total.currency) }}</span></span>
         <span v-if="total.expense" class="segments" aria-hidden="true">
           <span v-for="(segment, index) in segmentsFor(total.currency)" :key="index" :style="{ flexGrow: segment.amount, backgroundColor: `var(--${segment.tone}-9, var(--gray-9))` }" />
@@ -171,11 +171,13 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .mobile .category-list { display: block; }
 .mobile .period-actions, .mobile .category-list { margin-inline: calc(-1 * var(--size-xs-half)); }
 .mobile .period-summary .income, .mobile .period-net .positive { color: var(--success-12); }
-.glance { display: grid; min-width: 0; margin-bottom: var(--space-2); }
+.glance { display: grid; min-width: 0; margin-inline: calc(-1 * var(--size-xs-half)); }
 .flow-labels, .flow-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--size-xs-half); text-align: start; }
+.flow-labels { font-weight: var(--font-weight-normal); }
 .flow-labels, .empty-chart { color: var(--gray-11); font-size: var(--font-size-sm); }
 .flow-values { white-space: normal; color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.category-chart { flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; height: auto; min-height: var(--size-xl); padding: 0; }
+.category-chart { flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; height: auto; min-height: var(--size-xl); padding: var(--space-2) var(--size-xs-half); border: 0; line-height: var(--line-height-tight); }
+.category-chart:focus-visible { outline-offset: -2px; }
 .segments { display: flex; gap: 2px; height: var(--space-2); overflow: hidden; border-radius: var(--radius-xs); }
 .empty-chart { display: flex; align-items: center; gap: var(--space-2); }
 .segments > span { flex-basis: 0; }

@@ -42,7 +42,10 @@ const balanceText = computed(() => {
 })
 </script>
 <template>
-  <span v-if="compact && currency" class="header-balance" :class="{ negative: balanceAmount !== undefined && balanceAmount < 0, unavailable: balanceAmount === undefined }">{{ balanceText }}</span>
+  <div v-if="compact && currency" class="header-balance" :class="{ unavailable: balanceAmount === undefined }">
+    <h1>{{ t(wallet ? 'summary.walletBalance' : 'summary.totalBalance') }}</h1>
+    <span :class="{ negative: balanceAmount !== undefined && balanceAmount < 0 }">{{ balanceText }}</span>
+  </div>
   <section v-else-if="currency" class="current-balance" :class="{ mobile: !desktop }" data-testid="budget-current-balance">
     <div class="balance-layout">
       <div class="balance-head">
@@ -74,9 +77,22 @@ const balanceText = computed(() => {
 h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--gray-12); line-height: var(--line-height-tight); }
 .balance { color: var(--gray-12); }
 .balance strong { font-size: var(--font-size-2xl); line-height: var(--line-height-tight); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.header-balance { color: var(--gray-12); font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; line-height: var(--line-height-tight); white-space: normal; overflow-wrap: anywhere; }
-.header-balance.unavailable { color: var(--gray-11); font-size: var(--font-size-sm); font-weight: var(--font-weight-normal); }
-.header-balance.negative, .balance-total.negative { color: var(--danger-11); }
+.header-balance { display: grid; min-width: 0; line-height: var(--line-height-tight); overflow-wrap: anywhere; }
+.header-balance h1 { margin: 0; }
+.header-balance > span, .header-balance.unavailable h1 {
+  color: var(--gray-12);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  font-variant-numeric: tabular-nums;
+}
+.header-balance h1, .header-balance.unavailable > span {
+  color: var(--gray-11);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: normal;
+}
+.header-balance > .negative, .balance-total.negative { color: var(--danger-11); }
 .muted, .mobile h2 { color: var(--gray-11); font-size: var(--font-size-sm); }
 .mobile h2 { font-weight: var(--font-weight-medium); }
 </style>
