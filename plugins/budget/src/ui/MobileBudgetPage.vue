@@ -3,7 +3,7 @@ import { useStageVisible } from '@arxhub/plugin-shell/ui'
 // biome-ignore lint/style/useImportType: PageLayout also renders in the template
 import { BottomSheet, Button, EmptyState, Icon, IconButton, PageLayout, Row, SearchField } from '@arxhub/uikit/core'
 import { useBackStack } from '@arxhub/uikit/hooks'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { t } from '../i18n/messages'
 import { monthName } from '../months'
 import AccountsView from './AccountsView.vue'
@@ -23,6 +23,7 @@ const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const wallet = view.wallet
 const choosingWallet = ref(false)
+const balanceDescription = useId()
 
 const overview = computed(() => view.section.value === 'overview')
 const reportVisible = computed(() => view.totalsOpen.value && overview.value && !view.statistic.value)
@@ -118,11 +119,12 @@ function selectWallet(id?: string) {
         <SearchField v-model="journal.query" flush autofocus enterkeyhint="search" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" @keydown.esc="goUp" />
       </template>
       <template v-else-if="hasJournal && !detail" #title>
-        <Button v-if="budget.data.value.accounts.length > 1" class="wallet-trigger" align="start" variant="ghost" :icon="wallet?.icon"
-          aria-haspopup="dialog" :aria-label="t('summary.walletChoice', { name: wallet?.name ?? t('summary.allWallets') })" @click="choosingWallet = true">
-          <span class="wallet-name">{{ wallet?.name ?? t('summary.allWallets') }}</span><Icon name="lu:chevron-down" :size="16" />
+        <Button v-if="budget.data.value.accounts.length > 1" class="wallet-trigger" align="start" variant="ghost"
+          :aria-describedby="balanceDescription" aria-haspopup="dialog" :aria-label="t('summary.walletChoice', { name: wallet?.name ?? t('summary.allWallets') })" @click="choosingWallet = true">
+          <span class="wallet-caption"><span class="wallet-name">{{ wallet?.name ?? t('summary.allWallets') }}</span><Icon name="lu:chevron-down" :size="16" /></span>
+          <span :id="balanceDescription"><BudgetBalance compact /></span>
         </Button>
-        <h1 v-else class="wallet-name single">{{ wallet?.name }}</h1>
+        <div v-else class="wallet-trigger single"><span class="wallet-name">{{ wallet?.name }}</span><BudgetBalance compact /></div>
       </template>
       <template v-if="hasJournal && !searching" #actions>
         <Button v-if="overview" variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}</Button>
@@ -141,6 +143,7 @@ function selectWallet(id?: string) {
         <BudgetSummary v-else-if="view.statistic.value" />
         <TransactionsView v-else embedded :month="view.month.value" :range="view.range.value"
           :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)">
+          <template #summary><BudgetSummary glance /></template>
           <template #period>
             <h1 class="period-title">
               <Button class="period-picker" align="start" variant="ghost" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
@@ -169,10 +172,13 @@ function selectWallet(id?: string) {
 .budget-overview, .report { min-width: 0; }
 .report { display: grid; gap: var(--size-xs-half); }
 .report-period { margin: 0; color: var(--gray-11); }
-.wallet-trigger { max-width: 100%; margin-inline-start: calc(-1 * var(--size-xs-half)); }
+.wallet-trigger { display: grid; align-content: center; justify-items: start; gap: 0; max-width: 100%; height: auto; min-height: var(--size-xl); padding-inline: 0; }
+.wallet-caption { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.wallet-trigger > span { min-width: 0; }
 .wallet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.single { margin: 0; font-size: var(--font-size-lg); }
+.single { min-width: 0; }
+.wallet-name { color: var(--gray-11); font-size: var(--font-size-sm); }
 .period-title { margin: 0; }
 .period-picker { max-width: 100%; height: auto; min-height: var(--size-xl); padding-inline: 0; color: var(--gray-12); }
-.period-picker span { font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); letter-spacing: var(--letter-spacing-tight); line-height: var(--line-height-tight); white-space: normal; overflow-wrap: anywhere; }
+.period-picker span { font-size: var(--font-size-md); font-weight: var(--font-weight-medium); line-height: var(--line-height-tight); white-space: normal; overflow-wrap: anywhere; }
 </style>

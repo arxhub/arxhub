@@ -34,6 +34,12 @@ export class BudgetView {
   readonly range = ref<DateRange | null>(null)
   readonly section = ref<BudgetSection>('overview')
   readonly balanceCurrency = ref('')
+  readonly currencies = computed(() =>
+    this.wallet.value ? [this.wallet.value.currency] : [...new Set(this.budget.data.value.accounts.map((account) => account.currency))],
+  )
+  readonly displayCurrency = computed(() =>
+    this.currencies.value.includes(this.balanceCurrency.value) ? this.balanceCurrency.value : this.currencies.value[0],
+  )
   readonly filter = ref<TransactionFilter>({})
   readonly journal = reactive<JournalCriteria>({ query: '', filter: {} })
   private readonly detailJournal = reactive<JournalCriteria>({ query: '', filter: {} })

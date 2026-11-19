@@ -52,6 +52,10 @@ export const en = {
     loadFailed: 'Could not load budget',
   },
   summary: {
+    activityCurrency: 'Activity currency: {currency}',
+    incomes: 'Income',
+    otherCategories: 'Other',
+    chart: 'Spending by category in {currency}',
     dayTotal: 'Day total',
     totals: 'Totals',
     currentBalance: 'Current balance',
