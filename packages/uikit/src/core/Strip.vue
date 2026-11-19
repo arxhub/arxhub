@@ -80,6 +80,10 @@ withDefaults(
   gap: 0;
 }
 
+.strip.flush > .strip-content {
+  align-self: stretch;
+}
+
 .strip.flush > .strip-content,
 .strip.flush > .strip-actions {
   gap: 0;

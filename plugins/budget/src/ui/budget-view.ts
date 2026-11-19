@@ -24,6 +24,7 @@ export class BudgetView {
   constructor(private readonly budget: BudgetUiPort) {}
 
   readonly walletId = ref<string>()
+  readonly pageActions = shallowRef<ObjectBar['actions']>()
   readonly searching = ref(false)
   readonly reportOpen = ref(false)
   // An open report can show all wallets (null), or inherit the journal selection (undefined).
@@ -168,6 +169,7 @@ export function budgetBar(budget: BudgetUiPort): ObjectBar | null {
     return {
       icon: section === 'accounts' ? 'lu:wallet' : section === 'categories' ? 'lu:tags' : 'lu:map-pin',
       name: t(`${section}.title`),
+      actions: view.pageActions.value,
     }
   }
   const range = view.range.value
@@ -178,6 +180,7 @@ export function budgetBar(budget: BudgetUiPort): ObjectBar | null {
     icon: wallet?.icon ?? 'lu:wallet',
     name: wallet?.name ?? t('summary.allWallets'),
     sub: period,
+    actions: view.pageActions.value,
     parts:
       root && data.accounts.length > 1
         ? {

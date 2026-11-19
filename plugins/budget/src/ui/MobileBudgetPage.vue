@@ -3,7 +3,7 @@ import { useStageVisible } from '@arxhub/plugin-shell/ui'
 // biome-ignore lint/style/useImportType: PageLayout also renders in the template
 import { Button, EmptyState, IconButton, PageLayout, SearchField } from '@arxhub/uikit/core'
 import { useBackStack } from '@arxhub/uikit/hooks'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch, watchEffect } from 'vue'
 import { t } from '../i18n/messages'
 import { monthName } from '../months'
 import AccountsView from './AccountsView.vue'
@@ -58,12 +58,16 @@ const title = computed(() => {
   if (reportVisible.value) return t('summary.totals')
   return section.value === 'overview' ? t('type.title') : t(`${section.value}.title`)
 })
-const floatingAction = computed(() => {
-  if (depth.value) return
+const visible = useStageVisible()
+watchEffect((onCleanup) => {
+  if (!visible.value || depth.value) return
   const current = section.value
   if (!hasJournal.value && (current === 'transactions' || current === 'overview')) return
   const label = current === 'transactions' || current === 'overview' ? t('common.newTransaction') : t(`${current}.new`)
-  return { icon: 'lu:plus', label, disabled: budget.busy.value }
+  view.pageActions.value = [{ id: 'budget.add', icon: 'lu:plus', label, disabled: budget.busy.value, onSelect: add }]
+  onCleanup(() => {
+    view.pageActions.value = undefined
+  })
 })
 function add() {
   if (collection.value) collection.value.create()
@@ -76,7 +80,6 @@ function goUp() {
   else if (view.reportWalletId.value !== undefined) view.reportWalletId.value = undefined
   else view.reportOpen.value = false
 }
-const visible = useStageVisible()
 useBackStack(
   () => visible.value && depth.value > 0,
   () => {
@@ -109,7 +112,7 @@ function createAccount() {
 </script>
 <template>
   <BudgetScreen>
-    <PageLayout ref="page" :title="title" :floating-action="floatingAction" @action="add">
+    <PageLayout ref="page" :title="title">
       <template v-if="depth" #leading><IconButton size="xl" icon="lu:arrow-left" :aria-label="t('screen.back')" @click="goUp" /></template>
       <template v-if="searching" #title>
         <SearchField v-model="journal.query" flush autofocus enterkeyhint="search" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" @keydown.esc="goUp" />
