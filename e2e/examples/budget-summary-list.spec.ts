@@ -296,6 +296,7 @@ for (const [width, theme] of [
     expect(await route.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     for (const id of ['purchase-28', 'consultation', 'transfer']) {
       const row = page.locator(`[data-transaction-id="${id}"]`)
+      await expect(row.locator('svg[aria-hidden="true"]')).toBeVisible()
       const amount = await row.locator('.amount').boundingBox()
       const time = await row.locator('time').boundingBox()
       if (!amount || !time) throw new Error(`Missing amount or time on ${id}`)

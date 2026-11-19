@@ -19,7 +19,7 @@
 | [Linear Inbox](https://linear.app/mobile) | Из двух списков ближе Linear. Владелец отметил сдержанность и ощущение ровности. |
 | [Things Today](https://culturedcode.com/things/support/articles/4001304/) | Владелец отметил проблемы с отступами. Конкретные интервалы пока не выделены. |
 
-**Мобильный журнал.** Владелец выбрал вариант Б. Время операции ставим под суммой и выравниваем оба значения по правому краю. Категория и счёт остаются слева. [Сравнение вариантов](../../issue-board/evidence/ui-review/budget-journal-time-alignment.png) · [Открыть журнал](http://127.0.0.1:6006/iframe.html?id=plugins-budget-mobile--populated&viewMode=story)
+**Мобильный журнал.** Владелец выбрал вариант Б. Время операции ставим под суммой и выравниваем оба значения по правому краю. Категория и счёт слева. Рядом с категорией ставим её иконку, а рядом со счетами перевода — встречные стрелки. [Сравнение вариантов](../../issue-board/evidence/ui-review/budget-journal-time-alignment.png) · [Открыть журнал](http://127.0.0.1:6006/iframe.html?id=plugins-budget-mobile--populated&viewMode=story)
 
 ## Паттерны экранов
 

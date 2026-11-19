@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Row } from '@arxhub/uikit/core'
+import { Icon, Row } from '@arxhub/uikit/core'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
@@ -44,13 +44,16 @@ function accountName(id: string | null) {
         :data-transaction-id="entry.id" :disabled="budget.busy.value" @click="$emit('edit', entry)">
         <span class="entry">
           <span class="entry-head">
-            <span class="row-title">{{ entry.title || entry.note || (entry.kind === 'transfer' ? t('common.transfer') : category?.name ?? t('common.uncategorized')) }}</span>
+            <span class="row-title">
+              <Icon v-if="!entry.title && !entry.note && entry.kind !== 'transfer'" :name="category?.icon || 'lu:tag'" :size="16" />
+              {{ entry.title || entry.note || (entry.kind === 'transfer' ? t('common.transfer') : category?.name ?? t('common.uncategorized')) }}
+            </span>
             <span class="amount" :class="entry.kind">{{ transactionAmount(entry, accounts.get(entry.accountId)!.currency, accountId) }}</span>
           </span>
           <span class="entry-details">
-            <span v-if="entry.kind === 'transfer'" class="row-meta">{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
+            <span v-if="entry.kind === 'transfer'" class="row-meta"><Icon name="lu:arrow-left-right" :size="16" />{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
             <span v-else class="metadata">
-              <span v-if="entry.title || entry.note" class="row-meta">{{ category?.name ?? t('common.uncategorized') }}</span>
+              <span v-if="entry.title || entry.note" class="row-meta"><Icon :name="category?.icon || 'lu:tag'" :size="16" />{{ category?.name ?? t('common.uncategorized') }}</span>
               <span v-if="!accountId">{{ accountName(entry.accountId) }}</span>
             </span>
             <time v-if="entry.time" :datetime="entry.time">{{ entry.time }}</time>
@@ -73,6 +76,7 @@ function accountName(id: string | null) {
 .entry { display: grid; width: 100%; min-width: 0; gap: 4px; text-align: start; line-height: var(--line-height-tight); overflow-wrap: anywhere; }
 .entry-head { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); }
 .row-title, .amount { font-weight: var(--font-weight-medium); }
+.row-title :deep(svg), .row-title :deep(.icon-glyph) { vertical-align: text-bottom; color: var(--gray-11); }
 .amount { text-align: end; font-variant-numeric: tabular-nums; }
 .income { color: var(--success-11); }
 .expense { color: var(--danger-11); }
