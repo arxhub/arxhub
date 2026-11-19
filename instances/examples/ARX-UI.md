@@ -12,6 +12,7 @@
 
 | Экран | Впечатление владельца |
 |---|---|
+| [Dime, журнал](https://raw.githubusercontent.com/rafsoh/dimeApp/main/docs/assets/7.png) и [Linear Inbox](https://linear.app/mobile) | Владелец выбрал сочетание «Dime + Linear» для мобильного журнала. В эскизе от Dime взят порядок чтения операции, от Linear — ровное выравнивание названий и подписей. [Сравнить с текущим экраном](../../issue-board/evidence/ui-review/budget-dime-linear.png). |
 | [Ivy Wallet на телефоне](https://github.com/Ivy-Apps/ivy-wallet) | Нравится мобильное приложение в целом. При разборе истории операций понравилось направление группировки по дням. После переноса в ArxHub карточки вокруг групп ощущались чужими и занимали много места. |
 | [«Итоги» ArxHub](../../issue-board/evidence/ui-review/budget-flatcolor-report-light.png) и [даты в журнале](../../issue-board/evidence/ui-review/budget-expense-color-light.png) | Нравится, когда фон обозначает группу. После просмотра фона валют в «Итогах» владелец попросил выделить так же даты. Предпочитает плоские списки с небольшим количеством рамок. |
 | [Обзор бюджета ArxHub](../../issue-board/evidence/ui-review/budget-mobile-toolbar-320.png) | Владелец описал проблему как «нагромождение всего». Для следующего просмотра упрощены начало журнала и заголовки дней. |
