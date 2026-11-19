@@ -513,7 +513,10 @@ test('transfer stays out of spending and an edited transaction can be duplicated
   await app.reload()
   await openType(app, 'Budget', 'arxhub.budget')
   let dialog = await newEntry(app, '100', 'Transfer')
-  await dialog.getByRole('button', { name: 'Choose account', exact: true }).click()
+  await dialog
+    .getByRole('group', { name: 'To account', exact: true })
+    .getByRole('button', { name: /Choose account/ })
+    .click()
   if (await isMobileFrame(app)) {
     const picker = app.getByRole('dialog', { name: 'To account', exact: true })
     await picker.getByRole('button', { name: 'Savings', exact: true }).click()
@@ -576,7 +579,7 @@ test('place-first remembers a new place category for the next purchase', async (
   await expect(dialog.getByLabel('Amount', { exact: true })).toBeHidden()
   await dialog.getByRole('button', { name: 'Recognized Corner shop nearby.', exact: true }).click()
   await expect(dialog.getByLabel('Amount', { exact: true })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Corner shop · Food', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Corner shop.*Food/ })).toBeVisible()
   await dialog.getByLabel('Amount', { exact: true }).fill('10')
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(dialog.getByLabel('Title (optional)', { exact: true })).toBeVisible()

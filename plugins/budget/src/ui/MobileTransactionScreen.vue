@@ -6,23 +6,44 @@ import type { BudgetTransaction, TransactionKind } from '../model'
 // biome-ignore lint/style/useImportType: TransactionForm also renders in the template
 import TransactionForm from './TransactionForm.vue'
 
-defineProps<{ open: boolean; previous?: BudgetTransaction; initialKind?: TransactionKind; initialAccountId?: string }>()
+const props = defineProps<{ open: boolean; previous?: BudgetTransaction; initialKind?: TransactionKind; initialAccountId?: string }>()
 defineEmits<{ 'update:open': [open: boolean]; saved: [] }>()
 const editor = ref<InstanceType<typeof TransactionForm>>()
 const keys = computed(() => [
   ...['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0'].map((value) => ({ value, label: value })),
   { value: 'backspace', label: t('transaction.backspace'), icon: 'lu:delete' },
 ])
+const actionLabel = computed(() => {
+  if (editor.value?.saving) return t('common.saving')
+  switch (editor.value?.step) {
+    case 'place':
+      return t('transaction.noPlace')
+    case 'category':
+      return t('transaction.skipCategory')
+    case 'details':
+      return props.previous ? t('transaction.done') : t('transaction.add')
+    default:
+      return t('transaction.continue')
+  }
+})
+function advance() {
+  const form = editor.value
+  if (!form) return
+  if (form.step === 'place') form.choosePlace('')
+  else if (form.step !== 'details') form.next()
+  else if (props.previous) form.handleOpen(false)
+  else void form.save()
+}
 </script>
 
 <template>
   <ScreenSurface focus-leading :open="open" :title="previous ? t('transaction.dialogEdit') : t('transaction.dialogNew')" :can-close="!editor?.saving" @close="editor?.handleOpen(false)">
     <template #leading><IconButton size="xl" icon="lu:arrow-left" :aria-label="t('common.back')" :disabled="editor?.saving" @click="editor?.canBack ? editor.back() : editor?.handleOpen(false)" /></template>
-    <TransactionForm ref="editor" v-bind="$props" @update:open="$emit('update:open', $event)" @saved="$emit('saved')">
-      <template #keypad="{ press, disabled }"><NumericKeypad :keys="keys" :disabled="disabled" @press="press" /></template>
+    <TransactionForm ref="editor" v-bind="$props" :mobile-create="!previous" @update:open="$emit('update:open', $event)" @saved="$emit('saved')">
+      <template #keypad="{ press, disabled }"><NumericKeypad :keys="keys" :flat="!previous" :disabled="disabled" @press="press" /></template>
     </TransactionForm>
-    <template v-if="!editor?.calculator && editor?.step !== 'place'" #footer>
-      <Button size="lg" class="commit" :disabled="editor?.saving || !editor?.ready" @click="editor?.step === 'details' ? (previous ? editor.handleOpen(false) : editor.save()) : editor?.next()">{{ editor?.saving ? t('common.saving') : editor?.step === 'details' ? (previous ? t('transaction.done') : t('transaction.add')) : editor?.step === 'category' ? t('transaction.skipCategory') : t('transaction.continue') }}</Button>
+    <template v-if="editor && !editor.calculator" #footer>
+      <Button size="lg" class="commit" :disabled="editor.saving || (editor.step !== 'place' && !editor.ready)" @click="advance">{{ actionLabel }}</Button>
     </template>
   </ScreenSurface>
 </template>

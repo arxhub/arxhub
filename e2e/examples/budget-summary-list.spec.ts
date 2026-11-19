@@ -271,6 +271,32 @@ for (const [width, theme] of [
   [320, 'light'],
   [412, 'dark'],
 ] as const) {
+  test(`new transaction keeps the keypad and next action within reach at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 })
+    await page.goto(`/iframe.html?id=plugins-budget-mobile--populated&viewMode=story&globals=theme:${theme}`)
+    await page.getByTestId('object-bar').getByRole('button', { name: 'Новая операция' }).click()
+    const form = page.getByRole('dialog', { name: 'Новая операция' })
+    const footer = form.locator('footer')
+    const type = form.getByLabel('Тип операции')
+    await type.getByText('Доход', { exact: true }).click()
+    await form.getByRole('button', { name: 'Калькулятор' }).click()
+    await type.getByText('Расход', { exact: true }).click()
+    await footer.getByRole('button', { name: 'Без места' }).click()
+    const amount = form.getByLabel('Сумма', { exact: true })
+    await expect(amount).toBeInViewport({ ratio: 1 })
+    for (const name of ['7', 'Удалить последнюю цифру', 'Далее']) {
+      await expect(form.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    }
+    await form.getByRole('button', { name: '7', exact: true }).click()
+    await footer.getByRole('button', { name: 'Далее' }).click()
+    const groceries = form.getByRole('button', { name: 'Продукты', exact: true })
+    const box = await groceries.boundingBox()
+    expect(box).toMatchObject({ x: 0, width })
+    await groceries.click({ position: { x: width - 2, y: 20 } })
+    await expect(form.getByRole('button', { name: /Категория.*Продукты/ })).toBeVisible()
+    await expect(footer.getByRole('button', { name: 'Добавить' })).toBeInViewport({ ratio: 1 })
+  })
+
   test(`mobile wallet overview at ${width}px in ${theme}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 740 })
     await page.goto(`/iframe.html?id=plugins-budget-mobile--populated&viewMode=story&globals=theme:${theme}`)

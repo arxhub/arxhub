@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Field, Icon, Input, modals, Row, Segmented } from '@arxhub/uikit/core'
+import { Button, Field, Icon, IconButton, Input, modals, Row, Segmented } from '@arxhub/uikit/core'
 import { useBackStack } from '@arxhub/uikit/hooks'
 import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, ref, useSlots, watch } from 'vue'
 import { calculate } from '../calculator'
@@ -18,7 +18,13 @@ import { itemsSubtotal, type PurchaseItemDraft, purchaseItemDraft, purchaseItems
 import ReceiptPhotosEditor from './ReceiptPhotosEditor.vue'
 import TransactionChoice from './TransactionChoice.vue'
 
-const props = defineProps<{ open: boolean; previous?: BudgetTransaction; initialKind?: TransactionKind; initialAccountId?: string }>()
+const props = defineProps<{
+  open: boolean
+  mobileCreate?: boolean
+  previous?: BudgetTransaction
+  initialKind?: TransactionKind
+  initialAccountId?: string
+}>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; saved: [] }>()
 
 const { budget, logger } = useBudgetUi()
@@ -173,9 +179,10 @@ watch(step, async (next) => {
 
 watch(kind, (next) => {
   if (resetting) return
-  if (!props.previous && next === 'expense' && !placeId.value && places.value.length) void findNearbyPlace()
+  if (!props.previous && next === 'expense' && !placeId.value && places.value.length) void suggestWithPermission()
   if (next !== 'expense') cancelLocation()
   if (!props.previous) {
+    if (next === 'expense') calculator.value = false
     step.value = next === 'expense' ? 'place' : 'amount'
     categoryPlace.value = undefined
     categoryChosenBeforeAmount.value = false
@@ -481,6 +488,11 @@ function evaluate(): void {
     error.value = t('transaction.calculatorInvalid')
   }
 }
+function openCalculator(): void {
+  calculator.value = true
+  expression.value = amount.value
+  calculatorResult.value = null
+}
 function useResult(): void {
   if (calculatorResult.value === null) return
   amount.value = amountInput(calculatorResult.value, currency.value)
@@ -639,19 +651,26 @@ useBackStack(
   },
 )
 
-defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calculator, dirty, error, canBack })
+defineExpose({ choosePlace, save, next, back, handleOpen, step, saving: pending, ready, calculator, dirty, error, canBack })
 </script>
 
 <template>
-  <form data-testid="budget-entry" id="budget-transaction-form" class="form" @submit.prevent="submit">
+  <form data-testid="budget-entry" id="budget-transaction-form" class="form" :class="{ capture: mobileCreate, 'capture-amount': mobileCreate && step === 'amount' && !calculator }" @submit.prevent="submit">
+    <Segmented v-if="step === 'place' || (mobileCreate && step === 'amount')" :model-value="kind" :options="kindOptions" :aria-label="t('transaction.typeLabel')" stretch :disabled="pending" @update:model-value="changeKind($event as TransactionKind)" />
     <template v-if="step === 'place'">
-      <Segmented :model-value="kind" :options="kindOptions" :aria-label="t('transaction.typeLabel')" stretch :disabled="pending" @update:model-value="changeKind($event as TransactionKind)" />
-      <p class="hint">{{ t('transaction.placeFirst') }}</p>
+      <h2 v-if="mobileCreate" class="step-title">{{ t('transaction.placeFirst') }}</h2>
+      <p v-else class="hint">{{ t('transaction.placeFirst') }}</p>
       <Button v-if="suggestedPlace" variant="secondary" :disabled="pending" @click="choosePlace(suggestedPlace.id)"><Icon name="lu:map-pin" />{{ t('transaction.recognized', { name: suggestedPlace.name }) }}</Button>
       <p v-if="locationState === 'locating'" class="hint" role="status">{{ t('transaction.locating') }}</p>
       <p v-else-if="locationState === 'unavailable'" class="hint" role="status">{{ t('transaction.locationUnavailable') }}</p>
-      <Row v-for="entry in places" :key="entry.id" as="button" type="button" :disabled="pending" @click="choosePlace(entry.id)"><Icon name="lu:map-pin" />{{ entry.name }}</Row>
-      <div class="actions">
+      <div :class="mobileCreate ? 'edge' : 'form'">
+        <Row v-for="entry in places" :key="entry.id" as="button" type="button" icon="lu:map-pin" :label="entry.name" :next="mobileCreate" :list="mobileCreate" :disabled="pending" @click="choosePlace(entry.id)" />
+        <template v-if="mobileCreate">
+          <Row as="button" type="button" list icon="lu:locate-fixed" :label="t('transaction.useNearby')" :disabled="pending || locationState === 'locating'" @click="findNearbyPlace" />
+          <Row as="button" type="button" list icon="lu:plus" :label="t('transaction.addPlace')" :disabled="pending" @click="toggleAddingPlace" />
+        </template>
+      </div>
+      <div v-if="!mobileCreate" class="actions">
         <Button variant="secondary" :disabled="pending" @click="toggleAddingPlace">{{ t('transaction.addPlace') }}</Button>
         <Button variant="ghost" :disabled="pending || locationState === 'locating'" @click="findNearbyPlace">{{ t('transaction.useNearby') }}</Button>
       </div>
@@ -659,16 +678,25 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
         <Field :label="t('transaction.newPlaceName')" for="budget-entry-place-name"><Input id="budget-entry-place-name" v-model="newPlaceName" autocomplete="off" :disabled="pending" /></Field>
         <Button variant="secondary" :disabled="pending" @click="saveInlinePlace">{{ savingPlace ? t('common.saving') : t('transaction.savePlace') }}</Button>
       </div>
-      <Button variant="ghost" :disabled="pending" @click="choosePlace('')">{{ t('transaction.noPlace') }}</Button>
+      <Button v-if="!mobileCreate" variant="ghost" :disabled="pending" @click="choosePlace('')">{{ t('transaction.noPlace') }}</Button>
     </template>
     <template v-else-if="step === 'amount'">
-      <Button v-if="!previous && kind === 'expense'" variant="ghost" :disabled="pending" @click="step = 'place'"><Icon name="lu:map-pin" />{{ place?.name ?? t('transaction.noPlace') }}<template v-if="category"> · {{ category.name }}</template></Button>
-      <Field :label="t('transaction.account')">
-        <TransactionChoice :title="t('transaction.account')" :options="accountOptions" :value="accountId" :label="`${account?.name ?? t('transaction.chooseAccount')} · ${currency}`" :disabled="saving || !accounts.length" @select="accountId = $event" />
+      <div v-if="mobileCreate" class="amount-band edge">
+        <label for="budget-transaction-amount" class="caption">{{ calculator ? t('transaction.calculator') : t('transaction.amount') }}</label>
+        <div class="amount-line">
+          <Input v-if="calculator" id="budget-transaction-amount" v-model="expression" variant="title" inputmode="none" autocomplete="off" :disabled="saving" @update:model-value="calculatorResult = null" />
+          <Input v-else id="budget-transaction-amount" ref="amountElement" v-model="amount" variant="title" inputmode="none" autocomplete="off" placeholder="0" :disabled="saving" />
+          <span class="currency">{{ currency }}</span>
+          <IconButton v-if="!calculator" size="xl" icon="lu:calculator" :aria-label="t('transaction.calculator')" @click="openCalculator" />
+        </div>
+      </div>
+      <Button v-if="!mobileCreate && !previous && kind === 'expense'" variant="ghost" :disabled="pending" @click="step = 'place'"><Icon name="lu:map-pin" />{{ place?.name ?? t('transaction.noPlace') }}<template v-if="category"> · {{ category.name }}</template></Button>
+      <TransactionChoice :class="{ edge: mobileCreate }" :title="t('transaction.account')" :options="accountOptions" :value="accountId" :row-icon="mobileCreate ? 'lu:wallet' : undefined" :label="mobileCreate ? (account?.name ?? t('transaction.chooseAccount')) : `${account?.name ?? t('transaction.chooseAccount')} · ${currency}`" :disabled="saving || !accounts.length" @select="accountId = $event">
         <Button v-if="!accounts.length" variant="secondary" @click="accountOpen = true">{{ t('accounts.createFirst') }}</Button>
-      </Field>
-      <Segmented :model-value="kind" :options="kindOptions" :aria-label="t('transaction.typeLabel')" stretch :disabled="saving" @update:model-value="changeKind($event as TransactionKind)" />
-      <Field :label="calculator ? t('transaction.calculator') : t('transaction.amount')" for="budget-transaction-amount">
+      </TransactionChoice>
+      <Row v-if="mobileCreate && kind === 'expense' && place" class="edge" as="button" type="button" icon="lu:map-pin" :label="place.name" :hint="category?.name" next :disabled="pending" @click="step = 'place'" />
+      <Segmented v-if="!mobileCreate" :model-value="kind" :options="kindOptions" :aria-label="t('transaction.typeLabel')" stretch :disabled="saving" @update:model-value="changeKind($event as TransactionKind)" />
+      <Field v-if="!mobileCreate" :label="calculator ? t('transaction.calculator') : t('transaction.amount')" for="budget-transaction-amount">
         <Input v-if="calculator" id="budget-transaction-amount" v-model="expression" :inputmode="slots.keypad ? 'none' : 'text'" autocomplete="off" :disabled="saving" @update:model-value="calculatorResult = null" />
         <Input v-else id="budget-transaction-amount" ref="amountElement" v-model="amount" variant="title" :inputmode="slots.keypad ? 'none' : 'decimal'" autocomplete="off" placeholder="0" :disabled="saving" />
       </Field>
@@ -677,38 +705,49 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
         <Button variant="secondary" @click="evaluate">=</Button>
         <Button variant="secondary" @click="expression = ''; calculatorResult = null">{{ t('transaction.clear') }}</Button>
       </div>
-      <Button v-if="!calculator" variant="ghost" @click="calculator = true; expression = amount; calculatorResult = null"><Icon name="lu:calculator" />{{ t('transaction.calculator') }}</Button>
-      <slot name="keypad" :press="press" :disabled="saving" />
+      <Button v-if="!mobileCreate && !calculator" variant="ghost" @click="openCalculator"><Icon name="lu:calculator" />{{ t('transaction.calculator') }}</Button>
+      <div v-if="slots.keypad" class="keypad"><slot name="keypad" :press="press" :disabled="saving" /></div>
       <template v-if="calculator">
         <output v-if="calculatorResult !== null" class="result">{{ money(calculatorResult, currency) }}</output>
         <Button :disabled="calculatorResult === null" @click="useResult">{{ t('transaction.useResult') }}</Button>
       </template>
     </template>
     <template v-else-if="step === 'category'">
-      <p v-if="categoryPlace" class="hint">{{ t('transaction.placeCategory', { name: categoryPlace.name }) }}</p>
-      <Button variant="ghost" :disabled="pending" @click="categoryOpen = true">{{ t('categories.new') }}</Button>
-      <Row v-for="entry in categories" :key="entry.id" as="button" type="button" :disabled="pending" @click="selectCategory(entry.id)"><Icon :name="entry.icon" />{{ entry.name }}</Row>
+      <div v-if="mobileCreate" class="summary-band edge">
+        <span v-if="enteredAmount && !categoryPlace" class="caption">{{ money(enteredAmount, currency) }}</span>
+        <h2 class="step-title">{{ categoryPlace ? t('transaction.placeCategory', { name: categoryPlace.name }) : t('transaction.category') }}</h2>
+      </div>
+      <p v-else-if="categoryPlace" class="hint">{{ t('transaction.placeCategory', { name: categoryPlace.name }) }}</p>
+      <Button v-if="!mobileCreate" variant="ghost" :disabled="pending" @click="categoryOpen = true">{{ t('categories.new') }}</Button>
+      <div :class="mobileCreate ? 'edge' : 'form'">
+        <Row v-for="entry in categories" :key="entry.id" as="button" type="button" :list="mobileCreate" :checked="mobileCreate && categoryId === entry.id" :disabled="pending" @click="selectCategory(entry.id)">
+          <Icon :name="entry.icon" :style="mobileCreate ? { color: `var(--${entry.tone}-11, var(--gray-11))` } : undefined" />{{ entry.name }}
+        </Row>
+        <Row v-if="mobileCreate" as="button" type="button" list icon="lu:plus" :label="t('categories.new')" :disabled="pending" @click="categoryOpen = true" />
+      </div>
     </template>
     <template v-else>
-      <Button variant="ghost" class="amount-summary" :disabled="saving" @click="editAmount">{{ money(enteredAmount ?? 0, currency) }}<Icon name="lu:pencil" /></Button>
+      <div v-if="mobileCreate" class="summary-band edge">
+        <span class="caption">{{ t(`common.${kind}`) }}</span>
+        <Button variant="ghost" class="review-amount" :disabled="saving" @click="editAmount">{{ money(enteredAmount ?? 0, currency) }}<Icon name="lu:pencil" :size="16" /></Button>
+      </div>
+      <Button v-else variant="ghost" class="amount-summary" :disabled="saving" @click="editAmount">{{ money(enteredAmount ?? 0, currency) }}<Icon name="lu:pencil" /></Button>
       <Field :label="t('transaction.title')" for="budget-transaction-title"><Input id="budget-transaction-title" v-model="title" :disabled="saving" autocomplete="off" /></Field>
-      <Field :label="t('transaction.account')">
-        <TransactionChoice :title="t('transaction.account')" :options="accountOptions" :value="accountId" :label="`${account?.name ?? t('transaction.chooseAccount')} · ${currency}`" :disabled="saving || !accounts.length" @select="accountId = $event" />
-      </Field>
-      <Field v-if="kind === 'transfer'" :label="t('transaction.toAccount')">
-        <TransactionChoice :title="t('transaction.toAccount')" :options="recipients" :value="toAccountId" :label="recipients.find(entry => entry.id === toAccountId)?.name ?? t('transaction.chooseAccount')" :disabled="saving || !recipients.length" @select="toAccountId = $event" />
+      <TransactionChoice :class="{ edge: mobileCreate }" :title="t('transaction.account')" :options="accountOptions" :value="accountId" :row-icon="mobileCreate ? 'lu:wallet' : undefined" :label="mobileCreate ? (account?.name ?? t('transaction.chooseAccount')) : `${account?.name ?? t('transaction.chooseAccount')} · ${currency}`" :disabled="saving || !accounts.length" @select="accountId = $event" />
+      <TransactionChoice :class="{ edge: mobileCreate }" v-if="kind === 'transfer'" :row-icon="mobileCreate ? 'lu:arrow-right-left' : undefined" :title="t('transaction.toAccount')" :options="recipients" :value="toAccountId" :label="recipients.find(entry => entry.id === toAccountId)?.name ?? t('transaction.chooseAccount')" :disabled="saving || !recipients.length" @select="toAccountId = $event">
         <p v-if="!recipients.length" class="hint">{{ t('transaction.noRecipient') }}</p>
         <Button variant="ghost" :disabled="saving" @click="accountOpen = true">{{ t('accounts.new') }}</Button>
-      </Field>
+      </TransactionChoice>
+      <Row v-else-if="mobileCreate" class="edge" as="button" type="button" :icon="category?.icon || 'lu:tag'" :label="t('transaction.category')" next :disabled="saving" @click="editCategory"><span class="choice-value">{{ category?.name ?? t('transaction.skipCategory') }}</span></Row>
       <Button v-else variant="secondary" :disabled="saving" @click="editCategory">{{ category?.name ?? t('transaction.skipCategory') }}<Icon name="lu:chevron-down" /></Button>
-      <Button variant="ghost" :active="detailsOpen" @click="detailsOpen = !detailsOpen">{{ detailsOpen ? t('transaction.hideDetails') : t('transaction.details') }}<Icon :name="detailsOpen ? 'lu:chevron-up' : 'lu:chevron-down'" /></Button>
+      <Row v-if="mobileCreate" class="edge" as="button" type="button" icon="lu:list" :label="t('transaction.details')" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen"><Icon :name="detailsOpen ? 'lu:chevron-up' : 'lu:chevron-down'" :size="16" /></Row>
+      <Button v-else variant="ghost" :active="detailsOpen" @click="detailsOpen = !detailsOpen">{{ detailsOpen ? t('transaction.hideDetails') : t('transaction.details') }}<Icon :name="detailsOpen ? 'lu:chevron-up' : 'lu:chevron-down'" /></Button>
       <template v-if="detailsOpen">
         <Field :label="t('transaction.date')" for="budget-transaction-date"><Input id="budget-transaction-date" v-model="date" type="date" :disabled="saving" /></Field>
         <Field :label="t('transaction.time')" for="budget-transaction-time"><Input id="budget-transaction-time" v-model="time" type="time" :disabled="saving" /></Field>
         <Field :label="t('transaction.note')" for="budget-transaction-note"><Input id="budget-transaction-note" v-model="note" :disabled="saving" /></Field>
         <template v-if="kind !== 'transfer'">
-        <Field :label="t('transaction.place')">
-          <TransactionChoice :title="t('transaction.place')" :options="placeOptions" :value="placeId" :label="place?.name ?? t('transaction.choosePlace')" :disabled="saving || !places.length" @select="choosePlace" />
+        <TransactionChoice :title="t('transaction.place')" :options="placeOptions" :value="placeId" :label="place?.name ?? t('transaction.choosePlace')" :disabled="saving || !places.length" @select="choosePlace">
           <div class="actions">
             <Button variant="ghost" :disabled="saving || locationState === 'locating'" @click="findNearbyPlace">{{ locationState === 'locating' ? t('transaction.locating') : t('transaction.useNearby') }}</Button>
             <Button variant="ghost" :disabled="saving" @click="toggleAddingPlace">{{ t('transaction.addPlace') }}</Button>
@@ -719,7 +758,7 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
             <Input v-model="newPlaceName" :aria-label="t('transaction.newPlaceName')" :disabled="saving || savingPlace" />
             <Button variant="secondary" :disabled="saving || savingPlace" @click="saveInlinePlace">{{ t('transaction.savePlace') }}</Button>
           </div>
-        </Field>
+        </TransactionChoice>
         <PurchaseItemsEditor v-model="itemDrafts" :currency="currency" :disabled="saving" />
         <template v-if="subtotalMismatch">
           <p class="hint" role="status">{{ t('transaction.mismatch', { items: money(subtotal ?? 0, currency), amount: money(enteredAmount ?? 0, currency) }) }}</p>
@@ -753,4 +792,17 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
 .error { color: var(--danger-11); }
 .amount-summary, .result { font-size: var(--font-size-xl); font-variant-numeric: tabular-nums; }
 .amount-summary { align-self: flex-start; }
+:global(.body-content:has(> #budget-transaction-form.capture-amount)) { display: grid; }
+.capture-amount .keypad { margin-top: auto; }
+.capture { gap: var(--space-2); }
+.capture .edge { margin-inline: -16px; width: auto; }
+.step-title { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.capture > .step-title { margin-block: var(--space-2); }
+.amount-band, .summary-band { background: var(--gray-3); padding: 12px 16px; }
+.caption, .currency { color: var(--gray-11); font-size: var(--font-size-sm); }
+.amount-line { display: flex; align-items: center; gap: var(--space-2); }
+.amount-line input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.currency { flex: none; }
+.choice-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gray-11); }
+.review-amount { width: 100%; justify-content: space-between; padding-inline: 0; color: var(--gray-12); font-size: var(--font-size-2xl); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
 </style>
