@@ -57,7 +57,6 @@ export const ru: Translation<typeof en> = {
   summary: {
     activityCurrency: 'Валюта операций: {currency}',
     incomes: 'Доходы',
-    otherCategories: 'Прочее',
     chart: 'Расходы по категориям в {currency}',
     dayTotal: 'За день',
     totals: 'Итоги',
@@ -67,7 +66,7 @@ export const ru: Translation<typeof en> = {
     walletBalance: 'Остаток кошелька',
     allWallets: 'Все кошельки',
     totalBalance: 'Общий баланс',
-    missingRates: 'Общий баланс недоступен · нет курса {currencies}',
+    missingRates: 'Общий баланс недоступен без курса {currencies}',
     unavailableBalance: 'Общий баланс недоступен',
     balanceCurrency: 'Валюта остатка: {currency}',
     periodTotals: 'Итоги за период',

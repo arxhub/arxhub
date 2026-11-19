@@ -54,7 +54,6 @@ export const en = {
   summary: {
     activityCurrency: 'Activity currency: {currency}',
     incomes: 'Income',
-    otherCategories: 'Other',
     chart: 'Spending by category in {currency}',
     dayTotal: 'Day total',
     totals: 'Totals',
@@ -64,7 +63,7 @@ export const en = {
     walletBalance: 'Wallet balance',
     allWallets: 'All wallets',
     totalBalance: 'Total balance',
-    missingRates: 'Total unavailable · missing rate for {currencies}',
+    missingRates: 'Total unavailable without an exchange rate for {currencies}',
     unavailableBalance: 'Total unavailable',
     balanceCurrency: 'Balance currency: {currency}',
     periodTotals: 'Period totals',

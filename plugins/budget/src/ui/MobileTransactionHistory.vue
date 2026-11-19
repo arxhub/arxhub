@@ -45,16 +45,16 @@ function accountName(id: string | null) {
           <span class="entry">
             <span class="entry-head">
               <span class="row-title">
-                <Icon v-if="!entry.title && !entry.note && entry.kind !== 'transfer'" :name="category?.icon || 'lu:tag'" :size="16" />
+                <Icon v-if="!entry.title && !entry.note && entry.kind !== 'transfer'" class="category-icon" :name="category?.icon || 'lu:tag'" :size="16" :style="{ color: `var(--${category?.tone ?? 'gray'}-11, var(--gray-11))` }" />
                 {{ entry.title || entry.note || (entry.kind === 'transfer' ? t('common.transfer') : category?.name ?? t('common.uncategorized')) }}
               </span>
               <span class="amount" :class="entry.kind">{{ transactionAmount(entry, accounts.get(entry.accountId)!.currency, accountId) }}</span>
             </span>
             <span class="entry-details">
-              <span v-if="entry.kind === 'transfer'" class="row-meta"><Icon name="lu:arrow-left-right" :size="16" />{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
+              <span v-if="entry.kind === 'transfer'" class="row-meta">{{ accountName(entry.accountId) }} <Icon name="lu:arrow-right" :size="14" :aria-label="t('transaction.toAccount')" /> {{ accountName(entry.toAccountId) }}</span>
               <span v-else class="metadata">
-                <span v-if="entry.title || entry.note" class="row-meta"><Icon :name="category?.icon || 'lu:tag'" :size="16" />{{ category?.name ?? t('common.uncategorized') }}</span>
-                <span v-if="!accountId">{{ accountName(entry.accountId) }}</span>
+                <span v-if="entry.title || entry.note" class="row-meta"><Icon class="category-icon" :name="category?.icon || 'lu:tag'" :size="16" :style="{ color: `var(--${category?.tone ?? 'gray'}-11, var(--gray-11))` }" />{{ category?.name ?? t('common.uncategorized') }}</span>
+                <span v-if="!accountId" class="account-meta"><Icon name="lu:wallet" :size="14" /> {{ accountName(entry.accountId) }}</span>
               </span>
               <time v-if="entry.time" :datetime="entry.time">{{ entry.time }}</time>
             </span>
@@ -89,5 +89,5 @@ function accountName(id: string | null) {
 .entry-details { display: flex; align-items: baseline; gap: var(--space-2); }
 .entry-details time { margin-inline-start: auto; flex: none; font-variant-numeric: tabular-nums; }
 .metadata, .row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.metadata > :not(:first-child)::before { content: '·'; margin-inline-end: 4px; }
+.account-meta { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 </style>

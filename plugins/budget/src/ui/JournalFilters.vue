@@ -29,7 +29,7 @@ const canPickCategory = computed(() => props.context?.categoryId === undefined &
 const canPickCurrency = computed(() => !props.context?.currency && !props.context?.accountId && props.currencies.length > 1)
 const count = computed(() => Object.keys(filter.value).length)
 
-const label = computed(() => (count.value ? `${t('transactions.filters')} · ${count.value}` : t('transactions.filters')))
+const label = computed(() => (count.value ? `${t('transactions.filters')} (${count.value})` : t('transactions.filters')))
 
 function edit() {
   const current = filter.value

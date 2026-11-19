@@ -133,7 +133,7 @@ function selectWallet(id?: string) {
 
       <section v-if="reportVisible" class="report" data-testid="budget-totals">
         <BudgetBalance />
-        <p class="report-period">{{ periodLabel }} · {{ wallet?.name ?? t('summary.allWallets') }}</p>
+        <p class="report-period">{{ periodLabel }} <Icon name="lu:wallet" :size="16" /> {{ wallet?.name ?? t('summary.allWallets') }}</p>
         <BudgetSummary />
       </section>
       <section v-else-if="(overview && !searching) || (section === 'transactions' && !budget.data.value.accounts.length)" class="budget-overview" data-testid="budget-summary">
@@ -171,7 +171,7 @@ function selectWallet(id?: string) {
 <style scoped>
 .budget-overview, .report { min-width: 0; }
 .report { display: grid; gap: var(--size-xs-half); }
-.report-period { margin: 0; color: var(--gray-11); }
+.report-period { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: 0; color: var(--gray-11); }
 .wallet-trigger { display: grid; align-content: center; justify-items: start; gap: 0; max-width: 100%; height: auto; min-height: var(--size-xl); padding-inline: 0; }
 .wallet-caption { display: flex; align-items: center; gap: 4px; max-width: 100%; }
 .wallet-trigger > span { min-width: 0; }
