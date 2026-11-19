@@ -8,8 +8,6 @@ import { useBudgetUi } from './budget-ui-context'
 
 import { budgetView } from './budget-view'
 
-defineProps<{ highlights?: boolean }>()
-
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const { wallet, month, range, statistic, statisticCurrency } = view
@@ -37,10 +35,6 @@ const totals = computed(() =>
     }
   }),
 )
-function activity(kind: 'income' | 'expense') {
-  const active = totals.value.filter((total) => total[kind] > 0)
-  return active.length ? active : totals.value.slice(0, 1)
-}
 const categories = computed(() => {
   const groups = new Map<string, { categoryId: string | null; currency: string; amount: number }>()
   for (const entry of transactions.value.filter((entry) => entry.kind === statistic.value)) {
@@ -76,14 +70,6 @@ function share(amount: number, currency: string) {
         </Row>
       </div>
     </template>
-    <div v-else-if="highlights" class="flows">
-      <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button" list wrap :data-budget-link="kind" @click="view.showStatistics(kind)">
-        <span class="flow">
-          <span class="flow-label"><Icon :name="kind === 'income' ? 'lu:arrow-down-left' : 'lu:arrow-up-right'" :size="16" />{{ t(kind === 'income' ? 'common.income' : 'summary.expenses') }}</span>
-          <span v-for="total in activity(kind)" :key="total.currency" class="flow-amount" :class="total[kind] ? kind : undefined">{{ total[kind] ? (kind === 'income' ? '+' : '−') : '' }}{{ money(total[kind], total.currency) }}</span>
-        </span>
-      </Row>
-    </div>
     <template v-else>
         <section v-for="total in totals" :key="total.currency" class="currency-summary period-summary" :aria-label="t('summary.periodTotals')">
         <h2>{{ !desktop ? total.currency : t('summary.periodTotals') }}<template v-if="desktop && totals.length > 1"> · {{ total.currency }}</template></h2>
@@ -121,7 +107,7 @@ function share(amount: number, currency: string) {
 .period-net { margin-block-start: 4px; padding-block-start: var(--space-2); }
 .period-net .name, .period-net .amount { color: var(--gray-12); font-weight: var(--font-weight-semibold); }
 .period-summary .income, .period-net .positive { color: var(--success-11); }
-.flow .expense, .period-summary .expense, .period-net .negative { color: var(--danger-11); }
+.period-summary .expense, .period-net .negative { color: var(--danger-11); }
 h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--gray-12); }
 .muted { color: var(--gray-11); font-size: var(--font-size-sm); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: start; }
@@ -131,10 +117,5 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .category-list { display: contents; }
 .mobile .category-list { display: block; }
 .mobile .period-actions, .mobile .category-list { margin-inline: calc(-1 * var(--size-xs-half)); }
-.flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.flow { display: grid; align-self: stretch; align-content: start; min-width: 0; gap: 4px; text-align: start; overflow-wrap: anywhere; }
-.flow-label { display: flex; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }
-.flow-amount { font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; line-height: var(--line-height-tight); }
-.flow-amount:nth-child(2) { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
-.flow .income, .mobile .period-summary .income, .mobile .period-net .positive { color: var(--success-12); }
+.mobile .period-summary .income, .mobile .period-net .positive { color: var(--success-12); }
 </style>

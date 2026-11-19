@@ -138,14 +138,11 @@ function selectWallet(id?: string) {
         <template v-else>
           <BudgetBalance />
           <section class="period" :aria-label="periodLabel">
-            <div class="period-summary-band">
-              <div class="period-head">
-                <Button variant="ghost" icon="lu:calendar" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
-                  {{ periodLabel }}
-                </Button>
-                <Button variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
-              </div>
-              <BudgetSummary highlights />
+            <div class="period-head">
+              <Button variant="ghost" icon="lu:calendar" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
+                {{ periodLabel }}
+              </Button>
+              <Button variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
             </div>
             <TransactionsView embedded :month="view.month.value" :range="view.range.value"
               :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)" />
@@ -171,8 +168,7 @@ function selectWallet(id?: string) {
 .budget-overview, .period { display: grid; min-width: 0; align-content: start; }
 .budget-overview { gap: var(--size-xs-half); }
 .period { gap: var(--size-xs-half); }
-.period-summary-band { margin-inline: calc(-1 * var(--size-xs-half)); background: var(--gray-2); }
-.period-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
+.period-head { margin-inline: calc(-1 * var(--size-xs-half)); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .report-period { margin: 0 0 var(--space-2); color: var(--gray-11); }
 .wallet-trigger, .single { max-inline-size: 15rem; }
 .wallet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

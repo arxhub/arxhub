@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon, Row } from '@arxhub/uikit/core'
+import { Row } from '@arxhub/uikit/core'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
@@ -35,11 +35,8 @@ function accountName(id: string | null) {
   <div class="history">
     <section v-for="day in days" :key="day.date" class="day" :data-day="day.date">
       <header class="day-head">
-        <div class="day-date">
-          <h3><time :datetime="day.date">{{ displayDay(day.date, { day: 'numeric', month: 'long' }) }}</time></h3>
-          <span class="weekday">{{ displayDay(day.date, { weekday: 'long' }) }}</span>
-        </div>
-        <div v-if="day.net.size" class="day-net" :aria-label="t('summary.netCalculation')">
+        <h3><time :datetime="day.date">{{ displayDay(day.date, { day: 'numeric', month: 'long' }) }}</time></h3>
+        <div v-if="day.rows.length > 1 && day.net.size" class="day-net" :aria-label="t('summary.netCalculation')">
           <span v-for="[currency, amount] in day.net" :key="currency">{{ amount > 0 ? '+' : '' }}{{ money(amount, currency) }}</span>
         </div>
       </header>
@@ -51,9 +48,9 @@ function accountName(id: string | null) {
             <span class="amount" :class="entry.kind">{{ transactionAmount(entry, accounts.get(entry.accountId)!.currency, accountId) }}</span>
           </span>
           <span class="entry-details">
-            <span v-if="entry.kind === 'transfer'" class="row-meta"><Icon name="lu:arrow-left-right" :size="16" />{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
+            <span v-if="entry.kind === 'transfer'" class="row-meta">{{ accountName(entry.accountId) }} → {{ accountName(entry.toAccountId) }}</span>
             <span v-else class="metadata">
-              <span v-if="entry.title || entry.note" class="row-meta"><Icon :name="category?.icon ?? 'lu:tag'" :size="16" />{{ category?.name ?? t('common.uncategorized') }}</span>
+              <span v-if="entry.title || entry.note" class="row-meta">{{ category?.name ?? t('common.uncategorized') }}</span>
               <span v-if="!accountId">{{ accountName(entry.accountId) }}</span>
             </span>
             <time v-if="entry.time" :datetime="entry.time">{{ entry.time }}</time>
@@ -70,9 +67,8 @@ function accountName(id: string | null) {
 .day { grid-template-columns: minmax(0, 1fr); }
 .day-head, .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
 .day-head { flex-wrap: wrap; padding: calc(var(--space-2) / 2) var(--size-xs-half); background: var(--gray-3); }
-.day-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
-.day-head h3 { margin: 0; color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
-.weekday, .day-net, .entry-details { color: var(--gray-11); font-size: var(--font-size-sm); }
+.day-head h3 { margin: 0; color: var(--gray-11); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); }
+.day-net, .entry-details { color: var(--gray-11); font-size: var(--font-size-sm); }
 .day-net { display: grid; margin-inline-start: auto; min-width: 0; overflow-wrap: anywhere; text-align: end; font-variant-numeric: tabular-nums; }
 .entry { display: grid; width: 100%; min-width: 0; gap: 4px; text-align: start; line-height: var(--line-height-tight); overflow-wrap: anywhere; }
 .entry-head { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); }

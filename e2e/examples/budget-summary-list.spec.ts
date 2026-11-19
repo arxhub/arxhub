@@ -215,7 +215,9 @@ for (const viewport of [
       expect((await account.boundingBox())?.height).toBe(mobile ? 56 : 28)
       await account.click()
       await page.screenshot({ path: info.outputPath('overview.png') })
-      await summary.getByRole('button', { name: /Расходы/ }).click()
+      if (mobile) await summary.getByRole('button', { name: 'Итоги', exact: true }).click()
+      const report = mobile ? page.getByTestId('budget-totals') : summary
+      await report.getByRole('button', { name: /Расходы/ }).click()
       const category = summary.getByRole('button', { name: /Продукты/ })
       await expect(category).toBeVisible()
       expect((await category.boundingBox())?.height).toBe(viewport.frame === 'mobile' ? 56 : 28)
@@ -304,7 +306,8 @@ for (const [width, theme] of [
       .locator('.amount.expense')
       .first()
       .evaluate((el) => getComputedStyle(el).color)
-    await expect(summary.locator('.flow-amount.expense').first()).toHaveCSS('color', expenseColor)
+    await expect(summary.getByRole('button', { name: /^Расходы/ })).toHaveCount(0)
+    await expect(summary.locator('[data-day="2026-07-28"] .day-net')).toHaveCount(0)
     const before = await rows.allTextContents()
     const day = summary.locator('[data-day="2026-07-01"]')
     await expect(day.getByRole('heading')).toHaveText('1 июля')
@@ -322,10 +325,6 @@ for (const [width, theme] of [
     expect((await entry.locator('.row-title').boundingBox())?.x).toBe(date?.x)
     expect((await entry.boundingBox())?.height).toBeGreaterThanOrEqual(48)
     expect((await summary.locator('[data-day="2026-07-28"]').boundingBox())?.height).toBeLessThan(110)
-    const flow = summary.getByRole('button', { name: /^Доход/ })
-    expect(await flow.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-      await summary.getByRole('button', { name: /^Расходы/ }).evaluate((el) => getComputedStyle(el).backgroundColor),
-    )
     await rows.last().evaluate((el) => {
       const viewport = el.closest('[data-part="viewport"]')!
       viewport.scrollTop = viewport.scrollHeight
@@ -345,8 +344,14 @@ for (const [width, theme] of [
     await sheet.getByTestId('budget-month:2026-07').click()
     await expect(sheet).toBeHidden()
     await expect(monthPicker).toBeFocused()
-    await summary.getByRole('button', { name: /^Доход/ }).click()
+    await summary.getByRole('button', { name: 'Итоги', exact: true }).click()
+    await page
+      .getByTestId('budget-totals')
+      .getByRole('button', { name: /^Доход/ })
+      .first()
+      .click()
     await expect(page.getByRole('heading', { name: 'Доходы по категориям' })).toBeVisible()
+    await page.getByRole('button', { name: 'Назад' }).click()
     await page.getByRole('button', { name: 'Назад' }).click()
     expect(await wallet.locator('.wallet-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     for (const control of [wallet, currency]) {
@@ -474,9 +479,12 @@ for (const frame of ['desktop', 'mobile'] as const) {
     await query.fill('несуществующая покупка')
     await expect(journal.getByText('Операции не найдены')).toBeVisible()
     await expect(journal.getByRole('button', { name: 'Добавить первую' })).toHaveCount(0)
-    if (frame === 'mobile') await back.click()
+    if (frame === 'mobile') {
+      await back.click()
+      await page.getByRole('button', { name: 'Итоги', exact: true }).click()
+    }
     await page
-      .getByTestId('budget-summary')
+      .getByTestId(frame === 'mobile' ? 'budget-totals' : 'budget-summary')
       .getByRole('button', { name: /^Расходы/ })
       .first()
       .click()
@@ -491,7 +499,10 @@ for (const frame of ['desktop', 'mobile'] as const) {
     if (frame === 'mobile') await page.goBack()
     await page.getByRole('button', { name: 'Назад', exact: true }).click()
     await page.getByRole('button', { name: 'Назад', exact: true }).click()
-    if (frame === 'mobile') await magnifier.click()
+    if (frame === 'mobile') {
+      await back.click()
+      await magnifier.click()
+    }
     await expect(query).toHaveValue('несуществующая покупка')
     await journal.getByRole('button', { name: 'Сбросить', exact: true }).click()
     await expect(rows).toHaveCount(15)
