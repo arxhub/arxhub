@@ -6,7 +6,7 @@ import { useKeyboardInset } from '../hooks/useKeyboardInset'
 // biome-ignore lint/style/useImportType: PageLayout also renders in the template
 import PageLayout from './PageLayout.vue'
 
-const props = withDefaults(defineProps<{ open: boolean; title: string; canClose?: boolean }>(), { canClose: true })
+const props = withDefaults(defineProps<{ open: boolean; title: string; canClose?: boolean; focusLeading?: boolean }>(), { canClose: true })
 const emit = defineEmits<{ close: [] }>()
 const keyboardInset = useKeyboardInset()
 const page = ref<InstanceType<typeof PageLayout> | null>(null)
@@ -19,12 +19,20 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 const finalFocus = () => (opener?.isConnected && opener.getClientRects().length ? opener : null)
-const initialFocus = () => page.value?.$el.querySelector('input:not([disabled]), textarea:not([disabled])') ?? null
+const initialFocus = () =>
+  page.value?.$el.querySelector(props.focusLeading ? 'header button' : 'input:not([disabled]), textarea:not([disabled])') ?? null
 function close(): false | void {
   if (!props.canClose) return false
   emit('close')
 }
-useBackStack(() => props.open, close)
+useBackStack(
+  () => props.open,
+  () => {
+    close()
+    // The owner may still be validating or saving. Keep Back armed until it actually closes.
+    return false
+  },
+)
 </script>
 
 <template>

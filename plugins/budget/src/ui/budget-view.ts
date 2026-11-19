@@ -1,6 +1,5 @@
 import type { Logger } from '@arxhub/logger'
 import type { ObjectBar } from '@arxhub/plugin-shell'
-import type { ActionItem } from '@arxhub/uikit/core'
 import { toaster } from '@arxhub/uikit/hooks'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { t } from '../i18n/messages'
@@ -19,7 +18,7 @@ import {
 import type { BudgetUiPort } from './budget-ui-context'
 
 // What the budget screen is looking at. It outlives the page because two things outside the page read and
-// move it: the phone's band names the month and offers a new purchase, and the second-tap sheet picks the
+// move it: the phone's band names the month and the second-tap sheet picks the
 // month. State held in the page component would be three copies that disagree after the first tap.
 export class BudgetView {
   constructor(private readonly budget: BudgetUiPort) {}
@@ -37,6 +36,10 @@ export class BudgetView {
   readonly balanceCurrency = ref('')
   readonly filter = ref<TransactionFilter>({})
   readonly journal = reactive<JournalCriteria>({ query: '', filter: {} })
+  private readonly detailJournal = reactive<JournalCriteria>({ query: '', filter: {} })
+  get activeJournal(): JournalCriteria {
+    return this.section.value === 'transactions' && Object.keys(this.filter.value).length ? this.detailJournal : this.journal
+  }
   readonly totalsOpen = ref(false)
   readonly statistic = ref<'income' | 'expense' | null>(null)
   readonly statisticCurrency = ref<string>()
@@ -80,6 +83,8 @@ export class BudgetView {
   }
 
   showTransactions(filter: TransactionFilter): void {
+    this.detailJournal.query = ''
+    this.detailJournal.filter = {}
     this.returnSection = this.section.value
     this.filter.value = filter
     this.section.value = 'transactions'
@@ -128,9 +133,6 @@ export async function refreshBudget(budget: BudgetUiPort, logger: Pick<Logger, '
   }
 }
 
-// The phone's band: the month on screen and what it cost, and the two things done to a budget most often.
-// No band until the budget is open — a New purchase key over "Budget could not be opened" would be a
-// control for data that is not there.
 // The month the page stands on, as the second line of Budget's row in "Open or switch to".
 export function budgetSummary(budget: BudgetUiPort): string | undefined {
   return budget.status.value === 'ready' ? monthName(budgetView(budget).month.value) : undefined
@@ -148,25 +150,12 @@ export function budgetBar(budget: BudgetUiPort): ObjectBar | null {
         .flatMap((year) => year.months)
         .find((entry) => entry.month === month)
     : undefined
-  const actions: ActionItem[] = [
-    {
-      id: 'budget.new',
-      label: view.section.value === 'accounts' ? t('accounts.new') : t('common.newTransaction'),
-      icon: 'lu:plus',
-      disabled: budget.busy.value,
-      onSelect: () => {
-        if (view.section.value === 'accounts') view.accountOpen.value = true
-        else view.addTransaction(undefined, view.wallet.value?.id)
-      },
-    },
-  ]
   const section = view.section.value
   if (section === 'accounts' || section === 'categories' || section === 'places') {
     return {
       icon: section === 'accounts' ? 'lu:wallet' : section === 'categories' ? 'lu:tags' : 'lu:map-pin',
       name: t(`${section}.title`),
-      actions,
     }
   }
-  return { icon: 'lu:calendar', name: monthName(month), sub: spent == null ? undefined : spentLabel(spent.expenses), actions }
+  return { icon: 'lu:calendar', name: monthName(month), sub: spent == null ? undefined : spentLabel(spent.expenses) }
 }

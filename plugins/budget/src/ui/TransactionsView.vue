@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Button, EmptyState, Row, SearchField } from '@arxhub/uikit/core'
 import { useShellFrame } from '@arxhub/uikit/hooks'
-import { computed, reactive } from 'vue'
+import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
 import {
@@ -9,7 +9,6 @@ import {
   type DateRange,
   displayDay,
   indexJournal,
-  type JournalCriteria,
   searchJournal,
   type TransactionFilter,
   transactionAmount,
@@ -20,7 +19,14 @@ import { budgetView } from './budget-view'
 import JournalFilters from './JournalFilters.vue'
 import MobileTransactionHistory from './MobileTransactionHistory.vue'
 
-const props = defineProps<{ month: string; embedded?: boolean; range?: DateRange | null; currency?: string; filter?: TransactionFilter }>()
+const props = defineProps<{
+  month: string
+  embedded?: boolean
+  searching?: boolean
+  range?: DateRange | null
+  currency?: string
+  filter?: TransactionFilter
+}>()
 const emit = defineEmits<{
   add: []
   edit: [transaction: BudgetTransaction]
@@ -29,14 +35,12 @@ const emit = defineEmits<{
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const touch = useShellFrame() === 'mobile'
-const buttonSize = touch ? 'lg' : 'md'
 const filterLabel = computed(() => {
   if (props.filter?.accountId && view.wallet.value?.id !== props.filter.accountId) return accountName(props.filter.accountId)
   if (props.filter?.categoryId !== undefined) return categoryName(props.filter.categoryId)
   return ''
 })
-const detailJournal = reactive<JournalCriteria>({ query: '', filter: {} })
-const journal = computed(() => (view.section.value === 'transactions' && Object.keys(view.filter.value).length ? detailJournal : view.journal))
+const journal = computed(() => view.activeJournal)
 const currencies = computed(() => [...new Set(budget.data.value.accounts.map((account) => account.currency))])
 const filtered = computed(() => Boolean(journal.value.query.trim() || Object.keys(journal.value.filter).length))
 const filterNames = computed(() => {
@@ -57,6 +61,12 @@ const scopedEntries = computed(() =>
 )
 const searchIndex = computed(() => indexJournal(scopedEntries.value, budget.data.value, props.filter?.accountId))
 const transactions = computed(() => (journal.value.query.trim() ? searchJournal(searchIndex.value, journal.value.query) : scopedEntries.value))
+
+const criteriaLabel = computed(() => {
+  const query = journal.value.query.trim()
+  const summary = touch ? (!props.searching && query ? `«${query}»` : '') : t('transactions.found', { count: transactions.value.length })
+  return [summary, filterNames.value].filter(Boolean).join(' · ')
+})
 
 function resetJournal() {
   journal.value.query = ''
@@ -106,24 +116,26 @@ function metadata(entry: BudgetTransaction): string {
 </script>
 
 <template>
-  <section class="section" :class="{ touch, journal: !touch }" data-testid="budget-transactions" :aria-labelledby="embedded ? undefined : 'budget-transactions-heading'" :aria-label="embedded ? t('transactions.title') : undefined">
-    <div v-if="!embedded" class="section-head">
+  <section class="section" :class="{ touch, journal: !touch }" data-testid="budget-transactions" :aria-labelledby="embedded || touch ? undefined : 'budget-transactions-heading'" :aria-label="embedded || touch ? t('transactions.title') : undefined">
+    <div v-if="!embedded && !touch" class="section-head">
       <div>
         <h2 id="budget-transactions-heading">{{ t('transactions.title') }}<template v-if="filterLabel"> · {{ filterLabel }}</template><span class="journal-count"> · {{ transactions.length }}</span></h2>
       </div>
     </div>
 
     <div class="journal-tools">
-      <SearchField v-model="journal.query" :flush="touch" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" />
+      <h2 v-if="touch && (filtered || !embedded)" aria-live="polite">{{ t('transactions.found', { count: transactions.length }) }}</h2>
+      <h2 v-else-if="touch">{{ t('transactions.title') }}<span class="journal-count"> · {{ transactions.length }}</span></h2>
+      <SearchField v-else v-model="journal.query" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" />
       <JournalFilters v-model="journal.filter" :context="filter" :categories="budget.data.value.categories" :currencies="currencies" />
     </div>
-    <div v-if="filtered" class="filter-status">
-      <span role="status">{{ t('transactions.found', { count: transactions.length }) }}<template v-if="filterNames"> · {{ filterNames }}</template></span>
+    <div v-if="filtered && criteriaLabel" class="filter-status">
+      <span role="status">{{ criteriaLabel }}</span>
       <Button variant="ghost" @click="resetJournal">{{ t('transactions.reset') }}</Button>
     </div>
     <EmptyState v-if="!transactions.length && filtered" icon="lu:search" :text="t('transactions.noMatches')" />
     <EmptyState v-else-if="transactions.length === 0" icon="lu:receipt" :text="range ? t('transactions.emptyPeriod') : t('transactions.empty')">
-      <template #actions><Button :size="buttonSize" @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
+      <template v-if="!touch" #actions><Button @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
     </EmptyState>
     <MobileTransactionHistory v-else-if="touch" :transactions="transactions" :account-id="filter?.accountId" @edit="emit('edit', $event)" />
     <div v-else class="list">
@@ -160,7 +172,9 @@ function metadata(entry: BudgetTransaction): string {
 
 .journal-tools { display: flex; align-items: center; min-width: 0; gap: var(--space-2); }
 .journal-tools > :first-child { flex: 1; min-width: 0; }
-.touch .journal-tools { margin-inline: calc(-1 * var(--size-xs-half)); }
+.touch { min-width: 0; gap: var(--space-2); }
+.touch .journal-tools { min-height: var(--size-xl); flex-wrap: wrap; }
+.touch .journal-tools h2 { flex: 1 1 auto; font-size: var(--font-size-md); }
 .filter-status { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }
 .filter-status span { overflow-wrap: anywhere; min-width: 0; }
 

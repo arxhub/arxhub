@@ -52,20 +52,21 @@ async function remove(category: BudgetCategory): Promise<void> {
     toaster.create({ title: t('categories.removeFailed'), description: errorMessage(cause), type: 'error' })
   }
 }
+defineExpose({ create })
 </script>
 
 <template>
-  <section class="section" :class="{ touch }" aria-labelledby="budget-categories-heading">
+  <section class="section" :class="{ touch }" :aria-label="touch ? t('categories.title') : undefined" :aria-labelledby="touch ? undefined : 'budget-categories-heading'">
     <div class="section-head">
       <div>
-        <h2 id="budget-categories-heading">{{ t('categories.title') }}</h2>
+        <h2 v-if="!touch" id="budget-categories-heading">{{ t('categories.title') }}</h2>
         <p>{{ t('categories.description') }}</p>
       </div>
-      <Button :size="buttonSize" variant="secondary" :disabled="budget.busy.value" @click="create">{{ t('categories.new') }}</Button>
+      <Button v-if="!touch" :size="buttonSize" variant="secondary" :disabled="budget.busy.value" @click="create">{{ t('categories.new') }}</Button>
     </div>
 
     <EmptyState v-if="categories.length === 0" icon="lu:tags" :text="t('categories.empty')">
-      <template #actions><Button :size="buttonSize" @click="create">{{ t('categories.createFirst') }}</Button></template>
+      <template v-if="!touch" #actions><Button :size="buttonSize" @click="create">{{ t('categories.createFirst') }}</Button></template>
     </EmptyState>
     <ul v-else class="list">
       <Row v-for="category in categories" :key="category.id" as="li" plain :data-category-id="category.id">

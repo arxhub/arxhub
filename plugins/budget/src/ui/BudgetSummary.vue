@@ -65,11 +65,11 @@ function share(amount: number, currency: string) {
 <template>
   <section class="summary" :class="{ overview: !statistic, mobile: !desktop }">
     <template v-if="statistic">
-      <Button class="back" variant="ghost" icon="lu:arrow-left" @click="view.statistic.value = null">{{ t('screen.back') }}</Button>
-      <h2>{{ statistic === 'income' ? t('summary.incomeStats') : t('summary.expenseStats') }}</h2>
+      <Button v-if="desktop" class="back" variant="ghost" icon="lu:arrow-left" @click="view.statistic.value = null">{{ t('screen.back') }}</Button>
+      <h2 v-if="desktop">{{ statistic === 'income' ? t('summary.incomeStats') : t('summary.expenseStats') }}</h2>
       <EmptyState v-if="!categories.length" icon="lu:chart-pie" :text="range ? t('summary.noPeriodActivity') : t('summary.noActivity')" />
       <div v-else class="category-list">
-        <Row v-for="entry in categories" :key="`${entry.categoryId}:${entry.currency}`" as="button" type="button" icon="lu:tag" list @click="view.showTransactions({ kind: statistic, categoryId: entry.categoryId, currency: entry.currency })">
+        <Row v-for="entry in categories" :key="`${entry.categoryId}:${entry.currency}`" as="button" type="button" icon="lu:tag" list :data-budget-link="JSON.stringify([entry.categoryId, entry.currency])" @click="view.showTransactions({ kind: statistic, categoryId: entry.categoryId, currency: entry.currency })">
           <span class="name">{{ categoryName(entry.categoryId) }}</span>
           <span class="muted">{{ share(entry.amount, entry.currency) }}</span>
           <span class="amount">{{ money(entry.amount, entry.currency) }}</span>
@@ -77,7 +77,7 @@ function share(amount: number, currency: string) {
       </div>
     </template>
     <div v-else-if="highlights" class="flows">
-      <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button" list wrap @click="view.showStatistics(kind)">
+      <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button" list wrap :data-budget-link="kind" @click="view.showStatistics(kind)">
         <span class="flow">
           <span class="flow-label"><Icon :name="kind === 'income' ? 'lu:arrow-down-left' : 'lu:arrow-up-right'" :size="16" />{{ t(kind === 'income' ? 'common.income' : 'summary.expenses') }}</span>
           <span v-for="total in activity(kind)" :key="total.currency" class="flow-amount" :class="total[kind] ? kind : undefined">{{ total[kind] ? (kind === 'income' ? '+' : '−') : '' }}{{ money(total[kind], total.currency) }}</span>
@@ -90,7 +90,7 @@ function share(amount: number, currency: string) {
         <div class="monthly">
           <div class="period-actions">
             <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button"
-              @click="view.showStatistics(kind, total.currency)">
+              :data-budget-link="kind + total.currency" @click="view.showStatistics(kind, total.currency)">
               <span class="name">{{ t(kind === 'income' ? 'common.income' : 'summary.expenses') }}
                 <Icon class="detail-arrow" name="lu:chevron-right" :size="14" />
               </span>
@@ -131,7 +131,6 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .category-list { display: contents; }
 .mobile .category-list { display: block; }
 .mobile .period-actions, .mobile .category-list { margin-inline: calc(-1 * var(--size-xs-half)); }
-.mobile .back { align-self: start; margin-inline-start: calc(-1 * var(--size-xs-half)); }
 .flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .flow { display: grid; align-self: stretch; align-content: start; min-width: 0; gap: 4px; text-align: start; overflow-wrap: anywhere; }
 .flow-label { display: flex; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }

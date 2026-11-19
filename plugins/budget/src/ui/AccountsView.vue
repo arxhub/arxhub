@@ -54,24 +54,25 @@ async function remove(account: BudgetAccount): Promise<void> {
     toaster.create({ title: t('accounts.removeFailed'), description: errorMessage(cause), type: 'error' })
   }
 }
+defineExpose({ create })
 </script>
 
 <template>
-  <section class="section" :class="{ touch }" aria-labelledby="budget-accounts-heading">
+  <section class="section" :class="{ touch }" :aria-label="touch ? t('accounts.title') : undefined" :aria-labelledby="touch ? undefined : 'budget-accounts-heading'">
     <div class="section-head">
       <div>
-        <h2 id="budget-accounts-heading">{{ t('accounts.title') }}</h2>
+        <h2 v-if="!touch" id="budget-accounts-heading">{{ t('accounts.title') }}</h2>
         <p>{{ t('accounts.description') }}</p>
       </div>
     </div>
 
     <EmptyState v-if="accounts.length === 0" icon="lu:wallet" :text="t('accounts.empty')">
-      <template #actions><Button :size="buttonSize" @click="create">{{ t('accounts.createFirst') }}</Button></template>
+      <template v-if="!touch" #actions><Button :size="buttonSize" @click="create">{{ t('accounts.createFirst') }}</Button></template>
     </EmptyState>
     <ul v-else class="list">
       <Row v-for="account in accounts" :key="account.id" as="li" plain wrap :data-account-id="account.id">
         <div class="row-main">
-          <Button variant="ghost" @click="view.showTransactions({ accountId: account.id })">{{ account.name }}</Button>
+          <Button variant="ghost" :data-budget-link="account.id" @click="view.showTransactions({ accountId: account.id })">{{ account.name }}</Button>
           <span class="row-meta">{{
             t('accounts.meta', { currency: account.currency, balance: money(accountBalance(budget.data.value, account.id), account.currency) })
           }}</span>

@@ -62,7 +62,7 @@ async function section(app: Page, name: string): Promise<void> {
 async function selectReport(app: Page, label: 'Totals' | 'Transactions'): Promise<void> {
   if (!(await isMobileFrame(app))) return
   if (label === 'Totals') await app.getByRole('button', { name: 'Totals', exact: true }).click()
-  else await app.getByRole('dialog', { name: 'Totals', exact: true }).getByTestId('sheet-close').click()
+  else await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
 }
 
 async function newEntry(app: Page, amount: string, kind = 'Expense'): Promise<Locator> {
@@ -124,7 +124,7 @@ test.describe('budget accounting', () => {
     const summary = app.getByTestId('budget-summary')
     await expect(summary).toContainText('2,749.50')
     await selectReport(app, 'Totals')
-    const report = (await isMobileFrame(app)) ? app.getByRole('dialog', { name: 'Totals' }) : summary
+    const report = (await isMobileFrame(app)) ? app.getByTestId('budget-totals') : summary
     for (const amount of ['2,000.00', '250.50', '1,749.50']) await expect(report).toContainText(amount)
     const lines = (await vault.readData(storage))
       .trim()
@@ -287,19 +287,20 @@ test('integrated review and entry preserve context, keyboard and money', async (
   await openType(app, 'Budget', 'arxhub.budget')
   const summary = app.getByTestId('budget-summary')
   await selectReport(app, 'Totals')
-  const report = (await isMobileFrame(app)) ? app.getByRole('dialog', { name: 'Totals' }) : summary
+  const report = (await isMobileFrame(app)) ? app.getByTestId('budget-totals') : summary
   await expect(report).toContainText('125.50')
   await report.getByRole('button', { name: /Expenses/ }).click()
-  await expect(summary).toContainText('Expense statistics')
+  await expect(app.getByRole('heading', { name: 'Expense statistics' })).toBeVisible()
   await summary.getByRole('button', { name: /Food/ }).click()
   await expect(app.getByTestId('budget-transactions')).toContainText('Groceries')
   await expect(app.getByTestId('budget-page').getByRole('button', { name: 'Budget months' })).toHaveCount((await isMobileFrame(app)) ? 0 : 1)
   await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(summary).toContainText('Expense statistics')
-  await summary.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(app.getByRole('heading', { name: 'Expense statistics' })).toBeVisible()
+  await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
   await selectReport(app, 'Transactions')
   const journal = app.getByTestId('budget-transactions')
-  const query = journal.getByRole('textbox', { name: 'Search transactions' })
+  const query = app.getByRole('textbox', { name: 'Search transactions' })
+  if (await isMobileFrame(app)) await app.getByRole('button', { name: 'Search transactions' }).click()
   await query.fill('grocery-no-match')
   await expect(journal.getByText('No matching transactions')).toBeVisible()
   await query.fill('groc')
@@ -310,6 +311,7 @@ test('integrated review and entry preserve context, keyboard and money', async (
   await expect(journal.locator('[data-transaction-id]')).toHaveText(/Groceries/)
   await journal.getByRole('button', { name: 'Reset', exact: true }).click()
   await expect(query).toHaveValue('')
+  if (await isMobileFrame(app)) await app.getByRole('button', { name: 'Back', exact: true }).click()
   const artifact = `../issue-board/evidence/budget-integrated/${info.project.name}`
   await app.screenshot({ path: `${artifact}-overview-light.png` })
   await app.getByRole('button', { name: 'New transaction', exact: true }).click()
@@ -387,7 +389,9 @@ test('cancel restores an unconfirmed amount and fiscal unlink requires confirmat
   if (await isMobileFrame(app)) {
     await dialog.getByRole('button', { name: '2', exact: true }).click()
     await expect(dialog.getByLabel('Amount', { exact: true })).toHaveValue('2')
-    await dialog.getByTestId('sheet-close').click()
+    await app.goBack()
+    await expect(dialog.getByRole('button', { name: /10.00/ })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click()
   } else {
     await dialog.getByLabel('Amount', { exact: true }).fill('2')
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -462,7 +466,11 @@ test('transfer stays out of spending and an edited transaction can be duplicated
   await openType(app, 'Budget', 'arxhub.budget')
   let dialog = await newEntry(app, '100', 'Transfer')
   await dialog.getByRole('button', { name: 'Choose account', exact: true }).click()
-  await app.getByRole('menuitem', { name: 'Savings', exact: true }).click()
+  if (await isMobileFrame(app)) {
+    const picker = app.getByRole('dialog', { name: 'To account', exact: true })
+    await picker.getByRole('button', { name: 'Savings', exact: true }).click()
+    await expect(picker).toBeHidden()
+  } else await app.getByRole('menuitem', { name: 'Savings', exact: true }).click()
   await dialog.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(dialog).toBeHidden()
   let records = (await vault.readData(storage))
@@ -473,7 +481,7 @@ test('transfer stays out of spending and an edited transaction can be duplicated
     { kind: 'transfer', accountId: 'rub', toAccountId: 'savings', amount: 10000 },
   ])
   await selectReport(app, 'Totals')
-  const report = (await isMobileFrame(app)) ? app.getByRole('dialog', { name: 'Totals' }) : app.getByTestId('budget-summary')
+  const report = (await isMobileFrame(app)) ? app.getByTestId('budget-totals') : app.getByTestId('budget-summary')
   await expect(report.getByRole('button', { name: /Expenses/ })).toContainText('0.00')
   await selectReport(app, 'Transactions')
   await app

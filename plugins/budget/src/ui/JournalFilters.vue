@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Button, Field, ModalSurface, RadioGroup } from '@arxhub/uikit/core'
-import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, ref } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetCategory, TransactionKind } from '../model'
@@ -8,7 +7,6 @@ import type { TransactionFilter } from './budget-ui'
 
 const props = defineProps<{ categories: BudgetCategory[]; currencies: string[]; context?: TransactionFilter }>()
 const filter = defineModel<TransactionFilter>({ required: true })
-const touch = useShellFrame() === 'mobile'
 const open = ref(false)
 const kind = ref('')
 const category = ref('')
@@ -54,7 +52,7 @@ function apply() {
 </script>
 <template>
   <Button v-if="!context?.kind || canPickCategory || canPickCurrency" variant="ghost" icon="lu:list-filter"
-    aria-haspopup="dialog" :aria-label="label" :active="count > 0" @click="edit"><span v-if="!touch">{{ t('transactions.filters') }}</span><span v-if="count">{{ count }}</span></Button>
+    aria-haspopup="dialog" :aria-label="label" :active="count > 0" @click="edit"><span>{{ t('transactions.filters') }}</span><span v-if="count">{{ count }}</span></Button>
   <ModalSurface :open="open" size="sm" :title="t('transactions.filters')" @close="open = false">
     <Field v-if="!context?.kind" :label="t('transaction.type')">
       <RadioGroup v-model="kind" :options="typeOptions" :aria-label="t('transaction.type')" />

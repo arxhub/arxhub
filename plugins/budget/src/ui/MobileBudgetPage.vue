@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { BottomSheet, Button, EmptyState, Icon, PageLayout, Row } from '@arxhub/uikit/core'
-import { computed, ref } from 'vue'
+import { useStageVisible } from '@arxhub/plugin-shell/ui'
+// biome-ignore lint/style/useImportType: PageLayout also renders in the template
+import { BottomSheet, Button, EmptyState, Icon, IconButton, PageLayout, Row, SearchField } from '@arxhub/uikit/core'
+import { useBackStack } from '@arxhub/uikit/hooks'
+import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '../i18n/messages'
 import { monthName } from '../months'
+import AccountsView from './AccountsView.vue'
 import BudgetAccountBalances from './BudgetAccountBalances.vue'
 import BudgetBalance from './BudgetBalance.vue'
-import BudgetContent from './BudgetContent.vue'
 import BudgetMonthsSheet from './BudgetMonthsSheet.vue'
 import BudgetScreen from './BudgetScreen.vue'
 import BudgetSummary from './BudgetSummary.vue'
 import { displayDay } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
+import CategoriesView from './CategoriesView.vue'
+import PlacesView from './PlacesView.vue'
 import TransactionsView from './TransactionsView.vue'
 
 const { budget } = useBudgetUi()
@@ -27,6 +32,74 @@ const periodLabel = computed(() => {
 })
 const choosingMonth = ref(false)
 
+const page = ref<InstanceType<typeof PageLayout>>()
+const collection = ref<{ create(): void }>()
+const searching = ref(false)
+const section = view.section
+const journal = computed(() => view.activeJournal)
+const detail = computed(() => section.value === 'transactions' && Object.keys(view.filter.value).length > 0)
+const depth = computed(
+  () => Number(view.totalsOpen.value) + Number(Boolean(view.statistic.value)) + Number(detail.value) + Number(searching.value),
+)
+const hasJournal = computed(
+  () =>
+    !!budget.data.value.accounts.length &&
+    (section.value === 'transactions' || (overview.value && !view.statistic.value && !reportVisible.value)),
+)
+const title = computed(() => {
+  if (detail.value) {
+    const { categoryId, accountId } = view.filter.value
+    if (categoryId === null) return t('common.uncategorized')
+    if (categoryId) return budget.data.value.categories.find((c) => c.id === categoryId)?.name ?? t('common.unknownCategory')
+    if (accountId) return budget.data.value.accounts.find((a) => a.id === accountId)?.name ?? t('common.unknownAccount')
+  }
+  if (overview.value && view.statistic.value) return t(view.statistic.value === 'income' ? 'summary.incomeStats' : 'summary.expenseStats')
+  if (reportVisible.value) return t('summary.totals')
+  return section.value === 'overview' ? t('type.title') : t(`${section.value}.title`)
+})
+const floatingAction = computed(() => {
+  if (depth.value) return
+  const current = section.value
+  if (!hasJournal.value && (current === 'transactions' || current === 'overview')) return
+  const label = current === 'transactions' || current === 'overview' ? t('common.newTransaction') : t(`${current}.new`)
+  return { icon: 'lu:plus', label, disabled: budget.busy.value }
+})
+function add() {
+  if (collection.value) collection.value.create()
+  else view.addTransaction(undefined, wallet.value?.id)
+}
+function goUp() {
+  if (searching.value) searching.value = false
+  else if (detail.value) view.back()
+  else if (view.statistic.value) view.statistic.value = null
+  else view.totalsOpen.value = false
+}
+const visible = useStageVisible()
+useBackStack(
+  () => visible.value && depth.value > 0,
+  () => {
+    goUp()
+    if (depth.value > 0) return false
+  },
+)
+watch(section, () => {
+  searching.value = false
+})
+const positions = new Map<number, { top: number; link?: string }>()
+watch(depth, async (next, previous) => {
+  const viewport = page.value?.viewport
+  if (!viewport) return
+  if (next > previous)
+    positions.set(previous, {
+      top: viewport.scrollTop,
+      link: (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-budget-link]')?.dataset.budgetLink,
+    })
+  const target = next < previous ? positions.get(next) : undefined
+  await nextTick()
+  viewport.scrollTop = target?.top ?? 0
+  if (target?.link) page.value?.$el.querySelector(`[data-budget-link="${CSS.escape(target.link)}"]`)?.focus({ preventScroll: true })
+})
+
 function createAccount() {
   view.navigate('accounts')
   view.accountOpen.value = true
@@ -39,16 +112,25 @@ function selectWallet(id?: string) {
 </script>
 <template>
   <BudgetScreen>
-    <PageLayout :title="t('type.title')">
-      <template v-if="budget.data.value.accounts.length && (overview || view.section.value === 'transactions')" #actions>
-        <Button v-if="budget.data.value.accounts.length > 1" class="wallet-trigger" align="start" variant="ghost" :icon="wallet?.icon"
+    <PageLayout ref="page" :title="title" :floating-action="floatingAction" @action="add">
+      <template v-if="depth" #leading><IconButton size="xl" icon="lu:arrow-left" :aria-label="t('screen.back')" @click="goUp" /></template>
+      <template v-if="searching" #title>
+        <SearchField v-model="journal.query" flush autofocus enterkeyhint="search" @keydown.enter.prevent="($event.target as HTMLInputElement).blur()" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" @keydown.esc="goUp" />
+      </template>
+      <template v-if="hasJournal && !searching" #actions>
+        <Button v-if="!detail && budget.data.value.accounts.length > 1" class="wallet-trigger" align="start" variant="ghost" :icon="wallet?.icon"
           aria-haspopup="dialog" :aria-label="t('summary.walletChoice', { name: wallet?.name ?? t('summary.allWallets') })" @click="choosingWallet = true">
           <span class="wallet-name">{{ wallet?.name ?? t('summary.allWallets') }}</span><Icon name="lu:chevron-down" :size="16" />
         </Button>
-        <span v-else class="wallet-name single">{{ wallet?.name }}</span>
+        <span v-else-if="!detail" class="wallet-name single">{{ wallet?.name }}</span>
+        <IconButton size="xl" icon="lu:search" data-budget-link="search" :aria-label="t('transactions.search')" @click="searching = true" />
       </template>
 
-      <section v-if="overview" class="budget-overview" data-testid="budget-summary">
+      <section v-if="reportVisible" data-testid="budget-totals">
+        <p class="report-period">{{ periodLabel }} · {{ wallet?.name ?? t('summary.allWallets') }}</p>
+        <BudgetSummary />
+      </section>
+      <section v-else-if="(overview && !searching) || (section === 'transactions' && !budget.data.value.accounts.length)" class="budget-overview" data-testid="budget-summary">
         <EmptyState v-if="!budget.data.value.accounts.length" icon="lu:wallet" :text="t('summary.noAccounts')">
           <template #actions><Button @click="createAccount">{{ t('accounts.createFirst') }}</Button></template>
         </EmptyState>
@@ -61,21 +143,21 @@ function selectWallet(id?: string) {
                 <Button variant="ghost" icon="lu:calendar" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
                   {{ periodLabel }}
                 </Button>
-                <Button variant="ghost" aria-haspopup="dialog" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
+                <Button variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
               </div>
               <BudgetSummary highlights />
             </div>
             <TransactionsView embedded :month="view.month.value" :range="view.range.value"
-              :filter="wallet ? { accountId: wallet.id } : undefined" @add="view.addTransaction(undefined, wallet?.id)" @edit="view.editTransaction($event)" />
+              :filter="wallet ? { accountId: wallet.id } : undefined" @edit="view.editTransaction($event)" />
           </section>
         </template>
       </section>
-      <BudgetContent v-else />
+      <TransactionsView v-else-if="searching || section === 'transactions'" :searching="searching" :month="view.month.value" :range="view.range.value"
+        :filter="wallet ? { accountId: wallet.id, ...view.filter.value } : view.filter.value" @edit="view.editTransaction($event)" />
+      <AccountsView v-else-if="section === 'accounts'" ref="collection" />
+      <CategoriesView v-else-if="section === 'categories'" ref="collection" />
+      <PlacesView v-else-if="section === 'places'" ref="collection" />
     </PageLayout>
-    <BottomSheet :open="reportVisible" variant="full" inset :title="t('summary.totals')" @close="view.totalsOpen.value = false">
-      <p class="report-period">{{ periodLabel }} · {{ wallet?.name ?? t('summary.allWallets') }}</p>
-      <BudgetSummary />
-    </BottomSheet>
     <BottomSheet :open="choosingMonth" :title="t('type.months')" @close="choosingMonth = false">
       <BudgetMonthsSheet v-if="choosingMonth" months-only @picked="choosingMonth = false" />
     </BottomSheet>
@@ -91,8 +173,8 @@ function selectWallet(id?: string) {
 .period { gap: var(--size-xs-half); }
 .period-summary-band { margin-inline: calc(-1 * var(--size-xs-half)); background: var(--gray-2); }
 .period-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
-.report-period { margin: 0; color: var(--gray-11); }
-.wallet-trigger, .single { max-inline-size: min(58vw, 15rem); }
+.report-period { margin: 0 0 var(--space-2); color: var(--gray-11); }
+.wallet-trigger, .single { max-inline-size: 15rem; }
 .wallet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .single { color: var(--gray-11); }
 </style>

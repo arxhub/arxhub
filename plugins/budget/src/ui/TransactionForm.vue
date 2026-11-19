@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Dropdown, Field, Icon, Input, MenuItem, modals, Row, Segmented } from '@arxhub/uikit/core'
+import { Button, Field, Icon, Input, modals, Row, Segmented } from '@arxhub/uikit/core'
 import { useBackStack } from '@arxhub/uikit/hooks'
 import { type ComponentPublicInstance, computed, nextTick, onBeforeUnmount, ref, useSlots, watch } from 'vue'
 import { calculate } from '../calculator'
@@ -16,6 +16,7 @@ import { createEditSession } from './edit-controller'
 import PurchaseItemsEditor from './PurchaseItemsEditor.vue'
 import { itemsSubtotal, type PurchaseItemDraft, purchaseItemDraft, purchaseItems } from './purchase-draft'
 import ReceiptPhotosEditor from './ReceiptPhotosEditor.vue'
+import TransactionChoice from './TransactionChoice.vue'
 
 const props = defineProps<{ open: boolean; previous?: BudgetTransaction; initialKind?: TransactionKind; initialAccountId?: string }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; saved: [] }>()
@@ -83,9 +84,13 @@ const currency = computed(() => account.value?.currency ?? 'RUB')
 const ready = computed(() => step.value === 'category' || !!account.value)
 const pending = computed(() => saving.value || savingPlace.value)
 const canBack = computed(
-  () => calculator.value || (step.value !== 'place' && (step.value !== 'amount' || (!props.previous && kind.value === 'expense'))),
+  () =>
+    calculator.value ||
+    (props.previous ? step.value !== 'details' : step.value !== 'place' && (step.value !== 'amount' || kind.value === 'expense')),
 )
 const recipients = computed(() => accounts.value.filter((entry) => entry.id !== accountId.value && entry.currency === currency.value))
+const accountOptions = computed(() => accounts.value.map((a) => ({ id: a.id, name: `${a.name} · ${a.currency}` })))
+const placeOptions = computed(() => [{ id: '', name: t('transaction.noPlace') }, ...places.value])
 const subtotal = computed(() => itemsSubtotal(itemDrafts.value, currency.value))
 const enteredAmount = computed(() => {
   try {
@@ -515,7 +520,7 @@ async function selectCategory(id: string): Promise<void> {
     categoryId.value = id
     step.value = 'details'
   }
-  if (step.value === 'details') void nextTick(() => document.getElementById('budget-transaction-title')?.focus())
+  if (step.value === 'details' && !slots.keypad) void nextTick(() => document.getElementById('budget-transaction-title')?.focus())
 }
 function editCategory(): void {
   categoryPlace.value = undefined
@@ -531,7 +536,10 @@ function back(): void {
   if (step.value === 'category' && categoryPlace.value) {
     categoryPlace.value = undefined
     step.value = placeCategoryReturn.value === 'details' ? 'details' : 'place'
-  } else if (step.value === 'amount' && !props.previous && kind.value === 'expense') step.value = 'place'
+  } else if (props.previous) {
+    if (step.value === 'amount') amount.value = confirmedAmount.value
+    step.value = 'details'
+  } else if (step.value === 'amount' && kind.value === 'expense') step.value = 'place'
   else if (step.value === 'details' && kind.value !== 'transfer' && !categoryChosenBeforeAmount.value) step.value = 'category'
   else step.value = 'amount'
 }
@@ -624,36 +632,10 @@ async function remove(): Promise<void> {
   }
 }
 useBackStack(
-  () => !!slots.keypad && props.open && !props.previous && kind.value === 'expense' && step.value !== 'place',
+  () => !!slots.keypad && props.open && canBack.value,
   () => {
-    if (!pending.value) {
-      categoryPlace.value = undefined
-      step.value = 'place'
-    }
-  },
-)
-useBackStack(
-  () => !!slots.keypad && props.open && !props.previous && (step.value === 'details' || (step.value === 'category' && !categoryPlace.value)),
-  () => {
-    if (!pending.value) step.value = 'amount'
-  },
-)
-useBackStack(
-  () =>
-    !!slots.keypad &&
-    props.open &&
-    !props.previous &&
-    kind.value !== 'transfer' &&
-    !categoryChosenBeforeAmount.value &&
-    step.value === 'details',
-  () => {
-    if (!pending.value) step.value = 'category'
-  },
-)
-useBackStack(
-  () => !!slots.keypad && props.open && calculator.value,
-  () => {
-    calculator.value = false
+    back()
+    if (canBack.value) return false
   },
 )
 
@@ -682,10 +664,7 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
     <template v-else-if="step === 'amount'">
       <Button v-if="!previous && kind === 'expense'" variant="ghost" :disabled="pending" @click="step = 'place'"><Icon name="lu:map-pin" />{{ place?.name ?? t('transaction.noPlace') }}<template v-if="category"> · {{ category.name }}</template></Button>
       <Field :label="t('transaction.account')">
-        <Dropdown>
-          <template #trigger><Button variant="secondary" :disabled="saving || !accounts.length">{{ account?.name ?? t('transaction.chooseAccount') }} · {{ currency }}<Icon name="lu:chevron-down" /></Button></template>
-          <MenuItem v-for="entry in accounts" :key="entry.id" :value="entry.id" @select="accountId = entry.id">{{ entry.name }} · {{ entry.currency }}</MenuItem>
-        </Dropdown>
+        <TransactionChoice :title="t('transaction.account')" :options="accountOptions" :value="accountId" :label="`${account?.name ?? t('transaction.chooseAccount')} · ${currency}`" :disabled="saving || !accounts.length" @select="accountId = $event" />
         <Button v-if="!accounts.length" variant="secondary" @click="accountOpen = true">{{ t('accounts.createFirst') }}</Button>
       </Field>
       <Segmented :model-value="kind" :options="kindOptions" :aria-label="t('transaction.typeLabel')" stretch :disabled="saving" @update:model-value="changeKind($event as TransactionKind)" />
@@ -714,16 +693,10 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
       <Button variant="ghost" class="amount-summary" :disabled="saving" @click="editAmount">{{ money(enteredAmount ?? 0, currency) }}<Icon name="lu:pencil" /></Button>
       <Field :label="t('transaction.title')" for="budget-transaction-title"><Input id="budget-transaction-title" v-model="title" :disabled="saving" autocomplete="off" /></Field>
       <Field :label="t('transaction.account')">
-        <Dropdown>
-          <template #trigger><Button variant="secondary" :disabled="saving">{{ account?.name ?? t('transaction.chooseAccount') }} · {{ currency }}<Icon name="lu:chevron-down" /></Button></template>
-          <MenuItem v-for="entry in accounts" :key="entry.id" :value="entry.id" @select="accountId = entry.id">{{ entry.name }} · {{ entry.currency }}</MenuItem>
-        </Dropdown>
+        <TransactionChoice :title="t('transaction.account')" :options="accountOptions" :value="accountId" :label="`${account?.name ?? t('transaction.chooseAccount')} · ${currency}`" :disabled="saving || !accounts.length" @select="accountId = $event" />
       </Field>
       <Field v-if="kind === 'transfer'" :label="t('transaction.toAccount')">
-        <Dropdown>
-          <template #trigger><Button variant="secondary" :disabled="saving || !recipients.length">{{ recipients.find(entry => entry.id === toAccountId)?.name ?? t('transaction.chooseAccount') }}<Icon name="lu:chevron-down" /></Button></template>
-          <MenuItem v-for="entry in recipients" :key="entry.id" :value="entry.id" @select="toAccountId = entry.id">{{ entry.name }}</MenuItem>
-        </Dropdown>
+        <TransactionChoice :title="t('transaction.toAccount')" :options="recipients" :value="toAccountId" :label="recipients.find(entry => entry.id === toAccountId)?.name ?? t('transaction.chooseAccount')" :disabled="saving || !recipients.length" @select="toAccountId = $event" />
         <p v-if="!recipients.length" class="hint">{{ t('transaction.noRecipient') }}</p>
         <Button variant="ghost" :disabled="saving" @click="accountOpen = true">{{ t('accounts.new') }}</Button>
       </Field>
@@ -735,11 +708,7 @@ defineExpose({ save, next, back, handleOpen, step, saving: pending, ready, calcu
         <Field :label="t('transaction.note')" for="budget-transaction-note"><Input id="budget-transaction-note" v-model="note" :disabled="saving" /></Field>
         <template v-if="kind !== 'transfer'">
         <Field :label="t('transaction.place')">
-          <Dropdown>
-            <template #trigger><Button variant="secondary" :disabled="saving || !places.length">{{ place?.name ?? t('transaction.choosePlace') }}<Icon name="lu:chevron-down" /></Button></template>
-            <MenuItem value="none" @select="choosePlace('')">{{ t('transaction.noPlace') }}</MenuItem>
-            <MenuItem v-for="entry in places" :key="entry.id" :value="entry.id" @select="choosePlace(entry.id)">{{ entry.name }}</MenuItem>
-          </Dropdown>
+          <TransactionChoice :title="t('transaction.place')" :options="placeOptions" :value="placeId" :label="place?.name ?? t('transaction.choosePlace')" :disabled="saving || !places.length" @select="choosePlace" />
           <div class="actions">
             <Button variant="ghost" :disabled="saving || locationState === 'locating'" @click="findNearbyPlace">{{ locationState === 'locating' ? t('transaction.locating') : t('transaction.useNearby') }}</Button>
             <Button variant="ghost" :disabled="saving" @click="toggleAddingPlace">{{ t('transaction.addPlace') }}</Button>

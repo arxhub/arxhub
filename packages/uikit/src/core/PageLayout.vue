@@ -1,23 +1,33 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useShellFrame } from '../hooks/useShellFrame'
+import IconButton from './IconButton.vue'
 import ScrollArea from './ScrollArea.vue'
 
 defineProps<{
+  floatingAction?: { label: string; icon: string; disabled?: boolean }
   title?: string
   description?: string
   // Mono facts about where the page comes from — a file name, a field count. Joined with a rule.
   meta?: string[]
 }>()
 
+defineEmits<{ action: [] }>()
+const body = useTemplateRef('body')
+defineExpose({
+  get viewport() {
+    return body.value?.viewport
+  },
+})
 const touch = useShellFrame() === 'mobile'
 </script>
 
 <template>
-  <div class="page" :class="{ touch }">
-    <header v-if="title || description || meta?.length || $slots.leading || $slots.actions" class="header" :class="{ 'with-leading': $slots.leading }">
+  <div class="page" :class="{ touch, 'has-fab': floatingAction }">
+    <header v-if="title || $slots.title || description || meta?.length || $slots.leading || $slots.actions" class="header" :class="{ 'with-leading': $slots.leading, 'with-actions': $slots.actions }">
       <div class="title-row" :class="{ 'with-leading': $slots.leading }">
         <slot name="leading" />
-        <h1 v-if="title" class="title">{{ title }}</h1>
+        <slot name="title"><h1 v-if="title" class="title">{{ title }}</h1></slot>
         <div v-if="$slots.actions" class="actions">
           <slot name="actions" />
         </div>
@@ -31,10 +41,12 @@ const touch = useShellFrame() === 'mobile'
       </div>
     </header>
 
-    <ScrollArea class="body" content-class="body-content">
+    <ScrollArea ref="body" class="body" content-class="body-content">
       <slot />
     </ScrollArea>
 
+    <IconButton v-if="floatingAction" class="fab" size="fab" :icon="floatingAction.icon" :aria-label="floatingAction.label"
+      :disabled="floatingAction.disabled" @click="$emit('action')" />
     <footer v-if="$slots.footer" class="footer">
       <slot name="footer" />
     </footer>
@@ -59,12 +71,22 @@ const touch = useShellFrame() === 'mobile'
 }
 
 .page.touch .header {
-  padding: 16px 16px 12px;
+  padding: var(--space-2) var(--size-xs-half);
 }
+
+.page.touch .title-row {
+  min-height: var(--size-xl);
+  align-items: center;
+}
+
+.page.touch .header.with-actions { padding-inline-end: 0; }
+.page.touch .with-actions .title-row { flex-wrap: nowrap; column-gap: var(--space-2); }
+.page.touch .with-actions .actions { min-width: 0; gap: 0; }
+.page.touch .title { overflow-wrap: anywhere; }
 
 /* Icon targets supply their own optical inset; horizontal header padding would double it. */
 .page.touch .header.with-leading {
-  padding: 8px 0;
+  padding: var(--space-2) var(--size-xs-half) var(--space-2) 0;
 }
 
 .title-row {
@@ -137,6 +159,10 @@ const touch = useShellFrame() === 'mobile'
 .page.touch .body :deep(.body-content) {
   padding: 0 16px 24px;
 }
+
+.page.has-fab { position: relative; }
+.fab { position: absolute; inset-inline-end: var(--size-xs-half); inset-block-end: var(--size-xs-half); }
+.page.touch.has-fab .body :deep(.body-content) { padding-bottom: calc(var(--size-xl-plus) + 2 * var(--size-xs-half)); }
 
 /* Pinned, so a long page never hides its own actions below the fold. */
 .footer {

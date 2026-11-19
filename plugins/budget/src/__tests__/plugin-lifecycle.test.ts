@@ -87,7 +87,8 @@ describe('BudgetPlugin lifecycle', () => {
     try {
       await plugin.start(ctx)
       await (plugin as unknown as { bringUp: Promise<void> }).bringUp
-      expect(budgetBar(budget)?.actions?.map((action) => action.id)).toEqual(['budget.new'])
+      expect(budgetBar(budget)).toMatchObject({ icon: 'lu:calendar' })
+      expect(budgetBar(budget)?.actions).toBeUndefined()
       repository.storageRevision.value++
       await vi.waitFor(() => expect(budget.data.value.accounts[0]?.name).toBe('Cash'))
       expect(load).toHaveBeenCalledTimes(2)

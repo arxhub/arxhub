@@ -13,7 +13,7 @@ const props = withDefaults(
     icon?: string
     // `row` is an action inside a Row: a small box on the desktop, the whole touch row's height on the
     // phone, with the row's own icon size (DS-8) on both.
-    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'row'
+    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'row' | 'fab'
     active?: boolean
     disabled?: boolean
     tooltip?: string
@@ -28,7 +28,7 @@ const props = withDefaults(
 // icons read as labels rather than as buttons of their own. `lg` fills a Strip (--size-md); `xl`
 // fills a touch status/dock band (--size-xl).
 const touch = useShellFrame() === 'mobile'
-const iconSize = computed(() => ({ xs: 12, sm: 14, md: 16, lg: 20, xl: 20, row: touch ? 16 : 14 })[props.size])
+const iconSize = computed(() => ({ xs: 12, sm: 14, md: 16, lg: 20, xl: 20, fab: 24, row: touch ? 16 : 14 })[props.size])
 const sizeClass = computed(() => (props.size === 'row' ? (touch ? 'size-xl' : 'size-sm') : `size-${props.size}`))
 </script>
 
@@ -125,4 +125,13 @@ const sizeClass = computed(() => (props.size === 'row' ? (touch ? 'size-xl' : 's
   width: var(--size-xl);
   height: var(--size-xl);
 }
+.size-fab {
+  width: var(--size-xl-plus);
+  height: var(--size-xl-plus);
+  border-radius: var(--radius-2xl);
+  background: var(--accent-9);
+  color: var(--accent-contrast);
+  box-shadow: var(--shadow-md);
+}
+.size-fab:hover:not(:disabled) { background: var(--accent-10); color: var(--accent-contrast); }
 </style>
