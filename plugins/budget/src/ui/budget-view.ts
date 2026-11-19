@@ -2,11 +2,20 @@ import type { Logger } from '@arxhub/logger'
 import type { ObjectBar } from '@arxhub/plugin-shell'
 import type { ActionItem } from '@arxhub/uikit/core'
 import { toaster } from '@arxhub/uikit/hooks'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction, TransactionKind } from '../model'
 import { budgetMonths, monthName } from '../months'
-import { type BudgetSection, type DateRange, errorMessage, isValidMonth, localMonth, money, type TransactionFilter } from './budget-ui'
+import {
+  type BudgetSection,
+  type DateRange,
+  errorMessage,
+  isValidMonth,
+  type JournalCriteria,
+  localMonth,
+  money,
+  type TransactionFilter,
+} from './budget-ui'
 import type { BudgetUiPort } from './budget-ui-context'
 
 // What the budget screen is looking at. It outlives the page because two things outside the page read and
@@ -27,6 +36,7 @@ export class BudgetView {
   readonly section = ref<BudgetSection>('overview')
   readonly balanceCurrency = ref('')
   readonly filter = ref<TransactionFilter>({})
+  readonly journal = reactive<JournalCriteria>({ query: '', filter: {} })
   readonly totalsOpen = ref(false)
   readonly statistic = ref<'income' | 'expense' | null>(null)
   readonly statisticCurrency = ref<string>()
@@ -51,6 +61,7 @@ export class BudgetView {
   selectWallet(id?: string): void {
     if (this.wallet.value?.id === id) return
     this.walletId.value = id
+    if (this.wallet.value) delete this.journal.filter.currency
     if (this.statistic.value || Object.keys(this.filter.value).length) this.navigate('overview')
   }
 

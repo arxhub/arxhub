@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { Button, EmptyState, Row } from '@arxhub/uikit/core'
+import { Button, EmptyState, Row, SearchField } from '@arxhub/uikit/core'
 import { useShellFrame } from '@arxhub/uikit/hooks'
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
-import { accountCurrency, type DateRange, displayDay, type TransactionFilter, transactionAmount, visibleTransactions } from './budget-ui'
+import {
+  accountCurrency,
+  type DateRange,
+  displayDay,
+  indexJournal,
+  type JournalCriteria,
+  searchJournal,
+  type TransactionFilter,
+  transactionAmount,
+  visibleTransactions,
+} from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
+import JournalFilters from './JournalFilters.vue'
 import MobileTransactionHistory from './MobileTransactionHistory.vue'
 
 const props = defineProps<{ month: string; embedded?: boolean; range?: DateRange | null; currency?: string; filter?: TransactionFilter }>()
@@ -24,7 +35,33 @@ const filterLabel = computed(() => {
   if (props.filter?.categoryId !== undefined) return categoryName(props.filter.categoryId)
   return ''
 })
-const transactions = computed(() => visibleTransactions(budget.data.value, props.month, props.currency, props.filter, props.range))
+const detailJournal = reactive<JournalCriteria>({ query: '', filter: {} })
+const journal = computed(() => (view.section.value === 'transactions' && Object.keys(view.filter.value).length ? detailJournal : view.journal))
+const currencies = computed(() => [...new Set(budget.data.value.accounts.map((account) => account.currency))])
+const filtered = computed(() => Boolean(journal.value.query.trim() || Object.keys(journal.value.filter).length))
+const filterNames = computed(() => {
+  const { kind, categoryId, currency } = journal.value.filter
+  return [kind && t(`common.${kind}`), categoryId !== undefined && categoryName(categoryId), currency].filter(Boolean).join(' · ')
+})
+const scopedEntries = computed(() =>
+  visibleTransactions(
+    budget.data.value,
+    props.month,
+    props.currency,
+    {
+      ...journal.value.filter,
+      ...props.filter,
+    },
+    props.range,
+  ),
+)
+const searchIndex = computed(() => indexJournal(scopedEntries.value, budget.data.value, props.filter?.accountId))
+const transactions = computed(() => (journal.value.query.trim() ? searchJournal(searchIndex.value, journal.value.query) : scopedEntries.value))
+
+function resetJournal() {
+  journal.value.query = ''
+  journal.value.filter = {}
+}
 
 function accountName(id: string): string {
   return budget.data.value.accounts.find((entry) => entry.id === id)?.name ?? t('common.unknownAccount')
@@ -76,7 +113,16 @@ function metadata(entry: BudgetTransaction): string {
       </div>
     </div>
 
-    <EmptyState v-if="transactions.length === 0" icon="lu:receipt" :text="range ? t('transactions.emptyPeriod') : t('transactions.empty')">
+    <div class="journal-tools">
+      <SearchField v-model="journal.query" :flush="touch" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" />
+      <JournalFilters v-model="journal.filter" :context="filter" :categories="budget.data.value.categories" :currencies="currencies" />
+    </div>
+    <div v-if="filtered" class="filter-status">
+      <span role="status">{{ t('transactions.found', { count: transactions.length }) }}<template v-if="filterNames"> · {{ filterNames }}</template></span>
+      <Button variant="ghost" @click="resetJournal">{{ t('transactions.reset') }}</Button>
+    </div>
+    <EmptyState v-if="!transactions.length && filtered" icon="lu:search" :text="t('transactions.noMatches')" />
+    <EmptyState v-else-if="transactions.length === 0" icon="lu:receipt" :text="range ? t('transactions.emptyPeriod') : t('transactions.empty')">
       <template #actions><Button :size="buttonSize" @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
     </EmptyState>
     <MobileTransactionHistory v-else-if="touch" :transactions="transactions" :account-id="filter?.accountId" @edit="emit('edit', $event)" />
@@ -111,6 +157,12 @@ function metadata(entry: BudgetTransaction): string {
   flex-direction: column;
   gap: 16px;
 }
+
+.journal-tools { display: flex; align-items: center; min-width: 0; gap: var(--space-2); }
+.journal-tools > :first-child { flex: 1; min-width: 0; }
+.touch .journal-tools { margin-inline: calc(-1 * var(--size-xs-half)); }
+.filter-status { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }
+.filter-status span { overflow-wrap: anywhere; min-width: 0; }
 
 .section-head {
   display: flex;

@@ -1,4 +1,5 @@
 import { describeError, formatDate, locale } from '@arxhub/i18n'
+import { t } from '../i18n/messages'
 import type { BudgetData, BudgetTransaction } from '../model'
 import { currencyDigits, formatAmount } from '../money'
 
@@ -82,6 +83,48 @@ export interface TransactionFilter {
   kind?: 'income' | 'expense' | 'transfer'
 }
 
+export interface JournalCriteria {
+  query: string
+  filter: TransactionFilter
+}
+
+function normalizeSearch(text: string): string {
+  return text.normalize('NFKC').toLocaleLowerCase(locale()).replaceAll('ё', 'е').replaceAll('−', '-')
+}
+
+// The journal caches these strings across keystrokes. Formatting money belongs here, once per row.
+export function indexJournal(entries: BudgetTransaction[], data: BudgetData, accountId?: string) {
+  const accounts = new Map(data.accounts.map((account) => [account.id, account]))
+  const categories = new Map(data.categories.map((category) => [category.id, category.name]))
+  const places = new Map(data.places.map((place) => [place.id, place.name]))
+  return entries.map((entry) => {
+    const account = accounts.get(entry.accountId)
+    const decimal = account && amountInput(entry.amount, account.currency)
+    const fields = [
+      entry.title,
+      entry.note,
+      entry.date,
+      entry.time,
+      t(`common.${entry.kind}`),
+      account?.name,
+      account?.currency,
+      entry.toAccountId && accounts.get(entry.toAccountId)?.name,
+      entry.categoryId ? categories.get(entry.categoryId) : entry.kind !== 'transfer' && t('common.uncategorized'),
+      entry.placeId && places.get(entry.placeId),
+      ...entry.items.map((item) => item.name),
+      account && transactionAmount(entry, account.currency, accountId),
+      decimal,
+      decimal?.replace('.', ','),
+    ]
+    return { entry, text: normalizeSearch(fields.filter(Boolean).join(' ')) }
+  })
+}
+
+export function searchJournal(index: ReturnType<typeof indexJournal>, query: string): BudgetTransaction[] {
+  const words = normalizeSearch(query).trim().split(/\s+/)
+  return index.filter((row) => words.every((word) => row.text.includes(word))).map((row) => row.entry)
+}
+
 export function visibleTransactions(
   data: BudgetData,
   month: string,
@@ -95,7 +138,7 @@ export function visibleTransactions(
         (range ? entry.date >= range.start && entry.date <= range.end : entry.date.startsWith(`${month}-`)) &&
         (!(filter.currency || currency) || accountCurrency(data, entry.accountId) === (filter.currency || currency)) &&
         (!filter.accountId || entry.accountId === filter.accountId || entry.toAccountId === filter.accountId) &&
-        (filter.categoryId === undefined || entry.categoryId === filter.categoryId) &&
+        (filter.categoryId === undefined || (entry.kind !== 'transfer' && entry.categoryId === filter.categoryId)) &&
         (!filter.kind || entry.kind === filter.kind),
     )
     .toSorted((left, right) => right.date.localeCompare(left.date) || (right.time ?? '').localeCompare(left.time ?? ''))

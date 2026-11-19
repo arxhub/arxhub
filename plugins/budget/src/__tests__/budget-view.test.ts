@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type BudgetTransaction, validateBudget } from '../model'
-import { visibleTransactions } from '../ui/budget-ui'
+import { indexJournal, searchJournal, transactionAmount, visibleTransactions } from '../ui/budget-ui'
 
 const data = validateBudget({
   version: 2,
@@ -50,8 +50,20 @@ describe('budget view projection', () => {
       visibleTransactions(entries, '2026-11', '', { categoryId: null, kind: 'expense', currency: 'USD' }).map((entry) => entry.id),
     ).toEqual(['expense'])
   })
+  it('searches transfer destinations, notes, receipt items and amounts only inside the supplied rows', () => {
+    const receipt = { ...transaction, note: 'Поездка', items: [{ id: 'tea', name: 'Мёд', quantity: '1', unitPrice: 100, total: 100 }] }
+    expect(searchJournal(indexJournal([receipt], entries), '  МЕД   поездка 1.00 ')).toEqual([receipt])
+    expect(searchJournal(indexJournal(entries.transactions, entries), 'BANK cash').map((entry) => entry.id)).toEqual(['transfer'])
+    expect(searchJournal(indexJournal([receipt], entries), 'Bank')).toEqual([])
+    const incoming = visibleTransactions(entries, '2026-11', '', { accountId: 'b' })
+    expect(searchJournal(indexJournal(incoming, entries, 'b'), transactionAmount(incoming[0]!, 'USD', 'b'))).toEqual(incoming)
+    expect(visibleTransactions(entries, '2026-11', '', { categoryId: null }).map((entry) => entry.id)).toEqual(['eur', 'expense'])
+  })
   it('filters a custom period inclusively across months', () => {
-    expect(visibleTransactions(entries, '2026-11', 'USD', {}, { start: '2026-10-31', end: '2026-11-04' }).map((entry) => entry.id))
-      .toEqual(['transfer', 'expense', 'old'])
+    expect(visibleTransactions(entries, '2026-11', 'USD', {}, { start: '2026-10-31', end: '2026-11-04' }).map((entry) => entry.id)).toEqual([
+      'transfer',
+      'expense',
+      'old',
+    ])
   })
 })
