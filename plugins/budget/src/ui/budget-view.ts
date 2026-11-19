@@ -25,9 +25,9 @@ export class BudgetView {
   readonly month = ref(localMonth())
   readonly range = ref<DateRange | null>(null)
   readonly section = ref<BudgetSection>('overview')
-  readonly periodTotalsExpanded = ref(false)
   readonly balanceCurrency = ref('')
   readonly filter = ref<TransactionFilter>({})
+  readonly totalsOpen = ref(false)
   readonly statistic = ref<'income' | 'expense' | null>(null)
   readonly statisticCurrency = ref<string>()
   readonly newKind = ref<TransactionKind | undefined>()
@@ -55,6 +55,7 @@ export class BudgetView {
   }
 
   navigate(section: BudgetSection): void {
+    this.totalsOpen.value = false
     this.section.value = section
     this.filter.value = {}
     this.statistic.value = null

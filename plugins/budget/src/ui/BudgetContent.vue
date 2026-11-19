@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Button } from '@arxhub/uikit/core'
+import { Button, EmptyState } from '@arxhub/uikit/core'
 import { t } from '../i18n/messages'
 import AccountsView from './AccountsView.vue'
+import BudgetBalance from './BudgetBalance.vue'
 import BudgetSummary from './BudgetSummary.vue'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
@@ -17,7 +18,11 @@ const wallet = view.wallet
 <template>
   <div class="content" :class="{ columns: columns && view.section.value === 'overview' && !view.statistic.value }">
     <template v-if="view.section.value === 'overview'">
-      <BudgetSummary v-model:balance-currency="view.balanceCurrency.value" :data="budget.data.value" :month="view.month.value" :range="view.range.value" :statistic="view.statistic.value" :statistic-currency="view.statisticCurrency.value" :desktop="columns" @statistics="(kind, currency) => view.showStatistics(kind, currency)" @transactions="view.showTransactions($event)" @back="view.statistic.value = null" />
+      <div class="summary-column" data-testid="budget-summary">
+        <EmptyState v-if="!budget.data.value.accounts.length" icon="lu:wallet" :text="t('summary.noAccounts')" />
+        <BudgetBalance v-if="!view.statistic.value" />
+        <BudgetSummary />
+      </div>
       <TransactionsView v-if="!view.statistic.value" :month="view.month.value" :range="view.range.value" :filter="wallet ? { accountId: wallet.id } : undefined" @add="view.addTransaction(undefined, wallet?.id)" @edit="view.editTransaction($event)" />
     </template>
     <template v-else-if="view.section.value === 'transactions'">
@@ -30,6 +35,7 @@ const wallet = view.wallet
   </div>
 </template>
 <style scoped>
+.summary-column { display: grid; align-content: start; gap: var(--space-2); min-width: 0; }
 .content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 @container (min-width: 656px) {
   .content.columns { display: grid; grid-template-columns: minmax(224px, 28%) minmax(0, 1fr); align-items: start; gap: 32px; }

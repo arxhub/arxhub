@@ -52,6 +52,7 @@ export const en = {
     loadFailed: 'Could not load budget',
   },
   summary: {
+    totals: 'Totals',
     currentBalance: 'Current balance',
     wallets: 'Wallets',
     walletChoice: 'Wallet: {name}',

@@ -1,71 +1,50 @@
 <script setup lang="ts">
-import { BottomSheet, Button, Dropdown, EmptyState, Icon, MenuItem, Row } from '@arxhub/uikit/core'
-import { computed, ref } from 'vue'
+import { Button, EmptyState, Icon, Row } from '@arxhub/uikit/core'
+import { useShellFrame } from '@arxhub/uikit/hooks'
+import { computed } from 'vue'
 import { t } from '../i18n/messages'
-import { accountBalance, type BudgetData } from '../model'
-import { monthName } from '../months'
-import { type DateRange, money, type TransactionFilter, visibleTransactions } from './budget-ui'
+import { money, visibleTransactions } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 
 import { budgetView } from './budget-view'
 
-const { budget, estimateBalance } = useBudgetUi()
-const props = defineProps<{
-  data: BudgetData
-  month: string
-  range?: DateRange | null
-  statistic?: 'income' | 'expense' | null
-  statisticCurrency?: string
-  desktop?: boolean
-}>()
+defineProps<{ highlights?: boolean }>()
+
+const { budget } = useBudgetUi()
 const view = budgetView(budget)
-const wallet = view.wallet
-const choosingCurrency = ref(false)
-const expanded = view.periodTotalsExpanded
-const emit = defineEmits<{ statistics: [kind: 'income' | 'expense', currency?: string]; transactions: [filter: TransactionFilter]; back: [] }>()
-const accounts = computed(() => (wallet.value ? [wallet.value] : props.data.accounts))
+const { wallet, month, range, statistic, statisticCurrency } = view
+const { data } = budget
+const desktop = useShellFrame() === 'desktop'
+const accounts = computed(() => (wallet.value ? [wallet.value] : data.value.accounts))
 const transactions = computed(() =>
   visibleTransactions(
-    props.data,
-    props.month,
-    wallet.value?.currency || (props.statistic ? props.statisticCurrency : ''),
+    data.value,
+    month.value,
+    wallet.value?.currency || (statistic.value ? statisticCurrency.value : ''),
     { accountId: wallet.value?.id },
-    props.range,
+    range.value,
   ),
 )
 const totals = computed(() =>
   [...new Set(accounts.value.map((account) => account.currency))].map((currency) => {
     const entries = transactions.value.filter(
-      (entry) => props.data.accounts.find((account) => account.id === entry.accountId)?.currency === currency,
+      (entry) => data.value.accounts.find((account) => account.id === entry.accountId)?.currency === currency,
     )
     return {
       currency,
-      balance: accounts.value
-        .filter((account) => account.currency === currency && (wallet.value || account.includeInBalance))
-        .reduce((sum, account) => sum + accountBalance(props.data, account.id), 0),
       income: entries.filter((entry) => entry.kind === 'income').reduce((sum, entry) => sum + entry.amount, 0),
       expense: entries.filter((entry) => entry.kind === 'expense').reduce((sum, entry) => sum + entry.amount, 0),
     }
   }),
 )
-const balanceCurrency = defineModel<string>('balanceCurrency', { default: '' })
-const activeBalance = computed(() => totals.value.find((total) => total.currency === balanceCurrency.value) ?? totals.value[0])
-const combined = computed(() => {
-  const currency = activeBalance.value?.currency
-  if (wallet.value || !currency) return
-  const included = props.data.accounts.filter((account) => account.includeInBalance)
-  const missing = [...new Set(included.map((account) => account.currency).filter((code) => code !== currency))]
-  if (missing.length) return estimateBalance ? estimateBalance(currency) : { missing }
-  const amount = Number(included.reduce((sum, account) => sum + BigInt(accountBalance(props.data, account.id)), 0n))
-  return Number.isSafeInteger(amount) ? { amount, converted: false } : null
-})
-const balanceAmount = computed(() =>
-  wallet.value ? activeBalance.value?.balance : combined.value && 'amount' in combined.value ? combined.value.amount : undefined,
-)
+function activity(kind: 'income' | 'expense') {
+  const active = totals.value.filter((total) => total[kind] > 0)
+  return active.length ? active : totals.value.slice(0, 1)
+}
 const categories = computed(() => {
   const groups = new Map<string, { categoryId: string | null; currency: string; amount: number }>()
-  for (const entry of transactions.value.filter((entry) => entry.kind === props.statistic)) {
-    const currency = props.data.accounts.find((account) => account.id === entry.accountId)?.currency ?? ''
+  for (const entry of transactions.value.filter((entry) => entry.kind === statistic.value)) {
+    const currency = data.value.accounts.find((account) => account.id === entry.accountId)?.currency ?? ''
     const key = JSON.stringify([entry.categoryId, currency])
     const group = groups.get(key) ?? { categoryId: entry.categoryId, currency, amount: 0 }
     group.amount += entry.amount
@@ -76,7 +55,7 @@ const categories = computed(() => {
 function categoryName(id: string | null) {
   return id === null
     ? t('common.uncategorized')
-    : (props.data.categories.find((category) => category.id === id)?.name ?? t('common.unknownCategory'))
+    : (data.value.categories.find((category) => category.id === id)?.name ?? t('common.unknownCategory'))
 }
 function share(amount: number, currency: string) {
   const total = categories.value.filter((entry) => entry.currency === currency).reduce((sum, entry) => sum + entry.amount, 0)
@@ -84,58 +63,33 @@ function share(amount: number, currency: string) {
 }
 </script>
 <template>
-  <section class="summary" :class="{ overview: !statistic, mobile: !desktop }" data-testid="budget-summary">
+  <section class="summary" :class="{ overview: !statistic, mobile: !desktop }">
     <template v-if="statistic">
-      <Button variant="ghost" icon="lu:arrow-left" @click="emit('back')">{{ t('screen.back') }}</Button>
+      <Button variant="ghost" icon="lu:arrow-left" @click="view.statistic.value = null">{{ t('screen.back') }}</Button>
       <h2>{{ statistic === 'income' ? t('summary.incomeStats') : t('summary.expenseStats') }}</h2>
       <EmptyState v-if="!categories.length" icon="lu:chart-pie" :text="range ? t('summary.noPeriodActivity') : t('summary.noActivity')" />
-      <Row v-for="entry in categories" :key="`${entry.categoryId}:${entry.currency}`" as="button" type="button" icon="lu:tag" list @click="emit('transactions', { kind: statistic, categoryId: entry.categoryId, currency: entry.currency })">
+      <Row v-for="entry in categories" :key="`${entry.categoryId}:${entry.currency}`" as="button" type="button" icon="lu:tag" list @click="view.showTransactions({ kind: statistic, categoryId: entry.categoryId, currency: entry.currency })">
         <span class="name">{{ categoryName(entry.categoryId) }}</span>
         <span class="muted">{{ share(entry.amount, entry.currency) }}</span>
         <span class="amount">{{ money(entry.amount, entry.currency) }}</span>
       </Row>
     </template>
-    <template v-else>
-      <EmptyState v-if="!accounts.length" icon="lu:wallet" :text="t('summary.noAccounts')" />
-      <section v-if="activeBalance" class="current-balance" data-testid="budget-current-balance">
-        <div class="balance-head">
-          <h2>{{ t(wallet ? 'summary.walletBalance' : 'summary.totalBalance') }}</h2>
-          <Dropdown v-if="desktop && totals.length > 1" placement="bottom-end">
-            <template #trigger>
-              <Button size="sm" variant="ghost" icon="lu:chevron-down" :aria-label="t('summary.balanceCurrency', { currency: activeBalance.currency })">{{ activeBalance.currency }}</Button>
-            </template>
-            <MenuItem v-for="total in totals" :key="total.currency" :value="total.currency"
-              :aria-current="total.currency === activeBalance.currency ? 'true' : undefined" @select="balanceCurrency = total.currency">
-              {{ total.currency }}
-            </MenuItem>
-          </Dropdown>
-          <Button v-else-if="totals.length > 1" variant="ghost" icon="lu:chevron-down" aria-haspopup="dialog"
-            :aria-label="t('summary.balanceCurrency', { currency: activeBalance.currency })" @click="choosingCurrency = true">{{ activeBalance.currency }}</Button>
-        </div>
-        <div class="balance balance-total" :class="{ negative: balanceAmount !== undefined && balanceAmount < 0 }">
-          <strong v-if="balanceAmount !== undefined">{{ combined && 'converted' in combined && combined.converted ? '≈ ' : '' }}{{ money(balanceAmount, activeBalance.currency) }}</strong>
-          <span v-else class="muted">{{ combined && 'missing' in combined ? t('summary.missingRates', { currencies: combined.missing.join(', ') }) : t('summary.unavailableBalance') }}</span>
-        </div>
-        <span v-if="wallet && !wallet.includeInBalance" class="muted">{{ t('summary.excluded') }}</span>
-      </section>
-      <BottomSheet v-if="!desktop" :open="choosingCurrency" :title="t('screen.currency')" @close="choosingCurrency = false">
-        <Row v-for="total in totals" :key="total.currency" as="button" type="button" list :label="total.currency"
-          :checked="activeBalance?.currency === total.currency" :aria-current="activeBalance?.currency === total.currency ? 'true' : undefined"
-          @click="balanceCurrency = total.currency; choosingCurrency = false" />
-      </BottomSheet>
-      <Row v-if="!desktop && totals.length > 1" as="button" type="button" flush :aria-expanded="expanded"
-        @click="expanded = !expanded">
-        <span class="name">{{ t('summary.periodTotals') }}</span><span class="muted">{{ monthName(month) }}</span>
-        <Icon :name="expanded ? 'lu:chevron-up' : 'lu:chevron-down'" :size="16" />
+    <div v-else-if="highlights" class="flows">
+      <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button" choice @click="view.showStatistics(kind)">
+        <span class="flow">
+          <span class="flow-label"><Icon :name="kind === 'income' ? 'lu:arrow-down-left' : 'lu:arrow-up-right'" :size="16" />{{ t(kind === 'income' ? 'common.income' : 'summary.expenses') }}</span>
+          <span v-for="total in activity(kind)" :key="total.currency" class="flow-amount" :class="total[kind] ? kind : undefined">{{ total[kind] ? (kind === 'income' ? '+' : '−') : '' }}{{ money(total[kind], total.currency) }}</span>
+        </span>
       </Row>
-      <template v-if="desktop || totals.length === 1 || expanded">
+    </div>
+    <template v-else>
         <section v-for="total in totals" :key="total.currency" class="currency-summary period-summary" :aria-label="t('summary.periodTotals')">
-        <h2>{{ !desktop && totals.length > 1 ? total.currency : t('summary.periodTotals') }}<template v-if="desktop && totals.length > 1"> · {{ total.currency }}</template><template v-if="!desktop && totals.length === 1"> · {{ monthName(month) }}</template></h2>
+        <h2>{{ !desktop ? total.currency : t('summary.periodTotals') }}<template v-if="desktop && totals.length > 1"> · {{ total.currency }}</template></h2>
         <div class="monthly">
           <div class="period-actions">
             <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button"
               :flush="!desktop"
-              @click="emit('statistics', kind, total.currency)">
+              @click="view.showStatistics(kind, total.currency)">
               <span class="name">{{ t(kind === 'income' ? 'common.income' : 'summary.expenses') }}
                 <Icon class="detail-arrow" name="lu:chevron-right" :size="14" />
               </span>
@@ -150,7 +104,6 @@ function share(amount: number, currency: string) {
           </div>
         </div>
         </section>
-      </template>
     </template>
   </section>
 </template>
@@ -167,16 +120,17 @@ function share(amount: number, currency: string) {
 .period-net .name, .period-net .amount { color: var(--gray-12); font-weight: var(--font-weight-semibold); }
 .period-summary .income, .period-net .positive { color: var(--success-11); }
 .period-summary .expense, .period-net .negative { color: var(--danger-11); }
-.balance { display: flex; flex-direction: column; gap: 4px; color: var(--gray-12); }
-.balance strong { font-size: var(--font-size-2xl); line-height: var(--line-height-tight); font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--gray-12); }
 .muted { color: var(--gray-11); font-size: var(--font-size-sm); }
-.current-balance { display: grid; gap: var(--space-2); padding: var(--space-2); }
-.balance-head h2 { line-height: var(--line-height-tight); }
-.balance-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
-.balance-total.negative { color: var(--danger-11); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .amount { font-variant-numeric: tabular-nums; font-size: var(--font-size-sm); text-align: end; overflow-wrap: anywhere; }
-.mobile .current-balance, .mobile .period-summary { padding-inline: 0; }
+.mobile .period-summary { padding-inline: 0; }
 .mobile .period-actions { margin-inline: 0; }
+.flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.flow { display: grid; align-self: stretch; align-content: start; min-width: 0; gap: 4px; text-align: start; overflow-wrap: anywhere; }
+.flow-label { display: flex; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }
+.flow-amount { font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; line-height: var(--line-height-tight); }
+.flow-amount:nth-child(2) { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
+.flow .income { color: var(--success-11); }
+.flow .expense { color: var(--danger-11); }
 </style>

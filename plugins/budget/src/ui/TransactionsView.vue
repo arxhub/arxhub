@@ -4,12 +4,12 @@ import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
-import { accountCurrency, type DateRange, displayDay, money, type TransactionFilter, visibleTransactions } from './budget-ui'
+import { accountCurrency, type DateRange, displayDay, type TransactionFilter, transactionAmount, visibleTransactions } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
-
 import { budgetView } from './budget-view'
+import MobileTransactionHistory from './MobileTransactionHistory.vue'
 
-const props = defineProps<{ month: string; range?: DateRange | null; currency?: string; filter?: TransactionFilter }>()
+const props = defineProps<{ month: string; embedded?: boolean; range?: DateRange | null; currency?: string; filter?: TransactionFilter }>()
 const emit = defineEmits<{
   add: []
   edit: [transaction: BudgetTransaction]
@@ -57,30 +57,20 @@ function title(transaction: BudgetTransaction) {
 }
 
 function metadata(entry: BudgetTransaction): string {
-  const parts = touch ? [displayDay(entry.date)] : [entry.time]
+  const parts = [entry.time]
   if (entry.kind === 'transfer' && entry.toAccountId) {
     parts.push(`${accountName(entry.accountId)} → ${accountName(entry.toAccountId)}`)
   } else {
     if (!props.filter?.accountId) parts.push(accountName(entry.accountId))
-    if ((!touch || props.filter?.accountId) && (entry.title || entry.note)) parts.push(categoryName(entry.categoryId))
+    if (entry.title || entry.note) parts.push(categoryName(entry.categoryId))
   }
-  return [...parts, ...(touch ? [] : details(entry))].filter(Boolean).join(' · ')
-}
-
-function displayAmount(transaction: BudgetTransaction): string {
-  const currency = accountCurrency(budget.data.value, transaction.accountId)
-  if (transaction.kind === 'transfer' && props.filter?.accountId) {
-    const outgoing = transaction.accountId === props.filter.accountId
-    return (outgoing ? '−' : '+') + money(transaction.amount, currency)
-  }
-  const prefix = transaction.kind === 'income' ? '+' : ''
-  return prefix + money(transaction.kind === 'expense' ? -transaction.amount : transaction.amount, currency)
+  return [...parts, ...details(entry)].filter(Boolean).join(' · ')
 }
 </script>
 
 <template>
-  <section class="section" :class="{ touch, journal: !touch }" data-testid="budget-transactions" aria-labelledby="budget-transactions-heading">
-    <div class="section-head">
+  <section class="section" :class="{ touch, journal: !touch }" data-testid="budget-transactions" :aria-labelledby="embedded ? undefined : 'budget-transactions-heading'" :aria-label="embedded ? t('transactions.title') : undefined">
+    <div v-if="!embedded" class="section-head">
       <div>
         <h2 id="budget-transactions-heading">{{ t('transactions.title') }}<template v-if="filterLabel"> · {{ filterLabel }}</template><span class="journal-count"> · {{ transactions.length }}</span></h2>
       </div>
@@ -89,6 +79,7 @@ function displayAmount(transaction: BudgetTransaction): string {
     <EmptyState v-if="transactions.length === 0" icon="lu:receipt" :text="range ? t('transactions.emptyPeriod') : t('transactions.empty')">
       <template #actions><Button :size="buttonSize" @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
     </EmptyState>
+    <MobileTransactionHistory v-else-if="touch" :transactions="transactions" :account-id="filter?.accountId" @edit="emit('edit', $event)" />
     <div v-else class="list">
       <Row
         v-for="transaction in transactions"
@@ -98,15 +89,14 @@ function displayAmount(transaction: BudgetTransaction): string {
         type="button"
         :disabled="budget.busy.value"
         @click="emit('edit', transaction)"
-        :list="touch ? 'two-line' : false"
         wrap
         :data-transaction-id="transaction.id"
       >
-        <span v-if="!touch" class="journal-date">{{ displayDay(transaction.date) }}</span>
+        <span class="journal-date">{{ displayDay(transaction.date) }}</span>
         <div class="transaction-content">
           <div class="row-title-line">
             <span class="row-title">{{ title(transaction) }}</span>
-            <span class="amount" :class="transaction.kind">{{ displayAmount(transaction) }}</span>
+            <span class="amount" :class="transaction.kind">{{ transactionAmount(transaction, accountCurrency(budget.data.value, transaction.accountId), filter?.accountId) }}</span>
           </div>
           <span class="row-meta">{{ metadata(transaction) }}</span>
         </div>
@@ -213,10 +203,4 @@ h2 {
   .journal .row-meta { grid-area: 1 / 2; }
   .journal .amount { grid-area: 1 / 3; }
 }
-.touch .list { gap: 0; }
-.touch .transaction-content { width: 100%; align-items: stretch; }
-.touch .row-title-line { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); }
-.touch .row-title { white-space: normal; overflow-wrap: anywhere; }
-.touch .amount { text-align: end; }
-
 </style>

@@ -1,9 +1,12 @@
 import { describeError, formatDate, locale } from '@arxhub/i18n'
-import type { BudgetData } from '../model'
+import type { BudgetData, BudgetTransaction } from '../model'
 import { currencyDigits, formatAmount } from '../money'
 
 export type BudgetSection = 'overview' | 'transactions' | 'accounts' | 'categories' | 'places'
-export interface DateRange { start: string; end: string }
+export interface DateRange {
+  start: string
+  end: string
+}
 
 export function localDate(now = new Date()): string {
   const year = String(now.getFullYear()).padStart(4, '0')
@@ -63,6 +66,15 @@ export function money(minor: number, currency: string): string {
   return formatAmount(minor, currency, locale())
 }
 
+export function transactionAmount(transaction: BudgetTransaction, currency: string, accountId?: string): string {
+  if (transaction.kind === 'transfer' && accountId) {
+    const outgoing = transaction.accountId === accountId
+    return (outgoing ? '−' : '+') + money(transaction.amount, currency)
+  }
+  const prefix = transaction.kind === 'income' ? '+' : ''
+  return prefix + money(transaction.kind === 'expense' ? -transaction.amount : transaction.amount, currency)
+}
+
 export interface TransactionFilter {
   currency?: string
   accountId?: string
@@ -70,7 +82,13 @@ export interface TransactionFilter {
   kind?: 'income' | 'expense' | 'transfer'
 }
 
-export function visibleTransactions(data: BudgetData, month: string, currency = '', filter: TransactionFilter = {}, range: DateRange | null = null) {
+export function visibleTransactions(
+  data: BudgetData,
+  month: string,
+  currency = '',
+  filter: TransactionFilter = {},
+  range: DateRange | null = null,
+) {
   return data.transactions
     .filter(
       (entry) =>

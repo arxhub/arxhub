@@ -59,6 +59,12 @@ async function section(app: Page, name: string): Promise<void> {
   if (await isMobileFrame(app)) await activeTypeKey(app).click()
   await app.getByRole('tree', { name: 'Budget sections' }).getByRole('treeitem', { name, exact: true }).click()
 }
+async function selectReport(app: Page, label: 'Totals' | 'Transactions'): Promise<void> {
+  if (!(await isMobileFrame(app))) return
+  if (label === 'Totals') await app.getByRole('button', { name: 'Totals', exact: true }).click()
+  else await app.getByRole('dialog', { name: 'Totals', exact: true }).getByTestId('sheet-close').click()
+}
+
 async function newEntry(app: Page, amount: string, kind = 'Expense'): Promise<Locator> {
   await app.getByRole('button', { name: 'New transaction', exact: true }).click()
   const dialog = app.getByRole('dialog', { name: 'New transaction', exact: true })
@@ -116,7 +122,10 @@ test.describe('budget accounting', () => {
     }
     await showMonth(app, '2026-09')
     const summary = app.getByTestId('budget-summary')
-    for (const amount of ['2,000.00', '250.50', '1,749.50', '2,749.50']) await expect(summary).toContainText(amount)
+    await expect(summary).toContainText('2,749.50')
+    await selectReport(app, 'Totals')
+    const report = (await isMobileFrame(app)) ? app.getByRole('dialog', { name: 'Totals' }) : summary
+    for (const amount of ['2,000.00', '250.50', '1,749.50']) await expect(report).toContainText(amount)
     const lines = (await vault.readData(storage))
       .trim()
       .split('\n')
@@ -277,8 +286,10 @@ test('integrated review and entry preserve context, keyboard and money', async (
   await app.reload()
   await openType(app, 'Budget', 'arxhub.budget')
   const summary = app.getByTestId('budget-summary')
-  await expect(summary).toContainText('125.50')
-  await summary.getByRole('button', { name: /Expenses/ }).click()
+  await selectReport(app, 'Totals')
+  const report = (await isMobileFrame(app)) ? app.getByRole('dialog', { name: 'Totals' }) : summary
+  await expect(report).toContainText('125.50')
+  await report.getByRole('button', { name: /Expenses/ }).click()
   await expect(summary).toContainText('Expense statistics')
   await summary.getByRole('button', { name: /Food/ }).click()
   await expect(app.getByTestId('budget-transactions')).toContainText('Groceries')
@@ -286,6 +297,7 @@ test('integrated review and entry preserve context, keyboard and money', async (
   await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
   await expect(summary).toContainText('Expense statistics')
   await summary.getByRole('button', { name: 'Back', exact: true }).click()
+  await selectReport(app, 'Transactions')
   await expect(app.getByTestId('budget-transactions')).toBeVisible()
   const artifact = `../issue-board/evidence/budget-integrated/${info.project.name}`
   await app.screenshot({ path: `${artifact}-overview-light.png` })
@@ -449,7 +461,10 @@ test('transfer stays out of spending and an edited transaction can be duplicated
   expect(records.filter((entry) => entry.type === 'transaction')).toMatchObject([
     { kind: 'transfer', accountId: 'rub', toAccountId: 'savings', amount: 10000 },
   ])
-  await expect(app.getByTestId('budget-summary').getByRole('button', { name: /Expenses/ })).toContainText('0.00')
+  await selectReport(app, 'Totals')
+  const report = (await isMobileFrame(app)) ? app.getByRole('dialog', { name: 'Totals' }) : app.getByTestId('budget-summary')
+  await expect(report.getByRole('button', { name: /Expenses/ })).toContainText('0.00')
+  await selectReport(app, 'Transactions')
   await app
     .getByTestId('budget-transactions')
     .getByRole('button', { name: /Transfer/ })

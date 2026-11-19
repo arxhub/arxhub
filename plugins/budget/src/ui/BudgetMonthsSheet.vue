@@ -11,6 +11,8 @@ import { budgetView, spentLabel } from './budget-view'
 
 // The second tap on Budget: the periods, newest first under their year, each with what it cost. Choosing
 // one is the whole job, so the sheet goes away with it.
+const props = defineProps<{ monthsOnly?: boolean }>()
+const emit = defineEmits<{ picked: [] }>()
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const navHost = useNavHost()
@@ -24,14 +26,15 @@ function detail(month: string, expenses: { currency: string; amount: number }[])
 
 function pick(month: string): void {
   view.showMonth(month)
-  navHost?.navigated?.()
+  if (props.monthsOnly) emit('picked')
+  else navHost?.navigated?.()
 }
 </script>
 
 <template>
   <nav :aria-label="t('month.list')" data-testid="budget-months">
-    <BudgetSectionList marked />
-    <SectionLabel inset>{{ t('type.months') }}</SectionLabel>
+    <BudgetSectionList v-if="!monthsOnly" marked />
+    <SectionLabel v-if="!monthsOnly" inset>{{ t('type.months') }}</SectionLabel>
     <template v-for="year in years" :key="year.year">
       <SectionLabel inset>{{ year.year }}</SectionLabel>
       <Row
