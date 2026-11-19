@@ -126,7 +126,7 @@ test.describe('mobile navigation v2', () => {
   test("Budget's second tap is its months by year, the current one marked", async ({ app }) => {
     await openType(app, 'Budget', 'arxhub.budget')
     await activeTypeKey(app).click()
-    const sheet = app.getByRole('dialog', { name: 'Budget · Months', exact: true })
+    const sheet = app.getByRole('dialog', { name: 'Budget', exact: true })
     await expect(sheet).toBeVisible()
 
     const now = new Date()

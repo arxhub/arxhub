@@ -7,12 +7,15 @@ import {
   BudgetPage,
   BudgetUiKey,
   type BudgetUiPort,
+  budgetType,
   budgetView,
   CategoryDialog,
   TransactionDialog,
 } from '@arxhub/plugin-budget/ui'
+import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed, provide, ref, shallowRef } from 'vue'
 import ExampleOverlays from '../ExampleOverlays.vue'
+import ShellExample from '../shell/ShellExample.vue'
 import { addJournalMonth, type BalanceScenario, convertFixtureAmount, estimateFixtureBalance, extraBalanceAccounts } from './balance-fixture'
 
 const props = defineProps<{
@@ -199,6 +202,9 @@ provide(BudgetUiKey, {
   estimateBalance: scenario ? (currency) => estimateFixtureBalance(data.value, currency, scenario) : undefined,
   logger: { info() {}, warn() {}, error() {} },
 })
+// biome-ignore lint/correctness/useHookAtTopLevel: Vue script setup is the component setup function
+const framed = useShellFrame() === 'mobile' && (!props.surface || props.surface === 'page')
+const app = framed ? budgetType(port, BudgetPage, BudgetNav, BudgetMonthsSheet) : undefined
 const view = budgetView(port)
 view.month.value = '2026-07'
 view.section.value = props.section ?? 'overview'
@@ -207,11 +213,12 @@ const previousAccount = computed(() => (props.editing ? data.value.accounts[0] :
 const previousCategory = computed(() => (props.editing ? data.value.categories[0] : undefined))
 const previousTransaction = computed(() => (props.editing ? data.value.transactions[0] : undefined))
 </script>
-<template><ExampleOverlays />
+<template><ExampleOverlays v-if="!framed" />
   <AccountDialog v-if="surface === 'account'" v-model:open="open" :previous="previousAccount" />
   <CategoryDialog v-else-if="surface === 'category'" v-model:open="open" :previous="previousCategory" />
   <TransactionDialog v-else-if="surface === 'transaction'" v-model:open="open" :previous="previousTransaction" />
   <BudgetNav v-else-if="surface === 'nav'" />
   <BudgetMonthsSheet v-else-if="surface === 'months'" />
+  <ShellExample v-else-if="app" :initial-app="app" />
   <BudgetPage v-else />
 </template>

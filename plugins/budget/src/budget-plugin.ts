@@ -2,11 +2,9 @@ import { Plugin, type PluginArgs, type PluginContext } from '@arxhub/core'
 import { RepositoryExtension } from '@arxhub/plugin-repository'
 import { ShellExtension } from '@arxhub/plugin-shell'
 import { PluginVfs } from '@arxhub/vfs'
-import { markRaw, watch } from 'vue'
+import { watch } from 'vue'
 import { BudgetExtension } from './budget-extension'
 import { type BudgetCapture, browserBudgetCapture } from './capture-media'
-import { BUDGET_TYPE_ID } from './contributions'
-import { t } from './i18n/messages'
 import { manifest } from './manifest'
 import { mergeBudgets } from './merge'
 import { ReceiptPhotoStore } from './receipt-photo-store'
@@ -14,7 +12,7 @@ import { BudgetStore } from './store'
 import BudgetMonthsSheet from './ui/BudgetMonthsSheetHost.vue'
 import BudgetNav from './ui/BudgetNavHost.vue'
 import BudgetPage from './ui/BudgetPageHost.vue'
-import { budgetBar, budgetSummary } from './ui/budget-view'
+import { budgetType } from './ui/budget-type'
 
 export interface BudgetPluginArgs extends PluginArgs {
   capture?: BudgetCapture
@@ -51,18 +49,7 @@ export class BudgetPlugin extends Plugin {
     super.configure(ctx)
     const repository = ctx.extensions.get(RepositoryExtension)
     const budget = ctx.extensions.get(BudgetExtension)
-    ctx.extensions.get(ShellExtension).types.register({
-      id: BUDGET_TYPE_ID,
-      title: () => t('type.title'),
-      icon: 'lu:wallet',
-      order: 30,
-      pinned: false,
-      content: markRaw(BudgetPage),
-      nav: { component: markRaw(BudgetNav), title: () => t('screen.sections') },
-      bar: () => budgetBar(budget),
-      summary: () => budgetSummary(budget),
-      sheet: { title: () => t('type.months'), content: markRaw(BudgetMonthsSheet) },
-    })
+    ctx.extensions.get(ShellExtension).types.register(budgetType(budget, BudgetPage, BudgetNav, BudgetMonthsSheet))
     this.unwatch = watch(repository.storageRevision, () => {
       void budget.refresh().catch((error) => this.logger.error('Could not reload the budget after sync', error))
     })

@@ -3,7 +3,7 @@ import { createEventBus } from '@arxhub/events'
 import { ConsoleLogger } from '@arxhub/logger'
 import { HotkeysExtension } from '@arxhub/plugin-hotkeys'
 import { createPanelStore, StorePanelHost } from '@arxhub/plugin-panels'
-import { type OpenedObject, ShellExtension, Workspace, WorkspaceStorage } from '@arxhub/plugin-shell'
+import { type OpenedObject, ShellExtension, type TabType, Workspace, WorkspaceStorage } from '@arxhub/plugin-shell'
 import { provideHotkeysExtension, provideNavigation } from '@arxhub/plugin-shell/ui'
 import { DesktopShell } from '@arxhub/plugin-shell/ui-desktop'
 import { MobileShell } from '@arxhub/plugin-shell/ui-mobile'
@@ -15,7 +15,7 @@ import DirectoryDesktop from '../directory/DirectoryDesktop.vue'
 import DirectoryMobile from '../directory/DirectoryMobile.vue'
 import ShellNavigation from './ShellNavigation.vue'
 
-const props = defineProps<{ empty?: boolean }>()
+const props = defineProps<{ empty?: boolean; initialApp?: TabType }>()
 // biome-ignore lint/correctness/useHookAtTopLevel: Vue script setup is the component setup function
 const frame = useShellFrame()
 const logger = new ConsoleLogger({ name: 'Storybook shell' })
@@ -63,7 +63,10 @@ shell.types.register({
   icon: 'lu:folder',
   content: frame === 'mobile' ? DirectoryMobile : DirectoryDesktop,
 })
-if (!props.empty) {
+if (props.initialApp) {
+  shell.types.register(props.initialApp)
+  workspace.activateType(props.initialApp.id)
+} else if (!props.empty) {
   void workspace.openObject('documents', { id: 'План недели' })
   void workspace.openObject('documents', { id: 'Рабочие заметки' })
 } else workspace.activateType('documents')

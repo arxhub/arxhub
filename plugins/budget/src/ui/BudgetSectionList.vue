@@ -7,22 +7,29 @@ import type { BudgetSection } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 import { budgetView } from './budget-view'
 
-defineProps<{ marked?: boolean }>()
+const props = defineProps<{ marked?: boolean }>()
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const host = useNavHost()
 const nodes = computed(() => [
   { data: null, id: 'overview', label: t('screen.overview'), icon: 'lu:chart-pie' },
+  ...(props.marked && budget.data.value.accounts.length
+    ? [{ data: null, id: 'report', label: t('summary.totals'), icon: 'lu:chart-column' }]
+    : []),
   { data: null, id: 'transactions', label: t('transactions.title'), icon: 'lu:list' },
   { data: null, id: 'accounts', label: t('accounts.title'), icon: 'lu:wallet' },
   { data: null, id: 'categories', label: t('categories.title'), icon: 'lu:tags' },
   { data: null, id: 'places', label: t('places.title'), icon: 'lu:map-pin' },
 ])
 function select(id: string) {
-  view.navigate(id as BudgetSection)
+  if (id === 'report') {
+    view.navigate('overview')
+    view.selectWallet()
+    view.reportOpen.value = true
+  } else view.navigate(id as BudgetSection)
   host?.navigated?.()
 }
 </script>
 <template>
-  <TreeView :nodes="nodes" :label="t('screen.sections')" :selected-id="view.section.value" :mark-selected="marked" @activate="select($event.id)" />
+  <TreeView :nodes="nodes" :label="t('screen.sections')" :selected-id="marked && view.reportOpen.value ? 'report' : view.section.value" :mark-selected="marked" @activate="select($event.id)" />
 </template>

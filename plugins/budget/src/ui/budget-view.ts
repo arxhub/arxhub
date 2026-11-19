@@ -3,13 +3,13 @@ import type { ObjectBar } from '@arxhub/plugin-shell'
 import { toaster } from '@arxhub/uikit/hooks'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { t } from '../i18n/messages'
-import type { BudgetTransaction, TransactionKind } from '../model'
-import { budgetMonths, monthName } from '../months'
+import { accountBalance, type BudgetTransaction, type TransactionKind } from '../model'
+import { monthName } from '../months'
 import {
   type BudgetSection,
   type DateRange,
+  displayDay,
   errorMessage,
-  isValidMonth,
   type JournalCriteria,
   localMonth,
   money,
@@ -24,11 +24,14 @@ export class BudgetView {
   constructor(private readonly budget: BudgetUiPort) {}
 
   readonly walletId = ref<string>()
+  readonly searching = ref(false)
   readonly reportOpen = ref(false)
-  readonly reportWalletId = ref<string>()
+  // An open report can show all wallets (null), or inherit the journal selection (undefined).
+  readonly reportWalletId = ref<string | null>()
   readonly wallet = computed(() => {
     const accounts = this.budget.data.value.accounts
-    return accounts.length === 1 ? accounts[0] : accounts.find((account) => account.id === (this.reportWalletId.value ?? this.walletId.value))
+    const id = this.reportWalletId.value === undefined ? this.walletId.value : this.reportWalletId.value
+    return accounts.length === 1 ? accounts[0] : accounts.find((account) => account.id === id)
   })
 
   private returnSection: BudgetSection = 'overview'
@@ -82,6 +85,7 @@ export class BudgetView {
   }
 
   navigate(section: BudgetSection): void {
+    this.searching.value = false
     this.reportOpen.value = false
     this.reportWalletId.value = undefined
     this.section.value = section
@@ -158,14 +162,7 @@ export function budgetBar(budget: BudgetUiPort): ObjectBar | null {
   if (budget.status.value !== 'ready') return null
   const view = budgetView(budget)
   const data = budget.data.value
-  const month = view.month.value
   const wallet = view.wallet.value
-  const monthData = wallet ? { ...data, transactions: data.transactions.filter((entry) => entry.accountId === wallet.id) } : data
-  const spent = isValidMonth(month)
-    ? budgetMonths(monthData, month)
-        .flatMap((year) => year.months)
-        .find((entry) => entry.month === month)
-    : undefined
   const section = view.section.value
   if (section === 'accounts' || section === 'categories' || section === 'places') {
     return {
@@ -173,5 +170,38 @@ export function budgetBar(budget: BudgetUiPort): ObjectBar | null {
       name: t(`${section}.title`),
     }
   }
-  return { icon: 'lu:calendar', name: monthName(month), sub: spent == null ? undefined : spentLabel(spent.expenses) }
+  const range = view.range.value
+  const period = range ? `${displayDay(range.start)} – ${displayDay(range.end)}` : monthName(view.month.value)
+  if (!data.accounts.length) return { icon: 'lu:calendar', name: period }
+  const root = !view.statistic.value && !Object.keys(view.filter.value).length
+  return {
+    icon: wallet?.icon ?? 'lu:wallet',
+    name: wallet?.name ?? t('summary.allWallets'),
+    sub: period,
+    parts:
+      root && data.accounts.length > 1
+        ? {
+            title: t('summary.wallets'),
+            get items() {
+              return [
+                { id: '', title: t('summary.allWallets'), icon: 'lu:wallet', selected: !wallet },
+                ...data.accounts.map((account) => {
+                  const balance = money(accountBalance(data, account.id), account.currency)
+                  return {
+                    id: account.id,
+                    title: account.name,
+                    icon: account.icon,
+                    subtitle: account.includeInBalance ? balance : `${balance} (${t('summary.excluded')})`,
+                    selected: account.id === wallet?.id,
+                  }
+                }),
+              ]
+            },
+            pick: (id) => {
+              if (view.reportOpen.value) view.reportWalletId.value = id === (view.walletId.value ?? '') ? undefined : id || null
+              else view.selectWallet(id || undefined)
+            },
+          }
+        : undefined,
+  }
 }
