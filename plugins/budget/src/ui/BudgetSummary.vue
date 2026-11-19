@@ -5,28 +5,26 @@ import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import { money, visibleTransactions } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
-
 import { budgetView } from './budget-view'
-import MobileBalanceCurrency from './MobileBalanceCurrency.vue'
 
-const props = defineProps<{ glance?: boolean }>()
+const props = defineProps<{ glance?: boolean; report?: boolean }>()
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
 const { wallet, month, range, statistic, statisticCurrency } = view
 const { data } = budget
 const desktop = useShellFrame() === 'desktop'
-const accounts = computed(() => (wallet.value ? [wallet.value] : data.value.accounts))
+const currencies = computed(() => (props.report && view.reportCurrency.value ? [view.reportCurrency.value] : view.currencies.value))
 const transactions = computed(() =>
   visibleTransactions(
     data.value,
     month.value,
-    wallet.value?.currency || (props.glance ? view.displayCurrency.value : statistic.value ? statisticCurrency.value : ''),
+    wallet.value?.currency ?? (statistic.value ? statisticCurrency.value : props.report ? view.reportCurrency.value : undefined),
     { accountId: wallet.value?.id },
     range.value,
   ),
 )
 const totals = computed(() =>
-  [...new Set(accounts.value.map((account) => account.currency))].map((currency) => {
+  currencies.value.map((currency) => {
     const entries = transactions.value.filter(
       (entry) => data.value.accounts.find((account) => account.id === entry.accountId)?.currency === currency,
     )
@@ -39,7 +37,7 @@ const totals = computed(() =>
 )
 const categories = computed(() => {
   const groups = new Map<string, { categoryId: string | null; currency: string; amount: number }>()
-  for (const entry of transactions.value.filter((entry) => entry.kind === (props.glance ? 'expense' : statistic.value))) {
+  for (const entry of transactions.value.filter((entry) => entry.kind === (statistic.value ?? 'expense'))) {
     const currency = data.value.accounts.find((account) => account.id === entry.accountId)?.currency ?? ''
     const key = JSON.stringify([entry.categoryId, currency])
     const group = groups.get(key) ?? { categoryId: entry.categoryId, currency, amount: 0 }
@@ -53,15 +51,18 @@ const categories = computed(() => {
       return { ...group, category, tone: category?.tone ?? 'gray' }
     })
 })
-const currentTotal = computed(() => totals.value.find((total) => total.currency === view.displayCurrency.value))
-const segments = computed(() => {
-  const ranked = categories.value.filter((group) => group.amount > 0)
+const activeTotals = computed(() => {
+  const active = totals.value.filter((total) => total.income || total.expense)
+  return active.length ? active : totals.value.slice(0, 1)
+})
+function segmentsFor(currency: string) {
+  const ranked = categories.value.filter((group) => group.currency === currency && group.amount > 0)
   const limit = ranked.length > 4 ? 3 : 4
   const segments = ranked.slice(0, limit).map(({ tone, amount }) => ({ tone, amount }))
   const rest = ranked.slice(limit).reduce((sum, group) => sum + group.amount, 0)
   if (rest) segments.push({ tone: 'gray', amount: rest })
   return segments
-})
+}
 function share(amount: number, currency: string) {
   const total = categories.value.filter((entry) => entry.currency === currency).reduce((sum, entry) => sum + entry.amount, 0)
   return t('summary.share', { percent: Math.round((amount / total) * 100) })
@@ -72,33 +73,22 @@ function share(amount: number, currency: string) {
     <template v-if="statistic">
       <Button v-if="desktop" class="back" variant="ghost" icon="lu:arrow-left" @click="view.statistic.value = null">{{ t('screen.back') }}</Button>
       <h2 v-if="desktop">{{ statistic === 'income' ? t('summary.incomeStats') : t('summary.expenseStats') }}</h2>
-      <EmptyState v-if="!categories.length" icon="lu:chart-pie" :text="range ? t('summary.noPeriodActivity') : t('summary.noActivity')" />
-      <div v-else class="category-list">
-        <Row v-for="entry in categories" :key="`${entry.categoryId}:${entry.currency}`" as="button" type="button" list :data-budget-link="JSON.stringify([entry.categoryId, entry.currency])" @click="view.showTransactions({ kind: statistic, categoryId: entry.categoryId, currency: entry.currency })">
-          <Icon :name="entry.category?.icon || 'lu:tag'" :size="16" :style="{ color: `var(--${entry.tone}-11, var(--gray-11))` }" />
-          <span class="name">{{ entry.category?.name ?? t(entry.categoryId === null ? 'common.uncategorized' : 'common.unknownCategory') }}</span>
-          <span class="muted">{{ share(entry.amount, entry.currency) }}</span>
-          <span class="amount">{{ money(entry.amount, entry.currency) }}</span>
-        </Row>
-      </div>
     </template>
-    <div v-else-if="glance && currentTotal" class="glance">
-      <div class="flow-line">
-        <dl class="flows">
-          <div><dt>{{ t('summary.incomes') }}</dt><dd>{{ money(currentTotal.income, currentTotal.currency) }}</dd></div>
-          <div><dt>{{ t('summary.expenses') }}</dt><dd>{{ money(currentTotal.expense, currentTotal.currency) }}</dd></div>
-        </dl>
-        <MobileBalanceCurrency v-if="view.currencies.value.length > 1" activity />
-      </div>
-      <Button v-if="segments.length" class="category-chart" variant="ghost" block data-budget-link="category-chart"
-        :aria-label="t('summary.chart', { currency: currentTotal.currency })" @click="view.showStatistics('expense', currentTotal.currency)">
-        <span class="segments" aria-hidden="true">
-          <span v-for="(segment, index) in segments" :key="index" :style="{ flexGrow: segment.amount, backgroundColor: `var(--${segment.tone}-9, var(--gray-9))` }" />
+    <div v-else-if="glance" class="glance">
+      <div class="flow-labels"><span>{{ t('summary.incomes') }}</span><span>{{ t('summary.expenses') }}</span></div>
+      <Button v-for="total in activeTotals" :key="total.currency" class="category-chart" variant="ghost" block
+        :data-budget-link="'chart-' + total.currency" :aria-label="t('summary.chart', { currency: total.currency })"
+        :aria-description="t('summary.incomes') + ' ' + money(total.income, total.currency) + ', ' + t('summary.expenses') + ' ' + money(total.expense, total.currency)"
+        @click="view.reportCurrency.value = total.currency">
+        <span class="flow-values"><span>{{ money(total.income, total.currency) }}</span><span>{{ money(total.expense, total.currency) }}</span></span>
+        <span v-if="total.expense" class="segments" aria-hidden="true">
+          <span v-for="(segment, index) in segmentsFor(total.currency)" :key="index" :style="{ flexGrow: segment.amount, backgroundColor: `var(--${segment.tone}-9, var(--gray-9))` }" />
         </span>
+        <span v-else class="empty-chart">{{ t('summary.totals') }} <Icon name="lu:chevron-right" :size="16" /></span>
       </Button>
     </div>
     <template v-else>
-        <section v-for="total in totals" :key="total.currency" class="currency-summary period-summary" :aria-label="t('summary.periodTotals')">
+      <section v-for="total in totals" :key="total.currency" class="currency-summary period-summary" :aria-label="t('summary.periodTotals')">
         <h2>{{ !desktop ? total.currency : t('summary.periodTotals') }}<template v-if="desktop && totals.length > 1"> <Icon name="lu:dot" :size="14" /> {{ total.currency }}</template></h2>
         <div class="monthly">
           <div class="period-actions">
@@ -117,7 +107,19 @@ function share(amount: number, currency: string) {
             </Row>
           </div>
         </div>
-        </section>
+      </section>
+    </template>
+    <template v-if="statistic || report">
+      <h2 v-if="report">{{ t('summary.expenseStats') }}</h2>
+      <EmptyState v-if="!categories.length" icon="lu:chart-pie" :text="report ? t('summary.noExpenses') : range ? t('summary.noPeriodActivity') : t('summary.noActivity')" />
+      <div v-else class="category-list">
+        <Row v-for="entry in categories" :key="`${entry.categoryId}:${entry.currency}`" as="button" type="button" list :data-budget-link="JSON.stringify([entry.categoryId, entry.currency])" @click="view.showTransactions({ kind: statistic ?? 'expense', categoryId: entry.categoryId, currency: entry.currency })">
+          <Icon :name="entry.category?.icon || 'lu:tag'" :size="16" :style="{ color: `var(--${entry.tone}-11, var(--gray-11))` }" />
+          <span class="name">{{ entry.category?.name ?? t(entry.categoryId === null ? 'common.uncategorized' : 'common.unknownCategory') }}</span>
+          <span class="muted">{{ share(entry.amount, entry.currency) }}</span>
+          <span class="amount">{{ money(entry.amount, entry.currency) }}</span>
+        </Row>
+      </div>
     </template>
   </section>
 </template>
@@ -146,11 +148,11 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .mobile .period-actions, .mobile .category-list { margin-inline: calc(-1 * var(--size-xs-half)); }
 .mobile .period-summary .income, .mobile .period-net .positive { color: var(--success-12); }
 .glance { display: grid; min-width: 0; margin-bottom: var(--space-2); }
-.flow-line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.flows { flex: 1 1 10em; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--size-xs-half); margin: 0; }
-.flows dt { color: var(--gray-11); font-size: var(--font-size-sm); }
-.flows dd { color: var(--gray-12); margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.category-chart { flex-direction: column; align-items: stretch; gap: 4px; height: auto; min-height: var(--size-xl); padding: 0; }
+.flow-labels, .flow-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--size-xs-half); text-align: start; }
+.flow-labels, .empty-chart { color: var(--gray-11); font-size: var(--font-size-sm); }
+.flow-values { white-space: normal; color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.category-chart { flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; height: auto; min-height: var(--size-xl); padding: 0; }
 .segments { display: flex; gap: 2px; height: var(--space-2); overflow: hidden; border-radius: var(--radius-xs); }
+.empty-chart { display: flex; align-items: center; gap: var(--space-2); }
 .segments > span { flex-basis: 0; }
 </style>

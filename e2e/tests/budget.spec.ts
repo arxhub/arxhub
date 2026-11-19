@@ -61,7 +61,7 @@ async function section(app: Page, name: string): Promise<void> {
 }
 async function selectReport(app: Page, label: 'Totals' | 'Transactions'): Promise<void> {
   if (!(await isMobileFrame(app))) return
-  if (label === 'Totals') await app.getByRole('button', { name: 'Totals', exact: true }).click()
+  if (label === 'Totals') await app.getByRole('button', { name: 'Totals in RUB', exact: true }).click()
   else await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
 }
 

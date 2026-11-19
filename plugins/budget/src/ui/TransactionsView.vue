@@ -131,7 +131,7 @@ function metadata(entry: BudgetTransaction) {
       <SearchField v-else v-model="journal.query" :placeholder="t('transactions.search')" :aria-label="t('transactions.search')" />
       <JournalFilters v-model="journal.filter" :context="filter" :categories="budget.data.value.categories" :currencies="currencies" />
     </div>
-    <slot v-if="!filtered" name="summary" />
+    <slot name="summary" />
     <span v-if="$slots.period && filtered" class="journal-count" aria-live="polite">{{ t('transactions.found', { count: transactions.length }) }}</span>
     <div v-if="filtered && criteriaLabel.length" class="filter-status">
       <span role="status"><template v-for="(label, index) in criteriaLabel" :key="index"><Icon v-if="index" name="lu:dot" :size="14" /> {{ label }} </template></span>

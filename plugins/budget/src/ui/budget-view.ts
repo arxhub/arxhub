@@ -46,7 +46,7 @@ export class BudgetView {
   get activeJournal(): JournalCriteria {
     return this.section.value === 'transactions' && Object.keys(this.filter.value).length ? this.detailJournal : this.journal
   }
-  readonly totalsOpen = ref(false)
+  readonly reportCurrency = ref<string>()
   readonly statistic = ref<'income' | 'expense' | null>(null)
   readonly statisticCurrency = ref<string>()
   readonly newKind = ref<TransactionKind | undefined>()
@@ -75,7 +75,7 @@ export class BudgetView {
   }
 
   navigate(section: BudgetSection): void {
-    this.totalsOpen.value = false
+    this.reportCurrency.value = undefined
     this.section.value = section
     this.filter.value = {}
     this.statistic.value = null

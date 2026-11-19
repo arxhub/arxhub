@@ -26,7 +26,7 @@ const choosingWallet = ref(false)
 const balanceDescription = useId()
 
 const overview = computed(() => view.section.value === 'overview')
-const reportVisible = computed(() => view.totalsOpen.value && overview.value && !view.statistic.value)
+const reportVisible = computed(() => !!view.reportCurrency.value && overview.value && !view.statistic.value)
 const periodLabel = computed(() => {
   const range = view.range.value
   return range ? `${displayDay(range.start)} – ${displayDay(range.end)}` : monthName(view.month.value)
@@ -40,7 +40,7 @@ const section = view.section
 const journal = computed(() => view.activeJournal)
 const detail = computed(() => section.value === 'transactions' && Object.keys(view.filter.value).length > 0)
 const depth = computed(
-  () => Number(view.totalsOpen.value) + Number(Boolean(view.statistic.value)) + Number(detail.value) + Number(searching.value),
+  () => Number(Boolean(view.reportCurrency.value)) + Number(Boolean(view.statistic.value)) + Number(detail.value) + Number(searching.value),
 )
 const hasJournal = computed(
   () =>
@@ -73,7 +73,7 @@ function goUp() {
   if (searching.value) searching.value = false
   else if (detail.value) view.back()
   else if (view.statistic.value) view.statistic.value = null
-  else view.totalsOpen.value = false
+  else view.reportCurrency.value = undefined
 }
 const visible = useStageVisible()
 useBackStack(
@@ -127,14 +127,13 @@ function selectWallet(id?: string) {
         <div v-else class="wallet-trigger single"><span class="wallet-name">{{ wallet?.name }}</span><BudgetBalance compact /></div>
       </template>
       <template v-if="hasJournal && !searching" #actions>
-        <Button v-if="overview" variant="ghost" data-budget-link="totals" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}</Button>
         <IconButton size="xl" icon="lu:search" data-budget-link="search" :aria-label="t('transactions.search')" @click="searching = true" />
       </template>
 
       <section v-if="reportVisible" class="report" data-testid="budget-totals">
-        <BudgetBalance />
+        <BudgetBalance :native-currency="view.reportCurrency.value" />
         <p class="report-period">{{ periodLabel }} <Icon name="lu:wallet" :size="16" /> {{ wallet?.name ?? t('summary.allWallets') }}</p>
-        <BudgetSummary />
+        <BudgetSummary report />
       </section>
       <section v-else-if="(overview && !searching) || (section === 'transactions' && !budget.data.value.accounts.length)" class="budget-overview" data-testid="budget-summary">
         <EmptyState v-if="!budget.data.value.accounts.length" icon="lu:wallet" :text="t('summary.noAccounts')">

@@ -55,9 +55,8 @@ export const ru: Translation<typeof en> = {
     loadFailed: 'Не удалось загрузить бюджет',
   },
   summary: {
-    activityCurrency: 'Валюта операций: {currency}',
     incomes: 'Доходы',
-    chart: 'Расходы по категориям в {currency}',
+    chart: 'Итоги в {currency}',
     dayTotal: 'За день',
     totals: 'Итоги',
     currentBalance: 'Текущий остаток',
@@ -84,7 +83,7 @@ export const ru: Translation<typeof en> = {
     balances: 'Остатки на счетах',
     noAccounts: 'Создайте счёт, чтобы начать учёт денег.',
     spending: 'Расходы по категориям',
-    noExpenses: 'В этом месяце расходов нет.',
+    noExpenses: 'За этот период расходов нет.',
   },
   account: { balanceAdjustment: 'Корректировка баланса' },
   accounts: {

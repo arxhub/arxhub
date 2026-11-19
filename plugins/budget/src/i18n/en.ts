@@ -52,9 +52,8 @@ export const en = {
     loadFailed: 'Could not load budget',
   },
   summary: {
-    activityCurrency: 'Activity currency: {currency}',
     incomes: 'Income',
-    chart: 'Spending by category in {currency}',
+    chart: 'Totals in {currency}',
     dayTotal: 'Day total',
     totals: 'Totals',
     currentBalance: 'Current balance',
@@ -81,7 +80,7 @@ export const en = {
     balances: 'Account balances',
     noAccounts: 'Create an account to start tracking money.',
     spending: 'Spending by category',
-    noExpenses: 'No expenses in this month.',
+    noExpenses: 'No expenses in this period.',
   },
   account: { balanceAdjustment: 'Balance adjustment' },
   accounts: {
