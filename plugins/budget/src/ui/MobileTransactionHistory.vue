@@ -43,7 +43,7 @@ function accountName(id: string | null) {
           <span v-for="[currency, amount] in day.net" :key="currency">{{ amount > 0 ? '+' : '' }}{{ money(amount, currency) }}</span>
         </div>
       </header>
-      <Row v-for="{ entry, category } in day.rows" :key="entry.id" as="button" type="button" list flush wrap
+      <Row v-for="{ entry, category } in day.rows" :key="entry.id" as="button" type="button" list wrap
         :data-transaction-id="entry.id" :disabled="budget.busy.value" @click="$emit('edit', entry)">
         <span class="entry">
           <span class="entry-head">
@@ -64,11 +64,10 @@ function accountName(id: string | null) {
 
 <style scoped>
 .history, .day { display: grid; min-width: 0; }
-.history { gap: var(--space-2); }
-.day { grid-template-columns: minmax(0, 1fr); margin-inline: calc(-1 * var(--space-2)); }
-.day-head, .entry { padding-inline: var(--space-2); }
+.history { gap: var(--space-2); margin-inline: calc(-1 * var(--size-xs-half)); }
+.day { grid-template-columns: minmax(0, 1fr); }
 .day-head, .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
-.day-head { flex-wrap: wrap; }
+.day-head { flex-wrap: wrap; margin-inline: var(--size-xs-half); }
 .day-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
 .day-head h3 { margin: 0; color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
 .weekday, .day-net, .metadata, .row-meta { color: var(--gray-11); font-size: var(--font-size-sm); }

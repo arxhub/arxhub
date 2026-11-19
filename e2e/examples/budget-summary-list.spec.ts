@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 test('the catalog shows one desktop budget overview and keeps direct review links usable', async ({ page }) => {
   await page.goto('/?path=/story/plugins-budget-desktop--populated')
@@ -313,9 +313,6 @@ for (const [width, theme] of [
     await expect(summary.getByRole('heading', { name: 'Доходы по категориям' })).toBeVisible()
     await summary.getByRole('button', { name: 'Назад' }).click()
     expect(await wallet.locator('.wallet-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-    const bounds = await rows.first().locator('.row-title').boundingBox()
-    expect(bounds?.x).toBeGreaterThanOrEqual(16)
-    expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(width - 16)
     for (const control of [wallet, currency]) {
       const box = await control.boundingBox()
       expect(box?.height).toBeGreaterThanOrEqual(48)
@@ -344,8 +341,10 @@ for (const [width, theme] of [
     await expect(balance.locator('strong')).toHaveText('≈ 331,82 €')
     const totals = summary.getByRole('button', { name: 'Итоги', exact: true })
     const scroll = totals.locator('xpath=ancestor::*[@data-part="viewport"][1]')
-    await scroll.evaluate(el => { el.scrollTop = 40 })
-    const journalOffset = await scroll.evaluate(el => el.scrollTop)
+    await scroll.evaluate((el) => {
+      el.scrollTop = 40
+    })
+    const journalOffset = await scroll.evaluate((el) => el.scrollTop)
     expect(journalOffset).toBeGreaterThan(0)
     await totals.click()
     const report = page.getByRole('dialog', { name: 'Итоги', exact: true })
@@ -353,12 +352,21 @@ for (const [width, theme] of [
     await page.goBack()
     await expect(report).toBeHidden()
     await expect(totals).toBeFocused()
-    expect(await scroll.evaluate(el => el.scrollTop)).toBe(journalOffset)
+    expect(await scroll.evaluate((el) => el.scrollTop)).toBe(journalOffset)
     await totals.click()
     await page.screenshot({ path: info.outputPath('mobile-totals.png') })
     const eur = report.getByRole('heading', { name: 'EUR', exact: true }).locator('..')
-    await eur.getByRole('button', { name: /Расходы/ }).click()
-    await summary.getByRole('button', { name: /Досуг/ }).click()
+    const expenses = eur.getByRole('button', { name: /Расходы/ })
+    expect(
+      await expenses.locator('.name').evaluate((el) => el.getBoundingClientRect().left - el.parentElement!.getBoundingClientRect().left),
+    ).toBe(16)
+    const amountEdge = (row: Locator) => row.locator('.amount').evaluate((el) => el.getBoundingClientRect().right)
+    expect(await amountEdge(expenses)).toBe(width - 16)
+    await expenses.click()
+    const leisure = summary.getByRole('button', { name: /Досуг/ })
+    expect(await amountEdge(leisure)).toBe(width - 16)
+    await leisure.click()
+    expect(await amountEdge(rows.first())).toBe(width - 16)
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toContainText('Билет в музей')
     await expect(rows.first().locator('.amount')).toHaveText('-12,50 €')
@@ -369,7 +377,7 @@ for (const [width, theme] of [
     await expect(report).toBeHidden()
     await expect(rows).toHaveCount(15)
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
-    expect(await page.locator('.body-content').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(await page.locator('.body-content').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 }
 
