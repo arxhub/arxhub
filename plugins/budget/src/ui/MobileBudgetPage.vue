@@ -56,14 +56,16 @@ function selectWallet(id?: string) {
         <template v-else>
           <BudgetBalance />
           <section class="period" :aria-label="periodLabel">
-            <div class="period-head">
-              <Button variant="secondary" icon="lu:calendar" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
-                {{ periodLabel }}
-              </Button>
-              <Button variant="ghost" aria-haspopup="dialog" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
+            <div class="period-summary-band">
+              <div class="period-head">
+                <Button variant="ghost" icon="lu:calendar" :aria-label="t('month.choosePeriod')" aria-haspopup="dialog" @click="choosingMonth = true">
+                  {{ periodLabel }}
+                </Button>
+                <Button variant="ghost" aria-haspopup="dialog" @click="view.totalsOpen.value = true">{{ t('summary.totals') }}<Icon name="lu:chevron-right" :size="16" /></Button>
+              </div>
+              <BudgetSummary highlights />
             </div>
-            <BudgetSummary highlights />
-            <TransactionsView class="period-history" embedded :month="view.month.value" :range="view.range.value"
+            <TransactionsView embedded :month="view.month.value" :range="view.range.value"
               :filter="wallet ? { accountId: wallet.id } : undefined" @add="view.addTransaction(undefined, wallet?.id)" @edit="view.editTransaction($event)" />
           </section>
         </template>
@@ -86,8 +88,8 @@ function selectWallet(id?: string) {
 <style scoped>
 .budget-overview, .period { display: grid; min-width: 0; align-content: start; }
 .budget-overview { gap: var(--size-xs-half); }
-.period { gap: var(--space-2); }
-.period-history { margin-block-start: var(--space-2); }
+.period { gap: var(--size-xs-half); }
+.period-summary-band { margin-inline: calc(-1 * var(--size-xs-half)); background: var(--gray-2); }
 .period-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
 .report-period { margin: 0; color: var(--gray-11); }
 .wallet-trigger, .single { max-inline-size: min(58vw, 15rem); }

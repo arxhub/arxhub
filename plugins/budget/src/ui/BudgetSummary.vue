@@ -77,7 +77,7 @@ function share(amount: number, currency: string) {
       </div>
     </template>
     <div v-else-if="highlights" class="flows">
-      <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button" choice @click="view.showStatistics(kind)">
+      <Row v-for="kind in (['income', 'expense'] as const)" :key="kind" as="button" type="button" list wrap @click="view.showStatistics(kind)">
         <span class="flow">
           <span class="flow-label"><Icon :name="kind === 'income' ? 'lu:arrow-down-left' : 'lu:arrow-up-right'" :size="16" />{{ t(kind === 'income' ? 'common.income' : 'summary.expenses') }}</span>
           <span v-for="total in activity(kind)" :key="total.currency" class="flow-amount" :class="total[kind] ? kind : undefined">{{ total[kind] ? (kind === 'income' ? '+' : '−') : '' }}{{ money(total[kind], total.currency) }}</span>
@@ -112,12 +112,13 @@ function share(amount: number, currency: string) {
 .summary { display: flex; flex-direction: column; align-items: stretch; gap: 16px; min-width: 0; }
 .currency-summary { display: flex; flex-direction: column; gap: 16px; }
 .overview, .summary.mobile { gap: var(--space-2); }
-.period-summary { gap: var(--space-2); border-block-start: 1px solid var(--gray-6); padding: var(--space-2); }
+.period-summary { gap: var(--space-2); padding: var(--space-2); }
+.summary:not(.mobile) .period-summary, .summary:not(.mobile) .period-net { border-block-start: 1px solid var(--gray-6); }
 .period-summary .period-actions { margin-inline: calc(-1 * var(--space-2)); }
 .period-summary h2 { line-height: var(--line-height-tight); }
 .period-summary .name { display: flex; align-items: center; gap: 4px; }
 .detail-arrow { flex-shrink: 0; color: var(--gray-11); }
-.period-net { border-block-start: 1px solid var(--gray-6); margin-block-start: 4px; padding-block-start: var(--space-2); }
+.period-net { margin-block-start: 4px; padding-block-start: var(--space-2); }
 .period-net .name, .period-net .amount { color: var(--gray-12); font-weight: var(--font-weight-semibold); }
 .period-summary .income, .period-net .positive { color: var(--success-11); }
 .period-summary .expense, .period-net .negative { color: var(--danger-11); }
@@ -125,16 +126,17 @@ h2 { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-s
 .muted { color: var(--gray-11); font-size: var(--font-size-sm); }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .amount { font-variant-numeric: tabular-nums; font-size: var(--font-size-sm); text-align: end; overflow-wrap: anywhere; }
-.mobile .period-summary { padding-inline: 0; }
+.mobile .period-summary { padding: 0 0 var(--space-2); }
+.mobile .period-summary h2 { margin-inline: calc(-1 * var(--size-xs-half)); padding: var(--space-2) var(--size-xs-half); background: var(--gray-3); }
 .category-list { display: contents; }
 .mobile .category-list { display: block; }
 .mobile .period-actions, .mobile .category-list { margin-inline: calc(-1 * var(--size-xs-half)); }
 .mobile .back { align-self: start; margin-inline-start: calc(-1 * var(--size-xs-half)); }
-.flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .flow { display: grid; align-self: stretch; align-content: start; min-width: 0; gap: 4px; text-align: start; overflow-wrap: anywhere; }
 .flow-label { display: flex; align-items: center; gap: var(--space-2); color: var(--gray-11); font-size: var(--font-size-sm); }
 .flow-amount { font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; line-height: var(--line-height-tight); }
 .flow-amount:nth-child(2) { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
-.flow .income { color: var(--success-11); }
-.flow .expense { color: var(--danger-11); }
+.flow .income, .mobile .period-summary .income, .mobile .period-net .positive { color: var(--success-12); }
+.flow .expense, .mobile .period-summary .expense, .mobile .period-net .negative { color: var(--danger-12); }
 </style>

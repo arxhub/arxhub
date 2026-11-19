@@ -64,10 +64,10 @@ function accountName(id: string | null) {
 
 <style scoped>
 .history, .day { display: grid; min-width: 0; }
-.history { gap: var(--space-2); margin-inline: calc(-1 * var(--size-xs-half)); }
+.history { margin-inline: calc(-1 * var(--size-xs-half)); }
 .day { grid-template-columns: minmax(0, 1fr); }
 .day-head, .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
-.day-head { flex-wrap: wrap; margin-inline: var(--size-xs-half); }
+.day-head { flex-wrap: wrap; padding: calc(var(--space-2) / 2) var(--size-xs-half); background: var(--gray-3); }
 .day-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); }
 .day-head h3 { margin: 0; color: var(--gray-12); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); }
 .weekday, .day-net, .metadata, .row-meta { color: var(--gray-11); font-size: var(--font-size-sm); }
