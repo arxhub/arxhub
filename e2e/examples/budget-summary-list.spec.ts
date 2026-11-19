@@ -295,6 +295,8 @@ for (const [width, theme] of [
     await page.goBack()
     await expect(sheet).toBeHidden()
     await expect(currency).toBeFocused()
+    await expect(currency).toHaveAccessibleName('Валюта остатка: EUR')
+    await expect(balance.locator('strong')).toHaveText('≈ 331,82 €')
     await wallet.click()
     await page.screenshot({ path: info.outputPath('mobile-wallets.png') })
     await sheet.getByRole('button', { name: /Т-Банк/ }).click()
