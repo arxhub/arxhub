@@ -33,7 +33,7 @@ const props = withDefaults(
     // else still goes in the default slot, after the text.
     icon?: string
     label?: string
-    // A second line under the label. The row then grows down from its height: two lines never fit 28px.
+    // A second line under the label. An ordinary mobile list entry then takes the 72px two-line height.
     detail?: string
     // The pick marker: this is the one chosen. Separate from `selected`, which is where the owner IS —
     // a list of choices marks its choice even while the selection wash means something else.
@@ -55,6 +55,8 @@ const props = withDefaults(
     flush?: boolean
     // A quiet fact at the end of the row — the markdown a block can also be typed as, a key chord.
     hint?: string
+    // An ordinary list item whose content is supplied through the slot.
+    list?: boolean | 'two-line'
   }>(),
   {
     as: 'div',
@@ -84,7 +86,7 @@ const indent = computed(() =>
     ? {}
     : { paddingLeft: touch ? `calc(16px + ${props.depth} * 12px)` : `calc(8px + ${props.depth} * var(--size-2xs-half))` },
 )
-const lined = computed(() => props.detail != null && props.detail !== '')
+const lined = computed(() => props.list === 'two-line' || (props.detail != null && props.detail !== ''))
 const marked = computed(() => {
   const needle = props.match?.trim().toLowerCase() ?? ''
   const label = props.label ?? ''
@@ -101,7 +103,7 @@ const rowAttrs = computed(() => {
 </script>
 
 <template>
-  <div v-if="slots.trailing" class="row has-trailing" :class="[tone, { selected, disabled, wrap: wraps, lined, plain, touch, choice, plated, flush }]" v-bind="boxAttrs">
+  <div v-if="slots.trailing" class="row has-trailing" :class="[tone, { selected, disabled, wrap: wraps, lined, plain, touch, choice, plated, flush, list }]" v-bind="boxAttrs">
     <component
       :is="as"
       class="row-main"
@@ -129,7 +131,7 @@ const rowAttrs = computed(() => {
     :is="as"
     v-else
     class="row"
-    :class="[tone, { selected, disabled, wrap: wraps, lined, plain, touch, choice, plated, flush }]"
+    :class="[tone, { selected, disabled, wrap: wraps, lined, plain, touch, choice, plated, flush, list }]"
     :style="indent"
     :disabled="as === 'button' && disabled ? true : undefined"
     v-bind="$attrs"
@@ -193,8 +195,23 @@ const rowAttrs = computed(() => {
   min-height: var(--size-xl);
 }
 
-/* A label and its second line fit the touch height as they are: the row stays a 48px target centred on
-   both lines instead of growing into a taller one. */
+.row.touch.list {
+  height: auto;
+  min-height: var(--size-xl-plus);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Ordinary two-line mobile list entries use the baseline list height. Choices, page actions and facts
+   have their own shapes below; a log entry is read-only rather than a list target. */
+.row.touch.lined:not(.choice):not(.plated):not(.plain):not(.flush) {
+  min-height: var(--size-3xl);
+}
+
+.row.touch.lined:not(.choice):not(.plated):not(.plain):not(.flush) .row-detail {
+  font-size: var(--font-size-sm);
+}
+
 .row.touch.lined,
 .row.touch.lined > .row-main {
   align-items: center;
@@ -345,7 +362,7 @@ const rowAttrs = computed(() => {
   white-space: nowrap;
 }
 
-/* The mock's second line is the meta step in both frames: under a 16px touch label too. */
+/* The default is compact; an ordinary two-line mobile list uses the larger rule above. */
 .row-detail {
   color: var(--gray-11);
   font-size: var(--font-size-xs);
@@ -444,7 +461,7 @@ const rowAttrs = computed(() => {
 .row.touch.flush,
 .row.flush > .row-main,
 .row.touch.flush > .row-main {
-  padding-right: 0;
+  padding-inline: 0;
 }
 
 /* A fact is read, never pressed, so it takes no target height in either frame: the lines of a key/value

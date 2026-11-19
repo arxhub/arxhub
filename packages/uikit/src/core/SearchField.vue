@@ -94,6 +94,10 @@ defineExpose({ focus })
   right: 0;
 }
 
+.search-field.touch .search-clear:hover:not(:disabled) {
+  background-color: transparent;
+}
+
 .search-field.flush .search-icon {
   left: 16px;
 }

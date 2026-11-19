@@ -7,6 +7,16 @@ export const ru: Translation<typeof en> = {
   confirm: 'Подтвердить',
   create: 'Создать',
   dismiss: 'Скрыть',
+  dateRange: {
+    from: 'С',
+    to: 'По',
+    format: 'ДД.ММ.ГГГГ',
+    invalid: 'Укажите дату в формате ДД.ММ.ГГГГ.',
+    order: 'Дата окончания должна быть не раньше даты начала.',
+    apply: 'Применить',
+    previous: 'Предыдущий месяц календаря',
+    next: 'Следующий месяц календаря',
+  },
   actions: 'Действия',
   avatar: 'Аватар',
   chips: {

@@ -4,6 +4,16 @@ export const en = {
   confirm: 'Confirm',
   create: 'Create',
   dismiss: 'Dismiss',
+  dateRange: {
+    from: 'From',
+    to: 'To',
+    format: 'DD.MM.YYYY',
+    invalid: 'Enter a valid date in DD.MM.YYYY format.',
+    order: 'The end date must be on or after the start date.',
+    apply: 'Apply',
+    previous: 'Previous calendar month',
+    next: 'Next calendar month',
+  },
   actions: 'Actions',
   avatar: 'Avatar',
   chips: {

@@ -9,6 +9,7 @@ defineProps<{
   // Micro-label above the title, naming the class of card rather than its subject ("Irreversible").
   label?: string
   variant?: 'default' | 'warning' | 'danger'
+  compact?: boolean
   // A statement rather than a panel: one warning read in passing ("Write it on paper…"). The tone's wash
   // with no border, and the glyph on the first line of a title that wraps. Only the title is drawn.
   notice?: boolean
@@ -19,7 +20,7 @@ const glyph = useShellFrame() === 'mobile' ? 16 : 14
 </script>
 
 <template>
-  <div class="card" :class="[variant ?? 'default', { notice }]">
+  <div class="card" :class="[variant ?? 'default', { compact, notice }]">
     <SectionLabel v-if="label" :tone="variant === 'danger' ? 'danger' : 'muted'" class="card-label">
       {{ label }}
     </SectionLabel>
@@ -54,6 +55,8 @@ const glyph = useShellFrame() === 'mobile' ? 16 : 14
   border-color: var(--warning-6);
   background-color: var(--warning-2);
 }
+
+.card.compact { padding: var(--space-2); }
 
 .card.warning .title-wrapper {
   color: var(--warning-12);

@@ -104,31 +104,33 @@ test.describe('the visual language holds on screen', () => {
     for (const height of entries) expect(height).toBeGreaterThanOrEqual(expected)
   })
 
-  test('the sheets are the same touch density as the lists in front of them', async ({ app, vault }) => {
+  test('sheets keep one-line and two-line list heights', async ({ app, vault }) => {
     test.skip(!(await isMobileFrame(app)), 'the desktop frame has no sheets')
     const note = await vault.write('sheets.md', '# Sheets\n\nbody\n')
     await app.reload()
     const expected = await token(app, '--size-xl')
+    const twoLine = await token(app, '--size-3xl')
 
-    // The search sheet: one line each, so it lands exactly on the role's touch value.
+    // A search sheet can mix one-line destinations with entries that have supporting text.
     await moreKey(app).click()
     const sheet = searchSheet(app)
     await expect(sheet).toBeVisible()
-    const apps = await heights(app, '.sheet-list .row')
-    expect(apps.length).toBeGreaterThan(0)
-    for (const height of apps) expect(height).toBe(expected)
+    const single = await heights(app, '.sheet-list .row:not(.lined)')
+    const detailed = await heights(app, '.sheet-list .row.lined')
+    expect(single.length + detailed.length).toBeGreaterThan(0)
+    for (const height of single) expect(height).toBe(expected)
+    for (const height of detailed) expect(height).toBeGreaterThanOrEqual(twoLine)
     await app.goBack()
     await expect(sheet).toBeHidden()
 
-    // The second tap's list of what is open in the type — a name with a second line under it, so it grows
-    // down from the same value rather than landing exactly on it.
+    // A name with a second line uses the mobile list height, while one-line sheet entries stay at 48px.
     await openNavigation(app)
     await app.getByRole('treeitem', { name: note }).click()
     await expect(app.locator('.cm-content')).toBeVisible()
     await openDocumentList(app)
-    const open = await heights(app, '.row:has(> [data-testid^="open:"])')
+    const open = await heights(app, '.row.lined:has(> [data-testid^="open:"])')
     expect(open.length).toBeGreaterThan(0)
-    for (const height of open) expect(height).toBeGreaterThanOrEqual(expected)
+    for (const height of open) expect(height).toBeGreaterThanOrEqual(twoLine)
     await app.goBack()
   })
 

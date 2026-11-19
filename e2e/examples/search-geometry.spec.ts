@@ -20,6 +20,10 @@ for (const frame of ['desktop', 'mobile']) {
           expect(clear!.width).toBeGreaterThanOrEqual(48)
           expect(clear!.height).toBeGreaterThanOrEqual(48)
           expect(clear!.x + clear!.width).toBeLessThanOrEqual(field!.x + field!.width + 0.5)
+          await page.getByRole('button', { name: 'Очистить поиск' }).hover()
+          expect(await page.getByRole('button', { name: 'Очистить поиск' }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+            'rgba(0, 0, 0, 0)',
+          )
         }
       }
       if (state === 'clear') await page.getByRole('button', { name: 'Очистить поиск' }).click()

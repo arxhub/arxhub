@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Button, Field, Input } from '@arxhub/uikit/core'
+import { Button, Field, IconButton, Input } from '@arxhub/uikit/core'
 import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { t } from '../i18n/messages'
 import type { Collection } from './model'
 
-const props = withDefaults(defineProps<{ entry: Collection; editAction?: boolean }>(), { editAction: true })
+const props = withDefaults(defineProps<{ entry: Collection; editAction?: boolean; formId?: string }>(), { editAction: true })
 const emit = defineEmits<{ save: [entry: Collection]; close: [] }>()
 const editing = ref(false)
 const name = ref('')
@@ -38,30 +38,33 @@ function save() {
   void close()
 }
 
-defineExpose({ edit, editing })
+defineExpose({ edit, close, editing })
 </script>
 
 <template>
-  <form v-if="editing" class="details" :aria-label="t('editingCollection')" @submit.prevent="save" @keydown.esc.prevent="close">
-    <h2>{{ t('editing') }}</h2>
-    <Field :label="t('name')" :for="fieldId" :error="error">
-      <Input :id="fieldId" ref="nameInput" v-model="name" :invalid="!!error" :aria-describedby="error ? `${fieldId}-error` : undefined" />
+  <form v-if="editing" :id="formId" class="details" :aria-label="t('editingCollection')" @submit.prevent="save" @keydown.esc.prevent="close">
+    <h2 v-if="!formId">{{ t('editing') }}</h2>
+    <Field :label="`${t('name')} *`" :for="fieldId" :error="error">
+      <Input :id="fieldId" ref="nameInput" v-model="name" :aria-label="t('name')" aria-required="true" :invalid="!!error" :aria-describedby="error ? `${fieldId}-error` : undefined" />
     </Field>
     <span v-if="error" :id="`${fieldId}-error`" class="sr-only">{{ error }}</span>
-    <Field :label="t('description')" :for="`${fieldId}-description`" :hint="t('optional')">
+    <Field :label="t('description')" :for="`${fieldId}-description`">
       <Input :id="`${fieldId}-description`" v-model="description" />
     </Field>
-    <div class="actions"><Button type="submit">{{ t('save') }}</Button><Button variant="secondary" @click="close">{{ t('cancel') }}</Button></div>
+    <div v-if="!formId" class="actions"><Button type="submit">{{ t('save') }}</Button><Button variant="secondary" @click="close">{{ t('cancel') }}</Button></div>
   </form>
   <section v-else class="details" :aria-label="t('details')">
-    <h2>{{ entry.name }}</h2>
+    <div class="detail-heading">
+      <h2>{{ entry.name }}</h2>
+      <IconButton v-if="editAction" ref="editButton" icon="lu:pencil" size="lg" :aria-label="t('edit')" :title="t('edit')" @click="edit" />
+    </div>
     <p>{{ entry.description || t('noDescription') }}</p>
-    <div v-if="editAction"><Button ref="editButton" variant="secondary" icon="lu:pencil" @click="edit">{{ t('edit') }}</Button></div>
   </section>
 </template>
 
 <style scoped>
 .details { display: grid; align-content: start; gap: 24px; min-width: 0; }
+.detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 h2 { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
 p { color: var(--gray-11); overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }

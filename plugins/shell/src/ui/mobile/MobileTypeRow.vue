@@ -14,9 +14,7 @@ const emit = defineEmits<{ select: [typeId: string]; again: [typeId: string]; mo
 // away behind More, which says how many.
 const fitted = computed(() => fitTypeRow(props.row))
 
-// Icons only, so the name has to be in the accessible name — and so does the count, which is part of
-// what the key says: "Documents" and "Documents, 3 open" are different controls to someone who cannot
-// see the badge.
+// The count belongs in the accessible name as well as on the badge; the visible label stays the type name.
 function label(item: TypeRowItem): string {
   const title = readText(item.type.title)
   return item.count > 0 ? t('typeOpen', { title, count: item.count }) : title
@@ -37,6 +35,7 @@ function tap(item: TypeRowItem): void {
       :key="item.type.id"
       :icon="item.type.icon"
       :title="label(item)"
+      :label="readText(item.type.title)"
       :active="item.active"
       :count="item.count"
       :data-testid="`type-${item.type.id}`"
@@ -47,6 +46,7 @@ function tap(item: TypeRowItem): void {
     <NavItem
       icon="lu:ellipsis"
       :title="fitted.hidden > 0 ? t('moreHidden', { count: fitted.hidden }) : t('more')"
+      :label="t('more')"
       :open="props.moreOpen"
       :count="fitted.hidden"
       data-testid="arxhub.shell.search"
@@ -63,7 +63,7 @@ function tap(item: TypeRowItem): void {
   flex-shrink: 0;
   align-items: stretch;
   padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid var(--gray-6);
+  box-shadow: inset 0 1px 0 var(--gray-6);
   background: var(--gray-2);
 }
 </style>

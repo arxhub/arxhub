@@ -12,5 +12,6 @@ const emit = defineEmits<{ back: [] }>()
     <template v-if="selected && $slots['detail-actions']" #actions><slot name="detail-actions" /></template>
     <slot v-if="selected" name="detail" />
     <slot v-else name="list" />
+    <template v-if="selected && $slots['detail-footer']" #footer><slot name="detail-footer" /></template>
   </PageLayout>
 </template>

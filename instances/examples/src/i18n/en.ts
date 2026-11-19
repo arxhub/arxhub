@@ -69,6 +69,7 @@ export const en = {
   selectCollection: 'Select a collection',
   selectHint: 'Its description and actions will appear here.',
   back: 'Back to list',
+  backToDetails: 'Back to collection',
   personal: 'Personal',
   personalDetail: 'Notes and everyday tasks',
   work: 'Work',

@@ -9,6 +9,7 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{
   title: string
   icon: string
+  label?: string
   // "Where I am" — the accent. Exactly one key of a rail or row wears it (F-17).
   active?: boolean
   // A layer this key raised is up — the raised fill, never the accent: a layer is ON TOP of where you
@@ -40,6 +41,7 @@ const badge = computed(() => (props.count == null || props.count <= 0 ? null : p
         <!-- Not the accent: in a row of types the accent means "where I am", and it is already spent. -->
         <span v-if="badge" class="count" aria-hidden="true">{{ badge }}</span>
       </span>
+      <span v-if="touch && label" class="touch-label" aria-hidden="true">{{ label }}</span>
     </button>
   </component>
 </template>
@@ -68,8 +70,20 @@ const badge = computed(() => (props.count == null || props.count <= 0 ? null : p
 
 .nav-item.touch {
   width: 100%;
-  height: var(--size-xl);
+  height: var(--size-4xl);
+  flex-direction: column;
+  gap: 4px;
   border-radius: 0;
+}
+
+.touch-label {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: var(--font-size-xs);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .nav-item:hover {

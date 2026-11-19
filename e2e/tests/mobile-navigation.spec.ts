@@ -85,8 +85,9 @@ test.describe('mobile navigation v2', () => {
     // Budget was opened last and would not fit: it takes the last key rather than hiding where you are.
     await expect(typeKey(app, 'Budget')).toHaveAttribute('aria-pressed', 'true')
     await expect(typeKey(app, 'Budget')).toBeInViewport()
-    // Keys are icons; the names live in the accessible names only.
-    await expect(typeRow(app)).not.toContainText('Budget')
+    await expect(typeKey(app, 'Budget')).toContainText('Budget')
+    await expect(more).toContainText('More')
+    expect((await more.boundingBox())?.height).toBe(80)
   })
 
   test('a second tap lists the tabs oldest first, and a chosen tab becomes the freshest', async ({ app, vault }) => {

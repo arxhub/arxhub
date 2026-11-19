@@ -60,7 +60,7 @@ for (const frame of ['desktop', 'mobile']) {
       await expect(preview.getByRole('heading', { name: 'Команда', exact: true })).toBeVisible()
       await preview.getByRole('button', { name: 'Редактировать' }).click()
       await name.fill('Не сохранять')
-      await preview.getByRole('button', { name: 'Отмена' }).click()
+      await preview.getByRole('button', { name: frame === 'mobile' ? 'К коллекции' : 'Отмена' }).click()
       await expect(preview.getByRole('heading', { name: 'Команда', exact: true })).toBeVisible()
       if (frame === 'mobile') await preview.getByRole('button', { name: 'К списку' }).click()
       await search.fill('Команда')

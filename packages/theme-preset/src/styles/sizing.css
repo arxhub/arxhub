@@ -5,6 +5,8 @@
  */
 
 :root {
+  --space-2: 8px;
+
   /* The row role: one item of an enumeration on the desktop frame. A step below the control height
      because a row is not a control — the two were the same value, which is how settings sections came
      to carry a control's density. Its half-step is also the icon size a row and a strip both use. */
@@ -14,7 +16,10 @@
   --size-md: 40px;
   --size-lg: 44px;
   --size-xl: 48px;
+  --size-xl-plus: 56px;
   --size-2xl: 64px;
+  --size-3xl: 72px;
+  --size-4xl: 80px;
 
   --size-2xs-half: 14px;
   --size-xs-half: 16px;

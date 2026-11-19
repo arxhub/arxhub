@@ -72,6 +72,7 @@ export const ru = {
   selectCollection: 'Выберите коллекцию',
   selectHint: 'Здесь появятся её описание и действия.',
   back: 'К списку',
+  backToDetails: 'К коллекции',
   personal: 'Личное',
   personalDetail: 'Заметки и повседневные дела',
   work: 'Работа',
