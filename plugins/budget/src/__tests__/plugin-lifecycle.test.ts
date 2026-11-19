@@ -3,12 +3,13 @@ import type { Logger } from '@arxhub/logger'
 import { RepositoryExtension } from '@arxhub/plugin-repository'
 import { ShellExtension } from '@arxhub/plugin-shell'
 import { PluginVfs, type VirtualFileSystem } from '@arxhub/vfs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { BudgetExtension } from '../budget-extension'
 import { BudgetPlugin } from '../budget-plugin'
 import { type BudgetData, emptyBudget } from '../model'
 import type { BudgetStore } from '../store'
+import { budgetBar } from '../ui/budget-view'
 
 function silentLogger(): Logger {
   const logger: Logger = {
@@ -58,6 +59,43 @@ function build(): { ctx: PluginContext; plugin: BudgetPlugin; budget: BudgetExte
 }
 
 describe('BudgetPlugin lifecycle', () => {
+  it('reloads the displayed budget when repository storage changes', async () => {
+    const { ctx, plugin, budget } = build()
+    const repository = { storageRevision: ref(0), registerContentMerger: () => () => undefined }
+    const updated = {
+      ...emptyBudget(),
+      accounts: [
+        { id: 'cash', name: 'Cash', currency: 'RUB', openingBalance: 100, icon: 'lu:wallet', tone: 'cyan', order: 0, includeInBalance: true },
+      ],
+    }
+    const load = vi.fn().mockResolvedValueOnce(emptyBudget()).mockResolvedValue(updated)
+    const internals = budget as unknown as { store: BudgetStore; prepare: () => Promise<void> }
+    internals.store = { load } as unknown as BudgetStore
+    internals.prepare = () => Promise.resolve()
+    const configured = {
+      ...ctx,
+      extensions: {
+        get: (token: unknown) => {
+          if (token === ShellExtension) return { types: { register: () => undefined } }
+          if (token === RepositoryExtension) return repository
+          if (token === BudgetExtension) return budget
+          throw new Error('Unexpected extension')
+        },
+      },
+    } as unknown as PluginContext
+    plugin.configure(configured)
+    try {
+      await plugin.start(ctx)
+      await (plugin as unknown as { bringUp: Promise<void> }).bringUp
+      expect(budgetBar(budget)?.actions?.map((action) => action.id)).toEqual(['budget.new'])
+      repository.storageRevision.value++
+      await vi.waitFor(() => expect(budget.data.value.accounts[0]?.name).toBe('Cash'))
+      expect(load).toHaveBeenCalledTimes(2)
+    } finally {
+      await plugin.stop(ctx)
+    }
+  })
+
   it('contributes manual accounting without receipt settings or a receipt lookup client', async () => {
     const { ctx, plugin, budget } = build()
     const repository = { storageRevision: ref(0), registerContentMerger: () => () => undefined }

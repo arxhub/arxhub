@@ -17,10 +17,16 @@ function render(fixture = {}) {
     template: '<ExampleFrame frame="desktop"><BudgetExample v-bind="fixture" /></ExampleFrame>',
   })
 }
-export const Populated: Story = { render: render({}) }
-export const Empty: Story = { render: render({ state: 'empty' }) }
-export const Failure: Story = { render: render({ state: 'error' }) }
-export const Opening: Story = { render: render({ state: 'opening' }) }
+export const Populated: Story = { name: 'Обзор бюджета', render: render({ balanceScenario: 'overview' }) }
+// Keep direct review links and regression fixtures while the sidebar presents one overview.
+export const BalanceOverview: Story = { tags: ['!dev'], name: 'Остаток и счета', render: render({ balanceScenario: 'overview' }) }
+export const BalanceSingle: Story = { tags: ['!dev'], name: 'Остаток · один кошелёк', render: render({ balanceScenario: 'single' }) }
+export const BalanceBanks: Story = { tags: ['!dev'], name: 'Остаток · два банка в RUB', render: render({ balanceScenario: 'banks' }) }
+export const BalanceMany: Story = { tags: ['!dev'], name: 'Остаток · восемь валют', render: render({ balanceScenario: 'many' }) }
+export const BalanceMissing: Story = { tags: ['!dev'], name: 'Остаток · нет курса', render: render({ balanceScenario: 'missing' }) }
+export const Empty: Story = { render: render({ balanceScenario: 'banks', state: 'empty' }) }
+export const Failure: Story = { render: render({ balanceScenario: 'banks', state: 'error' }) }
+export const Opening: Story = { render: render({ balanceScenario: 'banks', state: 'opening' }) }
 export const Accounts: Story = { render: render({ section: 'accounts' }) }
 export const Categories: Story = { render: render({ section: 'categories' }) }
 export const Places: Story = { render: render({ section: 'places' }) }

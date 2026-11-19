@@ -30,6 +30,7 @@ export type BudgetUiPort = Pick<
 >
 export interface BudgetUiContext {
   budget: BudgetUiPort
+  estimateBalance?: (currency: string) => { amount: number; converted: boolean } | { missing: string[] } | null
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
 }
 export const BudgetUiKey: InjectionKey<BudgetUiContext> = Symbol('BudgetUi')

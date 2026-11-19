@@ -3,6 +3,7 @@ import type { BudgetData } from '../model'
 import { currencyDigits, formatAmount } from '../money'
 
 export type BudgetSection = 'overview' | 'transactions' | 'accounts' | 'categories' | 'places'
+export interface DateRange { start: string; end: string }
 
 export function localDate(now = new Date()): string {
   const year = String(now.getFullYear()).padStart(4, '0')
@@ -69,11 +70,11 @@ export interface TransactionFilter {
   kind?: 'income' | 'expense' | 'transfer'
 }
 
-export function visibleTransactions(data: BudgetData, month: string, currency = '', filter: TransactionFilter = {}) {
+export function visibleTransactions(data: BudgetData, month: string, currency = '', filter: TransactionFilter = {}, range: DateRange | null = null) {
   return data.transactions
     .filter(
       (entry) =>
-        entry.date.startsWith(`${month}-`) &&
+        (range ? entry.date >= range.start && entry.date <= range.end : entry.date.startsWith(`${month}-`)) &&
         (!(filter.currency || currency) || accountCurrency(data, entry.accountId) === (filter.currency || currency)) &&
         (!filter.accountId || entry.accountId === filter.accountId || entry.toAccountId === filter.accountId) &&
         (filter.categoryId === undefined || entry.categoryId === filter.categoryId) &&

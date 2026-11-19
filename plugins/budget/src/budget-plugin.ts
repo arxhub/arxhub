@@ -59,7 +59,7 @@ export class BudgetPlugin extends Plugin {
       pinned: false,
       content: markRaw(BudgetPage),
       nav: { component: markRaw(BudgetNav), title: () => t('screen.sections') },
-      bar: () => budgetBar(budget, this.logger),
+      bar: () => budgetBar(budget),
       summary: () => budgetSummary(budget),
       sheet: { title: () => t('type.months'), content: markRaw(BudgetMonthsSheet) },
     })

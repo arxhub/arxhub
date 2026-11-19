@@ -1,27 +1,30 @@
 <script setup lang="ts">
-import { Badge, Button, EmptyState, Row } from '@arxhub/uikit/core'
+import { Button, EmptyState, Row } from '@arxhub/uikit/core'
 import { useShellFrame } from '@arxhub/uikit/hooks'
 import { computed } from 'vue'
 import { t } from '../i18n/messages'
 import type { BudgetTransaction } from '../model'
-import { accountCurrency, displayDay, money, type TransactionFilter, visibleTransactions } from './budget-ui'
+import { accountCurrency, type DateRange, displayDay, money, type TransactionFilter, visibleTransactions } from './budget-ui'
 import { useBudgetUi } from './budget-ui-context'
 
-const props = defineProps<{ month: string; currency?: string; filter?: TransactionFilter }>()
+import { budgetView } from './budget-view'
+
+const props = defineProps<{ month: string; range?: DateRange | null; currency?: string; filter?: TransactionFilter }>()
 const emit = defineEmits<{
   add: []
   edit: [transaction: BudgetTransaction]
 }>()
 
-const { budget, logger } = useBudgetUi()
+const { budget } = useBudgetUi()
+const view = budgetView(budget)
 const touch = useShellFrame() === 'mobile'
 const buttonSize = touch ? 'lg' : 'md'
 const filterLabel = computed(() => {
-  if (props.filter?.accountId) return accountName(props.filter.accountId)
+  if (props.filter?.accountId && view.wallet.value?.id !== props.filter.accountId) return accountName(props.filter.accountId)
   if (props.filter?.categoryId !== undefined) return categoryName(props.filter.categoryId)
   return ''
 })
-const transactions = computed(() => visibleTransactions(budget.data.value, props.month, props.currency, props.filter))
+const transactions = computed(() => visibleTransactions(budget.data.value, props.month, props.currency, props.filter, props.range))
 
 function accountName(id: string): string {
   return budget.data.value.accounts.find((entry) => entry.id === id)?.name ?? t('common.unknownAccount')
@@ -47,22 +50,43 @@ function details(transaction: BudgetTransaction): string[] {
   return result
 }
 
+function title(transaction: BudgetTransaction) {
+  return (
+    transaction.title || transaction.note || (transaction.kind === 'transfer' ? t('common.transfer') : categoryName(transaction.categoryId))
+  )
+}
+
+function metadata(entry: BudgetTransaction): string {
+  const parts = touch ? [displayDay(entry.date)] : [entry.time]
+  if (entry.kind === 'transfer' && entry.toAccountId) {
+    parts.push(`${accountName(entry.accountId)} → ${accountName(entry.toAccountId)}`)
+  } else {
+    if (!props.filter?.accountId) parts.push(accountName(entry.accountId))
+    if ((!touch || props.filter?.accountId) && (entry.title || entry.note)) parts.push(categoryName(entry.categoryId))
+  }
+  return [...parts, ...(touch ? [] : details(entry))].filter(Boolean).join(' · ')
+}
+
 function displayAmount(transaction: BudgetTransaction): string {
   const currency = accountCurrency(budget.data.value, transaction.accountId)
-  return money(transaction.kind === 'expense' ? -transaction.amount : transaction.amount, currency)
+  if (transaction.kind === 'transfer' && props.filter?.accountId) {
+    const outgoing = transaction.accountId === props.filter.accountId
+    return (outgoing ? '−' : '+') + money(transaction.amount, currency)
+  }
+  const prefix = transaction.kind === 'income' ? '+' : ''
+  return prefix + money(transaction.kind === 'expense' ? -transaction.amount : transaction.amount, currency)
 }
 </script>
 
 <template>
-  <section class="section" :class="{ touch }" data-testid="budget-transactions" aria-labelledby="budget-transactions-heading">
+  <section class="section" :class="{ touch, journal: !touch }" data-testid="budget-transactions" aria-labelledby="budget-transactions-heading">
     <div class="section-head">
       <div>
-        <h2 id="budget-transactions-heading">{{ t('transactions.title') }}<template v-if="filterLabel"> · {{ filterLabel }}</template></h2>
-        <p>{{ t('transactions.inMonth', { count: transactions.length }) }}</p>
+        <h2 id="budget-transactions-heading">{{ t('transactions.title') }}<template v-if="filterLabel"> · {{ filterLabel }}</template><span class="journal-count"> · {{ transactions.length }}</span></h2>
       </div>
     </div>
 
-    <EmptyState v-if="transactions.length === 0" icon="lu:receipt" :text="t('transactions.empty')">
+    <EmptyState v-if="transactions.length === 0" icon="lu:receipt" :text="range ? t('transactions.emptyPeriod') : t('transactions.empty')">
       <template #actions><Button :size="buttonSize" @click="emit('add')">{{ t('transactions.addFirst') }}</Button></template>
     </EmptyState>
     <div v-else class="list">
@@ -74,22 +98,18 @@ function displayAmount(transaction: BudgetTransaction): string {
         type="button"
         :disabled="budget.busy.value"
         @click="emit('edit', transaction)"
+        :list="touch ? 'two-line' : false"
         wrap
         :data-transaction-id="transaction.id"
       >
-        <div class="row-main">
+        <span v-if="!touch" class="journal-date">{{ displayDay(transaction.date) }}</span>
+        <div class="transaction-content">
           <div class="row-title-line">
-            <span class="row-title">{{ transaction.title || transaction.note || (transaction.kind === 'transfer' ? t('common.transfer') : categoryName(transaction.categoryId)) }}</span>
+            <span class="row-title">{{ title(transaction) }}</span>
             <span class="amount" :class="transaction.kind">{{ displayAmount(transaction) }}</span>
           </div>
-          <span class="row-meta">
-            {{ displayDay(transaction.date) }}<template v-if="transaction.time"> {{ transaction.time }}</template> · {{ accountName(transaction.accountId) }}<template v-if="transaction.kind === 'transfer' && transaction.toAccountId"> → {{ accountName(transaction.toAccountId) }}</template><template v-else> · {{ categoryName(transaction.categoryId) }}</template>
-          </span>
-          <span v-if="details(transaction).length" class="row-meta">{{ details(transaction).join(' · ') }}</span>
+          <span class="row-meta">{{ metadata(transaction) }}</span>
         </div>
-        <Badge v-if="!touch" :variant="transaction.kind === 'income' ? 'success' : 'neutral'">
-          {{ transaction.kind === 'transfer' ? t('common.transfer') : transaction.kind === 'income' ? t('common.income') : t('common.expense') }}
-        </Badge>
       </Row>
     </div>
   </section>
@@ -109,12 +129,7 @@ function displayAmount(transaction: BudgetTransaction): string {
   gap: 16px;
 }
 
-.section.touch .section-head {
-  flex-direction: column;
-}
-
-h2,
-.section-head p {
+h2 {
   margin: 0;
 }
 
@@ -124,25 +139,21 @@ h2 {
   font-weight: var(--font-weight-semibold);
 }
 
-.section-head p {
-  margin-top: 4px;
-  color: var(--gray-11);
-  font-size: var(--font-size-sm);
-}
-
 .list {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
+  gap: 8px;
 }
 
-.row-main {
+.transaction-content {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  gap: 4px;
 }
 
 .row-title-line {
@@ -167,7 +178,7 @@ h2 {
 .row-meta {
   text-align: start;
   color: var(--gray-11);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
 }
 
@@ -179,16 +190,33 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.section.touch .row-title {
-  min-width: min(100%, 160px);
-}
+.journal { container-type: inline-size; min-width: 0; gap: var(--space-2); }
+.journal h2 { padding-block-start: var(--space-2); line-height: var(--line-height-tight); padding-inline: var(--space-2); font-size: var(--font-size-md); }
+.journal-count, .journal-date { color: var(--gray-11); font-weight: var(--font-weight-normal); }
+.journal-date { flex: 0 0 4.5em; font-variant-numeric: tabular-nums; text-align: start; }
+.journal .list { gap: 0; border-block-start: 1px solid var(--gray-6); }
+.journal .transaction-content { gap: 0; }
+.journal .row-title-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.journal .amount { max-width: 100%; text-align: end; }
+.amount.income { color: var(--success-11); }
+.amount.expense { color: var(--danger-11); }
 
-.section.touch .transaction-row {
-  flex-wrap: wrap;
+@container (min-width: 608px) {
+  .journal .transaction-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(8em, auto);
+    align-items: baseline;
+    column-gap: 16px;
+  }
+  .journal .row-title-line { display: contents; }
+  .journal .row-title { grid-area: 1 / 1; }
+  .journal .row-meta { grid-area: 1 / 2; }
+  .journal .amount { grid-area: 1 / 3; }
 }
-
-.section.touch .row-main {
-  flex-basis: 100%;
-}
+.touch .list { gap: 0; }
+.touch .transaction-content { width: 100%; align-items: stretch; }
+.touch .row-title-line { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); }
+.touch .row-title { white-space: normal; overflow-wrap: anywhere; }
+.touch .amount { text-align: end; }
 
 </style>

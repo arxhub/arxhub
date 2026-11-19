@@ -6,6 +6,7 @@ const meta = {
   id: 'plugins-budget-mobile',
   title: 'Mobile/Plugins/budget',
   tags: ['plugin:budget'],
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
   parameters: { controls: { disable: true } },
 } satisfies Meta
 export default meta
@@ -17,7 +18,7 @@ function render(fixture = {}) {
     template: '<ExampleFrame frame="mobile"><BudgetExample v-bind="fixture" /></ExampleFrame>',
   })
 }
-export const Populated: Story = { render: render({}) }
+export const Populated: Story = { name: 'Обзор бюджета', render: render({ balanceScenario: 'overview' }) }
 export const Empty: Story = { render: render({ state: 'empty' }) }
 export const Failure: Story = { render: render({ state: 'error' }) }
 export const Opening: Story = { render: render({ state: 'opening' }) }

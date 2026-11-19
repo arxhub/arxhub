@@ -50,4 +50,8 @@ describe('budget view projection', () => {
       visibleTransactions(entries, '2026-11', '', { categoryId: null, kind: 'expense', currency: 'USD' }).map((entry) => entry.id),
     ).toEqual(['expense'])
   })
+  it('filters a custom period inclusively across months', () => {
+    expect(visibleTransactions(entries, '2026-11', 'USD', {}, { start: '2026-10-31', end: '2026-11-04' }).map((entry) => entry.id))
+      .toEqual(['transfer', 'expense', 'old'])
+  })
 })

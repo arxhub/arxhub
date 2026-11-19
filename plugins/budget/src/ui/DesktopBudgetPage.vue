@@ -5,22 +5,23 @@ import BudgetContent from './BudgetContent.vue'
 import BudgetPeriod from './BudgetPeriod.vue'
 import BudgetScreen from './BudgetScreen.vue'
 import { useBudgetUi } from './budget-ui-context'
-import { budgetView, refreshBudget } from './budget-view'
+import { budgetView } from './budget-view'
 
-const { budget, logger } = useBudgetUi()
+const { budget } = useBudgetUi()
 const view = budgetView(budget)
+const wallet = view.wallet
 </script>
 <template>
   <BudgetScreen>
     <PageLayout :title="t('type.title')">
       <template #actions>
-        <Button variant="ghost" :disabled="budget.busy.value" @click="refreshBudget(budget, logger, true)">{{ t('common.refresh') }}</Button>
-        <Button :disabled="budget.busy.value" @click="view.section.value === 'accounts' ? view.accountOpen.value = true : view.addTransaction()">{{ view.section.value === 'accounts' ? t('accounts.new') : t('common.newTransaction') }}</Button>
+        <Button :disabled="budget.busy.value" @click="view.section.value === 'accounts' ? view.accountOpen.value = true : view.addTransaction(undefined, wallet?.id)">{{ view.section.value === 'accounts' ? t('accounts.new') : t('common.newTransaction') }}</Button>
       </template>
-      <div class="desktop-budget"><BudgetPeriod /><BudgetContent columns /></div>
+      <div class="desktop-budget" :class="{ overview: view.section.value === 'overview' && !view.statistic.value }"><BudgetPeriod /><BudgetContent columns /></div>
     </PageLayout>
   </BudgetScreen>
 </template>
 <style scoped>
-.desktop-budget { max-width: 960px; }
+.desktop-budget { max-width: 960px; container-type: inline-size; }
+.desktop-budget.overview { max-width: 1200px; }
 </style>

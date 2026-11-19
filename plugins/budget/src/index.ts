@@ -14,3 +14,4 @@ export type {
   FiscalReceipt,
   TransactionKind,
 } from './model'
+export { accountBalance } from './model'

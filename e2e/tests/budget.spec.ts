@@ -23,7 +23,21 @@ const receiptPhotoPng = Buffer.from(
 // The period on screen: the desktop page's own month control, the second tap's list of months on a phone.
 async function showMonth(app: Page, month: string): Promise<void> {
   if (!(await isMobileFrame(app))) {
-    await app.getByTestId('budget-page').locator('input[type="month"]').fill(month)
+    const picker = app.getByRole('button', { name: 'Budget months' })
+    await picker.click()
+    await app.locator('[data-month]').first().waitFor()
+    const option = app.locator(`[data-month="${month}"]`)
+    if (await option.isVisible()) {
+      await option.click()
+    } else {
+      await picker.click()
+      const selected = await picker.getAttribute('data-period-month')
+      if (!selected) throw new Error('Budget period has no selected month')
+      const monthIndex = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5, 7))
+      const delta = monthIndex(month) - monthIndex(selected)
+      const arrow = app.getByRole('button', { name: delta < 0 ? 'Previous month' : 'Next month', exact: true })
+      for (let i = 0; i < Math.abs(delta); i++) await arrow.click()
+    }
     return
   }
   await activeTypeKey(app).click()
@@ -235,6 +249,22 @@ test.describe('budget accounting', () => {
   })
 })
 
+test('opens the combined balance and switches to a single wallet', async ({ app, vault }) => {
+  const mobile = await isMobileFrame(app)
+  const savings = { type: 'account', id: 'savings', name: 'Savings', currency: 'RUB', openingBalance: 200000 }
+  await vault.writeData(storage, `${captureSeed}\n${JSON.stringify(savings)}\n`)
+  await app.reload()
+  await openType(app, 'Budget', 'arxhub.budget')
+  const card = app.getByTestId('budget-current-balance')
+  await expect(card.getByRole('heading')).toHaveText('Total balance')
+  await expect(card.locator('strong')).toContainText(/3,000/)
+  await app.getByRole('button', { name: 'Wallet: All wallets' }).click()
+  const account = mobile ? app.getByRole('dialog').getByRole('button', { name: /Everyday/ }) : app.getByRole('menuitem', { name: /Everyday/ })
+  await account.click()
+  await expect(card.getByRole('heading')).toHaveText('Wallet balance')
+  await expect(card.locator('strong')).toContainText(/1,000/)
+})
+
 test('integrated review and entry preserve context, keyboard and money', async ({ app, vault }, info) => {
   test.setTimeout(90_000)
   const now = new Date()
@@ -252,7 +282,7 @@ test('integrated review and entry preserve context, keyboard and money', async (
   await expect(summary).toContainText('Expense statistics')
   await summary.getByRole('button', { name: /Food/ }).click()
   await expect(app.getByTestId('budget-transactions')).toContainText('Groceries')
-  await expect(app.getByTestId('budget-page').locator('input[type="month"]')).toHaveCount((await isMobileFrame(app)) ? 0 : 1)
+  await expect(app.getByTestId('budget-page').getByRole('button', { name: 'Budget months' })).toHaveCount((await isMobileFrame(app)) ? 0 : 1)
   await app.getByTestId('budget-page').getByRole('button', { name: 'Back', exact: true }).click()
   await expect(summary).toContainText('Expense statistics')
   await summary.getByRole('button', { name: 'Back', exact: true }).click()

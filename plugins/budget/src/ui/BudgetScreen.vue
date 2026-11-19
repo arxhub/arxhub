@@ -15,7 +15,7 @@ const failure = computed(() => (budget.failure.value == null ? budget.error.valu
   <div class="budget-page" data-testid="budget-page">
     <EmptyState role="status" v-if="budget.status.value === 'opening'" icon="lu:loader" :text="t('screen.opening')" :hint="t('screen.openingHint')" />
     <EmptyState role="alert" v-else-if="budget.status.value === 'failed'" icon="lu:triangle-alert" :text="t('screen.failed')" :hint="failure || t('screen.failedHint')">
-      <template #actions><Button :disabled="budget.busy.value" @click="refreshBudget(budget, logger, false)">{{ t('common.retry') }}</Button></template>
+      <template #actions><Button :disabled="budget.busy.value" @click="refreshBudget(budget, logger)">{{ t('common.retry') }}</Button></template>
     </EmptyState>
     <EmptyState v-else-if="budget.status.value === 'stopped'" :text="t('screen.stopped')" />
     <slot v-else />

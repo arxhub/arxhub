@@ -12,16 +12,17 @@ import TransactionsView from './TransactionsView.vue'
 defineProps<{ columns?: boolean }>()
 const { budget } = useBudgetUi()
 const view = budgetView(budget)
+const wallet = view.wallet
 </script>
 <template>
   <div class="content" :class="{ columns: columns && view.section.value === 'overview' && !view.statistic.value }">
     <template v-if="view.section.value === 'overview'">
-      <BudgetSummary :data="budget.data.value" :month="view.month.value" :currency="view.currency.value" :statistic="view.statistic.value" @statistics="view.showStatistics($event)" @transactions="view.showTransactions($event)" @back="view.statistic.value = null" />
-      <TransactionsView v-if="!view.statistic.value" :month="view.month.value" :currency="view.currency.value" @add="view.addTransaction()" @edit="view.editTransaction($event)" />
+      <BudgetSummary v-model:balance-currency="view.balanceCurrency.value" :data="budget.data.value" :month="view.month.value" :range="view.range.value" :statistic="view.statistic.value" :statistic-currency="view.statisticCurrency.value" :desktop="columns" @statistics="(kind, currency) => view.showStatistics(kind, currency)" @transactions="view.showTransactions($event)" @back="view.statistic.value = null" />
+      <TransactionsView v-if="!view.statistic.value" :month="view.month.value" :range="view.range.value" :filter="wallet ? { accountId: wallet.id } : undefined" @add="view.addTransaction(undefined, wallet?.id)" @edit="view.editTransaction($event)" />
     </template>
     <template v-else-if="view.section.value === 'transactions'">
       <Button v-if="Object.keys(view.filter.value).length" variant="ghost" icon="lu:arrow-left" @click="view.back()">{{ t('screen.back') }}</Button>
-      <TransactionsView :month="view.month.value" :currency="view.currency.value" :filter="view.filter.value" @add="view.addTransaction()" @edit="view.editTransaction($event)" />
+      <TransactionsView :month="view.month.value" :range="view.range.value" :filter="wallet ? { accountId: wallet.id, ...view.filter.value } : view.filter.value" @add="view.addTransaction(undefined, wallet?.id)" @edit="view.editTransaction($event)" />
     </template>
     <AccountsView v-else-if="view.section.value === 'accounts'" />
     <CategoriesView v-else-if="view.section.value === 'categories'" />
@@ -30,5 +31,7 @@ const view = budgetView(budget)
 </template>
 <style scoped>
 .content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.content.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 32px; }
+@container (min-width: 656px) {
+  .content.columns { display: grid; grid-template-columns: minmax(224px, 28%) minmax(0, 1fr); align-items: start; gap: 32px; }
+}
 </style>

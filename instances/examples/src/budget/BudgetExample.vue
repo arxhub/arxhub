@@ -13,12 +13,14 @@ import {
 } from '@arxhub/plugin-budget/ui'
 import { computed, provide, ref, shallowRef } from 'vue'
 import ExampleOverlays from '../ExampleOverlays.vue'
+import { addJournalMonth, type BalanceScenario, estimateFixtureBalance, extraBalanceAccounts } from './balance-fixture'
 
 const props = defineProps<{
   state?: 'populated' | 'empty' | 'error' | 'opening'
   section?: 'overview' | 'transactions' | 'accounts' | 'categories' | 'places'
   surface?: 'page' | 'account' | 'category' | 'transaction' | 'nav' | 'months'
   editing?: boolean
+  balanceScenario?: BalanceScenario
 }>()
 const data = shallowRef<BudgetData>({
   version: 3,
@@ -28,14 +30,15 @@ const data = shallowRef<BudgetData>({
       : [
           {
             id: 'cash',
-            name: 'Наличные',
+            name: props.balanceScenario ? 'Сбербанк' : 'Наличные',
             currency: 'RUB',
-            openingBalance: 250000,
-            icon: 'lu:wallet',
-            tone: 'cyan',
+            openingBalance: ['banks', 'overview'].includes(props.balanceScenario ?? '') ? 150000 : 250000,
+            icon: props.balanceScenario ? 'lu:credit-card' : 'lu:wallet',
+            tone: props.balanceScenario ? 'green' : 'cyan',
             order: 0,
             includeInBalance: true,
           },
+          ...extraBalanceAccounts(props.balanceScenario),
         ],
   categories: props.state === 'empty' ? [] : [{ id: 'food', name: 'Продукты', icon: 'lu:shopping-cart', tone: 'green', order: 0 }],
   places: props.state === 'empty' ? [] : [{ id: 'shop', name: 'Магазин у дома', categoryId: 'food', latitude: 54.7104, longitude: 20.4522 }],
@@ -61,6 +64,44 @@ const data = shallowRef<BudgetData>({
           },
         ],
 })
+if (data.value.accounts.some((entry) => entry.id === 'second-bank')) {
+  data.value.transactions.push({
+    ...data.value.transactions[0],
+    id: 'lunch',
+    title: 'Обед в кафе',
+    accountId: 'second-bank',
+    amount: 50000,
+    placeId: null,
+    note: '',
+  })
+}
+if (data.value.accounts.length && (props.balanceScenario === 'banks' || props.balanceScenario === 'overview')) addJournalMonth(data.value)
+if (props.balanceScenario === 'overview' && data.value.accounts.length) {
+  data.value.transactions.push(
+    {
+      ...data.value.transactions[0],
+      id: 'museum',
+      accountId: 'reserve',
+      title: 'Билет в музей',
+      date: '2026-07-19',
+      amount: 1250,
+      categoryId: 'leisure',
+      placeId: null,
+      note: '',
+    },
+    {
+      ...data.value.transactions[0],
+      id: 'book',
+      accountId: 'dollars',
+      title: 'Электронная книга',
+      date: '2026-07-13',
+      amount: 800,
+      categoryId: 'leisure',
+      placeId: null,
+      note: '',
+    },
+  )
+}
 const status = ref<BudgetUiPort['status']['value']>(props.state === 'error' ? 'failed' : props.state === 'opening' ? 'opening' : 'ready')
 const failure = shallowRef<unknown>(props.state === 'error' ? new Error('Не удалось открыть данные бюджета') : null)
 function replace<T extends { id: string }>(rows: T[], value: T) {
@@ -146,7 +187,12 @@ const port: BudgetUiPort = {
     return { fiscalReceipt: receipt, merchantName: 'Магазин у дома', address: 'Калининград', items: [] }
   },
 }
-provide(BudgetUiKey, { budget: port, logger: { info() {}, warn() {}, error() {} } })
+const scenario = props.balanceScenario
+provide(BudgetUiKey, {
+  budget: port,
+  estimateBalance: scenario ? (currency) => estimateFixtureBalance(data.value, currency, scenario) : undefined,
+  logger: { info() {}, warn() {}, error() {} },
+})
 const view = budgetView(port)
 view.month.value = '2026-07'
 view.section.value = props.section ?? 'overview'
