@@ -17,7 +17,7 @@ execFileSync('python3', ['-m', 'zipfile', '-c', archive, 'data'], {
 })
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 })
+const context = await browser.newContext({locale: 'ru-RU', viewport: { width: 1440, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 })
 const page = await context.newPage()
 const errors = []
 context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)))

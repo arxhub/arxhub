@@ -1,0 +1,1793 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid " · Unsaved changes"
+msgstr " · Есть изменения"
+
+msgid "*|All files"
+msgstr "*|Все файлы"
+
+msgid "--file-filter=All files | *"
+msgstr "--file-filter=Все файлы | *"
+
+msgid "--title=Choose ZIP"
+msgstr "--title=Выбрать ZIP"
+
+msgid "--title=Choose file"
+msgstr "--title=Выбрать файл"
+
+msgid "Aa"
+msgstr "Аа"
+
+msgid "About"
+msgstr "О приложении"
+
+msgid "Actions: {}"
+msgstr "Действия: {}"
+
+msgid "Active sheet not found"
+msgstr "Активный лист не найден"
+
+msgid "Add"
+msgstr "Добавить"
+
+msgid "Add a file to the shared vault…"
+msgstr "Добавить файл в общее хранилище…"
+
+msgid "Add an image to the shared vault…"
+msgstr "Добавить изображение в общее хранилище…"
+
+msgid "Add block"
+msgstr "Добавить блок"
+
+msgid "Add code block"
+msgstr "Добавить блок кода"
+
+msgid "Add column to the right"
+msgstr "Добавить столбец справа"
+
+msgid "Add field"
+msgstr "Добавить поле"
+
+msgid "Add paragraph"
+msgstr "Добавить абзац"
+
+msgid "Add properties"
+msgstr "Добавить свойства"
+
+msgid "Add row below"
+msgstr "Добавить строку внизу"
+
+msgid "Add tag"
+msgstr "Добавить тег"
+
+msgid "Added: {} · Already present: {} · Conflicts: {count}"
+msgstr "Добавлено: {} · Уже были: {} · Конфликты: {count}"
+
+msgid "All changes delivered"
+msgstr "Все изменения доставлены"
+
+msgid "All files"
+msgstr "Все файлы"
+
+msgid "All scopes"
+msgstr "Все области"
+
+msgid "An attachment with this name has already changed"
+msgstr "Одноимённое вложение уже изменилось"
+
+msgid "Android file picker was not initialized"
+msgstr "Android не инициализировал выбор файла"
+
+msgid "Another instance has saved changes. Reopen the note."
+msgstr "Другой экземпляр уже сохранил изменения. Откройте заметку заново."
+
+msgid "Appearance"
+msgstr "Оформление"
+
+msgid "Application"
+msgstr "Приложение"
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Archive check interrupted"
+msgstr "Проверка архива прервана"
+
+msgid "Archive name unavailable"
+msgstr "Имя архива недоступно"
+
+msgid "Archive size unavailable"
+msgstr "Размер архива недоступен"
+
+msgid "ArxCompose note"
+msgstr "Заметка ArxCompose"
+
+msgid "ArxHub workspace"
+msgstr "Рабочее пространство ArxHub"
+
+msgid "Assign"
+msgstr "Назначить"
+
+msgid "Attachment"
+msgstr "Вложение"
+
+msgid "Attachment cache unavailable"
+msgstr "Кэш вложений недоступен"
+
+msgid "Attachment changed during import: {path}"
+msgstr "Во время импорта изменилось вложение {path}"
+
+msgid "Attachment changed while choosing a file"
+msgstr "Вложение изменилось во время выбора файла"
+
+msgid "Attachment copy changed"
+msgstr "Содержимое копии вложения изменилось"
+
+msgid "Attachment downloads"
+msgstr "Скачивание вложений"
+
+msgid "Attachment error"
+msgstr "Ошибка вложения"
+
+msgid "Attachment file unavailable"
+msgstr "Файл вложения недоступен"
+
+msgid "Attachment key unavailable. Connect to the relay."
+msgstr "Ключ вложения недоступен. Подключитесь к реле."
+
+msgid "Attachment read error"
+msgstr "Ошибка чтения вложения"
+
+msgid "Attachment settings…"
+msgstr "Параметры вложения…"
+
+msgid "Attachment storage is full"
+msgstr "Хранилище вложений заполнено"
+
+msgid "Attachment storage unavailable"
+msgstr "Хранилище вложений недоступно"
+
+msgid "Attachment unavailable"
+msgstr "Вложение недоступно"
+
+msgid "Attachment unavailable in this vault"
+msgstr "Вложение недоступно в этом хранилище"
+
+msgid "Attachments"
+msgstr "Вложения"
+
+msgid "Automatic downloads on this device"
+msgstr "Автоскачивание на устройстве"
+
+msgid "Automatically up to…"
+msgstr "Автоматически до…"
+
+msgid "B"
+msgstr "Б"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Back to document tree"
+msgstr "К дереву документов"
+
+msgid "Backlinks"
+msgstr "Ссылки сюда"
+
+msgid "Block actions"
+msgstr "Действия блока"
+
+msgid "Block already deleted"
+msgstr "Блок уже удалён"
+
+msgid "Block belongs to another note"
+msgstr "Блок принадлежит другой заметке"
+
+msgid "Block deleted"
+msgstr "Блок удалён"
+
+msgid "Block insertion"
+msgstr "Вставка блока"
+
+msgid "Block unavailable"
+msgstr "Блок недоступен"
+
+msgid "Blocks are in different containers"
+msgstr "Блоки находятся в разных контейнерах"
+
+msgid "Blocks changed during copying. They are still in the note"
+msgstr "За время копирования блоки изменились. Они сохранены в заметке"
+
+msgid "Blocks unavailable"
+msgstr "Блоки недоступны"
+
+msgid "Bold"
+msgstr "Полужирный"
+
+msgid "Browser cache unavailable"
+msgstr "Кэш браузера недоступен"
+
+msgid "Browser could not save the note"
+msgstr "Браузер не смог сохранить заметку"
+
+msgid "Browser document unavailable"
+msgstr "Документ браузера недоступен"
+
+msgid "Browser local storage unavailable"
+msgstr "Локальное хранилище браузера недоступно"
+
+msgid "Browser storage unavailable"
+msgstr "Хранилище браузера недоступно"
+
+msgid "Browser window not found"
+msgstr "Нет окна браузера"
+
+msgid "Browser window unavailable"
+msgstr "Окно браузера недоступно"
+
+msgid "Bulleted list"
+msgstr "Маркированный список"
+
+msgid "Cache error"
+msgstr "Ошибка кэша"
+
+msgid "Cache read failed"
+msgstr "Ошибка чтения кэша"
+
+msgid "Callout"
+msgstr "Выноска"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Cannot insert a block here"
+msgstr "Сюда нельзя вставить блок"
+
+msgid "Caption"
+msgstr "Подпись"
+
+msgid "Caret unavailable"
+msgstr "Каретка недоступна"
+
+msgid "Cell"
+msgstr "Ячейка"
+
+msgid "Cell actions"
+msgstr "Действия ячейки"
+
+msgid "Cell edited"
+msgstr "Изменена ячейка"
+
+msgid "Cell or paragraph deleted"
+msgstr "Ячейка или абзац удалены"
+
+msgid "Cell outside visible range"
+msgstr "Ячейка вне видимого диапазона"
+
+msgid "Cell range"
+msgstr "Диапазон ячеек"
+
+msgid "Cell restored"
+msgstr "Восстановлена ячейка"
+
+msgid "Cell unavailable for editing"
+msgstr "Ячейка недоступна для правки"
+
+msgid "Cell {}"
+msgstr "Ячейка {}"
+
+msgid "Change source"
+msgstr "Сменить источник"
+
+msgid "Changes"
+msgstr "Изменения"
+
+msgid "Changes only in this session"
+msgstr "Изменения только в сеансе"
+
+msgid "Check the “{label}” section"
+msgstr "Проверьте раздел «{label}»"
+
+msgid "Checking archive contents…"
+msgstr "Проверяем содержимое архива…"
+
+msgid "Choose ZIP"
+msgstr "Выбрать ZIP"
+
+msgid "Choose a ZIP archive to preview."
+msgstr "Выберите ZIP-архив для предварительного просмотра."
+
+msgid "Choose a ZIP first"
+msgstr "Сначала выберите ZIP"
+
+msgid "Choose a local file"
+msgstr "Выберите локальный файл"
+
+msgid "Choose a media file"
+msgstr "Выберите медиафайл"
+
+msgid "Choose a source block"
+msgstr "Выберите исходный блок"
+
+msgid "Choose a writable vault to create a file"
+msgstr "Для создания файла выберите доступное для записи хранилище"
+
+msgid "Choose another ZIP"
+msgstr "Другой ZIP"
+
+msgid "Choose file"
+msgstr "Выбрать файл"
+
+msgid "Choose file…"
+msgstr "Выбрать файл…"
+
+msgid "Choose image…"
+msgstr "Выбрать изображение…"
+
+msgid "Choose source block…"
+msgstr "Выбрать исходный блок…"
+
+msgid "Choose…"
+msgstr "Выбрать…"
+
+msgid "Circular block reference"
+msgstr "Циклическая ссылка на блок"
+
+msgid "Clear cell selection"
+msgstr "Снять выделение ячеек"
+
+msgid "Clear selection"
+msgstr "Снять выделение"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Close dialog"
+msgstr "Закрыть диалог"
+
+msgid "Close insertion menu"
+msgstr "Закрыть меню вставки"
+
+msgid "Close menu"
+msgstr "Закрыть меню"
+
+msgid "Close {}"
+msgstr "Закрыть {}"
+
+msgid "Code"
+msgstr "Код"
+
+msgid "Code block"
+msgstr "Блок кода"
+
+msgid "Code block field unavailable"
+msgstr "Поле блока кода недоступно"
+
+msgid "Code block unavailable"
+msgstr "Блок кода недоступен"
+
+msgid "Code language"
+msgstr "Язык кода"
+
+msgid "Code language · {label}"
+msgstr "Язык кода · {label}"
+
+msgid "Collapse section"
+msgstr "Свернуть раздел"
+
+msgid "Collapsible section"
+msgstr "Сворачиваемый раздел"
+
+msgid "Columns have changed"
+msgstr "Колонки уже изменены"
+
+msgid "Command does not insert a block"
+msgstr "Команда не вставляет блок"
+
+msgid "Command shortcuts"
+msgstr "Назначения команд"
+
+msgid "Command unavailable"
+msgstr "Команда недоступна"
+
+msgid "Command unavailable for this block"
+msgstr "Команда недоступна для этого блока"
+
+msgid "Completed"
+msgstr "Выполнено"
+
+msgid "Configure options…"
+msgstr "Настроить варианты…"
+
+msgid "Conflict version unavailable"
+msgstr "Вариант конфликта недоступен"
+
+msgid "Conflict versions unavailable"
+msgstr "Недоступны варианты конфликта"
+
+msgid "Connect"
+msgstr "Подключить"
+
+msgid "Connect a participant profile"
+msgstr "Подключите профиль участника"
+
+msgid "Connect a shared vault"
+msgstr "Подключите общее хранилище"
+
+msgid "Connect profile"
+msgstr "Подключить профиль"
+
+msgid "Connect shared"
+msgstr "Подключить общее"
+
+msgid "Connect shared vault"
+msgstr "Подключить общее хранилище"
+
+msgid "Connect to a shared vault to send a file"
+msgstr "Для отправки файла подключитесь к общему хранилищу"
+
+msgid "Connect to the relay to import attachments"
+msgstr "Для импорта вложений подключитесь к реле"
+
+msgid "Connect to the relay to send a file"
+msgstr "Для отправки файла подключитесь к реле"
+
+msgid "Connecting…"
+msgstr "Подключаемся…"
+
+msgid "Connection interrupted. Local changes are kept in this session"
+msgstr "Связь прервана, локальные изменения сохранены в сеансе"
+
+msgid "Connection required"
+msgstr "Требуется подключение"
+
+msgid "Contents"
+msgstr "Оглавление"
+
+msgid "Convert to code"
+msgstr "Преобразовать в код"
+
+msgid "Convert to heading"
+msgstr "Преобразовать в заголовок"
+
+msgid "Convert to paragraph"
+msgstr "Преобразовать в абзац"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Copy available on this device"
+msgstr "Есть копия на устройстве"
+
+msgid "Copy block link"
+msgstr "Копировать ссылку на блок"
+
+msgid "Copy blocks"
+msgstr "Копировать блоки"
+
+msgid "Copy not saved"
+msgstr "Копия не записана"
+
+msgid "Copy range"
+msgstr "Скопировать диапазон"
+
+msgid "Copy sent to browser"
+msgstr "Копия передана браузеру"
+
+msgid "Corrupt conflict block"
+msgstr "Повреждён блок конфликта"
+
+msgid "Could not access the selected file"
+msgstr "Не удалось получить выбранный файл"
+
+msgid "Could not check the note version in browser"
+msgstr "Не удалось проверить версию заметки в браузере"
+
+msgid "Could not choose a file"
+msgstr "Не удалось выбрать файл"
+
+msgid "Could not complete the file operation"
+msgstr "Не удалось завершить операцию с файлом"
+
+msgid "Could not connect"
+msgstr "Не удалось подключиться"
+
+msgid "Could not create stream"
+msgstr "Не удалось создать поток"
+
+msgid "Could not get record name"
+msgstr "Не удалось получить имя записи"
+
+msgid "Could not open ArxHub."
+msgstr "Не удалось открыть ArxHub."
+
+msgid "Could not open attachment"
+msgstr "Не удалось открыть вложение"
+
+msgid "Could not open attachment storage"
+msgstr "Не удалось открыть хранилище вложений"
+
+msgid "Could not open file for saving"
+msgstr "Не удалось открыть сохранение файла"
+
+msgid "Could not open link"
+msgstr "Не удалось открыть ссылку"
+
+msgid "Could not open stream"
+msgstr "Не удалось открыть поток"
+
+msgid "Could not open the system file picker"
+msgstr "Не удалось открыть системный выбор файла"
+
+msgid "Could not open vault"
+msgstr "Не удалось открыть хранилище"
+
+msgid "Could not prepare download"
+msgstr "Не удалось подготовить загрузку"
+
+msgid "Could not prepare link"
+msgstr "Не удалось подготовить ссылку"
+
+msgid "Could not read attachment"
+msgstr "Не удалось прочитать вложение"
+
+msgid "Could not read device shortcuts · {error}"
+msgstr "Не удалось прочитать сочетания устройства · {error}"
+
+msgid "Could not read formula"
+msgstr "Не удалось прочитать формулу"
+
+msgid "Could not read image: {error}"
+msgstr "Не удалось прочитать изображение: {error}"
+
+msgid "Could not read local copies of shared documents"
+msgstr "Не удалось прочитать локальные копии общих документов"
+
+msgid "Could not read note in browser"
+msgstr "Не удалось прочитать заметку в браузере"
+
+msgid "Could not read setting {key}"
+msgstr "Не удалось прочитать настройку {key}"
+
+msgid "Could not read the attachment limit"
+msgstr "Не удалось прочитать лимит вложений"
+
+msgid "Could not read the list of shared spaces"
+msgstr "Не удалось прочитать список общих пространств"
+
+msgid "Could not read the selected ZIP"
+msgstr "Не удалось прочитать выбранный ZIP"
+
+msgid "Could not read the selected file"
+msgstr "Не удалось прочитать выбранный файл"
+
+msgid "Could not read the theme"
+msgstr "Не удалось прочитать тему"
+
+msgid "Could not save"
+msgstr "Не удалось сохранить"
+
+msgid "Could not save a local copy of shared documents"
+msgstr "Не удалось сохранить локальную копию общих документов"
+
+msgid "Could not save a local copy of the attachment"
+msgstr "Не удалось сохранить локальную копию вложения"
+
+msgid "Could not save attachment"
+msgstr "Не удалось сохранить вложение"
+
+msgid "Could not save attachment. Check free space."
+msgstr "Не удалось сохранить вложение. Проверьте свободное место."
+
+msgid "Could not save setting {key}"
+msgstr "Не удалось сохранить настройку {key}"
+
+msgid "Could not save shortcut · {error}"
+msgstr "Не удалось сохранить сочетание · {error}"
+
+msgid "Could not save the attachment limit"
+msgstr "Не удалось сохранить лимит вложений"
+
+msgid "Could not save the language"
+msgstr "Не удалось сохранить язык"
+
+msgid "Could not save the limit · {error}"
+msgstr "Не удалось сохранить порог · {error}"
+
+msgid "Could not save the list of shared spaces"
+msgstr "Не удалось сохранить список общих пространств"
+
+msgid "Could not save the theme"
+msgstr "Не удалось сохранить тему"
+
+msgid "Could not save: {error}"
+msgstr "Не удалось сохранить: {error}"
+
+msgid "Could not start import"
+msgstr "Не удалось запустить импорт"
+
+msgid "Could not write attachment to the browser cache"
+msgstr "Не удалось записать вложение в кэш браузера"
+
+msgid "Could not write vault. Check free space."
+msgstr "Не удалось записать хранилище. Проверьте свободное место."
+
+msgid "Create"
+msgstr "Создать"
+
+msgid "Create file"
+msgstr "Создать файл"
+
+msgid "Create vault"
+msgstr "Создать хранилище"
+
+msgid "Current · {}"
+msgstr "Сейчас · {}"
+
+msgid "Cursor left"
+msgstr "Курсор влево"
+
+msgid "Cursor right"
+msgstr "Курсор вправо"
+
+msgid "Cut"
+msgstr "Вырезать"
+
+msgid "Cut blocks"
+msgstr "Вырезать блоки"
+
+msgid "Data"
+msgstr "Данные"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Delete block"
+msgstr "Удалить блок"
+
+msgid "Delete blocks"
+msgstr "Удалить блоки"
+
+msgid "Delete blocks (Backspace)"
+msgstr "Удалить блоки (Backspace)"
+
+msgid "Delete column"
+msgstr "Удалить столбец"
+
+msgid "Delete field"
+msgstr "Удалить поле"
+
+msgid "Delete left"
+msgstr "Удалить слева"
+
+msgid "Delete right"
+msgstr "Удалить справа"
+
+msgid "Delete row"
+msgstr "Удалить строку"
+
+msgid "Delivered"
+msgstr "Доставлено"
+
+msgid "Description"
+msgstr "Описание"
+
+msgid "Destination document unavailable"
+msgstr "Целевой документ недоступен"
+
+msgid "Dialog"
+msgstr "Диалог"
+
+msgid "Dialog text"
+msgstr "Текст в диалоге"
+
+msgid "Divider"
+msgstr "Разделитель"
+
+msgid "Document"
+msgstr "Документ"
+
+msgid "Document changed"
+msgstr "Изменение документа"
+
+msgid "Documents"
+msgstr "Документы"
+
+msgid "Documents: {} · attachments: {} · {} MiB · warnings: {}"
+msgstr "Документы: {} · вложения: {} · {} МиБ · замечания: {}"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Download"
+msgstr "Скачать"
+
+msgid "Download interrupted"
+msgstr "Скачивание прервано"
+
+msgid "Download the original attachment first"
+msgstr "Сначала скачайте оригинал вложения"
+
+msgid "Downloading attachment…"
+msgstr "Скачиваем вложение…"
+
+msgid "Dropdown list"
+msgstr "Выпадающий список"
+
+msgid "Duplicate block"
+msgstr "Дублировать блок"
+
+msgid "Duplicate blocks"
+msgstr "Дублировать блоки"
+
+msgid "Duplicate or empty option code"
+msgstr "Повторяющийся или пустой код варианта"
+
+msgid "Empty Markdown line"
+msgstr "Пустая строка Markdown"
+
+msgid "Empty paragraph"
+msgstr "Пустой абзац"
+
+msgid "Empty paragraph group"
+msgstr "Пустая группа абзацев"
+
+msgid "Enter a nonnegative byte count"
+msgstr "Укажите целое число байт от нуля"
+
+msgid "Enter a positive whole number in the selected unit"
+msgstr "Введите целый положительный размер в выбранной единице"
+
+msgid "Enter a supported text extension or .arx"
+msgstr "Укажите расширение поддерживаемого текста или .arx"
+
+msgid "Enter a vault name"
+msgstr "Введите имя хранилища"
+
+msgid "Enter an option name"
+msgstr "Введите название варианта"
+
+msgid "Enter the participant profile JSON"
+msgstr "Укажите JSON профиля участника"
+
+msgid "Example open"
+msgstr "Открыт пример"
+
+msgid "Expand section"
+msgstr "Раскрыть раздел"
+
+msgid "Extend selection"
+msgstr "Расширить выделение"
+
+msgid "Extend selection to another cell"
+msgstr "Выбрать до другой ячейки"
+
+msgid "Fields"
+msgstr "Поля"
+
+msgid "File"
+msgstr "Файл"
+
+msgid "File changed. Retry the edit in the updated text"
+msgstr "Файл изменился. Повторите правку в обновлённом тексте"
+
+msgid "File details"
+msgstr "Сведения о файле"
+
+msgid "File location"
+msgstr "Где файл"
+
+msgid "File name or block text"
+msgstr "Название файла или текст блока"
+
+msgid "File name with extension"
+msgstr "Имя файла с расширением"
+
+msgid "File on this device: {}"
+msgstr "Файл на устройстве: {}"
+
+msgid "File panel already closed"
+msgstr "Панель файла уже закрыта"
+
+msgid "File picker interrupted"
+msgstr "Диалог выбора файла прерван"
+
+msgid "File read failed"
+msgstr "Ошибка чтения файла"
+
+msgid "File size"
+msgstr "Размер одного файла"
+
+msgid "File source"
+msgstr "Исходный текст файла"
+
+msgid "File too large to preview"
+msgstr "Файл слишком велик для предпросмотра"
+
+msgid "File unavailable"
+msgstr "Файл недоступен"
+
+msgid "File view changed. Retry the edit"
+msgstr "Представление файла изменилось. Повторите правку"
+
+msgid "File view unavailable"
+msgstr "Представление файла недоступно"
+
+msgid "Files and sync status"
+msgstr "Файлы и состояние обмена"
+
+msgid "Files will be available to members of this vault."
+msgstr "Файлы будут доступны участникам этого хранилища."
+
+msgid "Files: {}"
+msgstr "Файлов: {}"
+
+msgid "Find a command or shortcut"
+msgstr "Найти команду или сочетание"
+
+msgid "Find in note"
+msgstr "Найти в заметке"
+
+msgid "Fit to contents"
+msgstr "По ширине содержимого"
+
+msgid "For all vaults on this device."
+msgstr "Для всех хранилищ на этом устройстве."
+
+msgid "Formula"
+msgstr "Формула"
+
+msgid "From left to right: background, panel, text, selection and accent."
+msgstr "Слева направо — фон, панель, текст, выделение и акцент."
+
+msgid "Heading"
+msgstr "Заголовок"
+
+msgid "Heading 1"
+msgstr "Заголовок 1"
+
+msgid "Heading 2"
+msgstr "Заголовок 2"
+
+msgid "Heading 3"
+msgstr "Заголовок 3"
+
+msgid "Hide file tree"
+msgstr "Скрыть дерево файлов"
+
+msgid "Highlight"
+msgstr "Выделить цветом"
+
+msgid "Image"
+msgstr "Изображение"
+
+msgid "Image description"
+msgstr "Описание изображения"
+
+msgid "Image too large to preview"
+msgstr "Изображение слишком велико для предпросмотра"
+
+msgid "Image width must be between 10 and 100%"
+msgstr "Ширина изображения от 10 до 100 %"
+
+msgid "Import"
+msgstr "Импортировать"
+
+msgid "Import ZIP"
+msgstr "Импорт ZIP"
+
+msgid "Import ZIP archive"
+msgstr "Импортировать ZIP"
+
+msgid "Import complete"
+msgstr "Импорт завершён"
+
+msgid "Import destination"
+msgstr "Куда импортировать"
+
+msgid "Import will not overwrite the existing attachment {}"
+msgstr "Импорт не заменяет существующее вложение {}"
+
+msgid "Importing into the selected vault…"
+msgstr "Импортируем в выбранное хранилище…"
+
+msgid "In favorites"
+msgstr "В избранном"
+
+msgid "Indent or go to next cell"
+msgstr "Увеличить отступ или перейти к следующей ячейке"
+
+msgid "Inline formula"
+msgstr "Строчная формула"
+
+msgid "Insert block…"
+msgstr "Вставить блок…"
+
+msgid "Insert column to the left"
+msgstr "Вставить столбец слева"
+
+msgid "Insert column to the right"
+msgstr "Вставить столбец справа"
+
+msgid "Insert row above"
+msgstr "Вставить строку выше"
+
+msgid "Insert row below"
+msgstr "Вставить строку ниже"
+
+msgid "Inserted block unavailable"
+msgstr "Вставленный блок недоступен"
+
+msgid "Invalid TSV field"
+msgstr "Некорректное поле TSV"
+
+msgid "Invalid ZIP picker result"
+msgstr "Неверный результат выбора ZIP"
+
+msgid "Invalid attachment address"
+msgstr "Недопустимый адрес вложения"
+
+msgid "Invalid attachment body"
+msgstr "Неверное тело вложения"
+
+msgid "Invalid attachment identifier"
+msgstr "Недопустимый идентификатор вложения"
+
+msgid "Invalid attachment path"
+msgstr "Недопустимый путь вложения"
+
+msgid "Invalid attachment storage"
+msgstr "Неверное хранилище вложений"
+
+msgid "Invalid block fragment"
+msgstr "Повреждён фрагмент блоков"
+
+msgid "Invalid cell address"
+msgstr "Недопустимый адрес ячейки"
+
+msgid "Invalid column count"
+msgstr "Неверное число столбцов"
+
+msgid "Invalid column width"
+msgstr "Некорректная ширина колонок"
+
+msgid "Invalid file name"
+msgstr "Некорректное имя файла"
+
+msgid "Invalid link"
+msgstr "Некорректная ссылка"
+
+msgid "Invalid list of options"
+msgstr "Список вариантов повреждён"
+
+msgid "Invalid list option"
+msgstr "Недопустимый вариант списка"
+
+msgid "Invalid page properties"
+msgstr "Недопустимые свойства страницы"
+
+msgid "Invalid page tag"
+msgstr "Недопустимый тег страницы"
+
+msgid "Invalid paragraph range"
+msgstr "Недопустимый диапазон абзацев"
+
+msgid "Invalid path to attachment"
+msgstr "Недопустимый путь к вложению"
+
+msgid "Invalid property name"
+msgstr "Недопустимое имя свойства"
+
+msgid "Invalid property value"
+msgstr "Недопустимое значение свойства"
+
+msgid "Invalid range"
+msgstr "Недопустимый диапазон"
+
+msgid "Invalid row count"
+msgstr "Неверное число строк"
+
+msgid "Invalid selection"
+msgstr "Недопустимое выделение"
+
+msgid "Invalid space address"
+msgstr "Некорректный адрес пространства"
+
+msgid "Invalid spreadsheet setting"
+msgstr "Неверная настройка таблиц"
+
+msgid "Italic"
+msgstr "Курсив"
+
+msgid "Keep both"
+msgstr "Оставить обе"
+
+msgid "Keep changes on this device"
+msgstr "Хранить изменения на этом устройстве"
+
+msgid "Keep mine"
+msgstr "Оставить свою"
+
+msgid "Keep theirs"
+msgstr "Оставить другую"
+
+msgid "Keyboard shortcuts"
+msgstr "Горячие клавиши"
+
+msgid "KiB"
+msgstr "КиБ"
+
+msgid "LaTeX formula"
+msgstr "Формула LaTeX"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Leave container"
+msgstr "Выйти из контейнера"
+
+msgid "Link"
+msgstr "Ссылка"
+
+msgid "Link added"
+msgstr "Добавлена ссылка"
+
+msgid "Link unavailable"
+msgstr "Ссылка недоступна"
+
+msgid "Linked block"
+msgstr "Связанный блок"
+
+msgid "Linked block unavailable"
+msgstr "Связанный блок недоступен"
+
+msgid "Links"
+msgstr "Ссылки"
+
+msgid "Link…"
+msgstr "Ссылка…"
+
+msgid "List item"
+msgstr "Пункт списка"
+
+msgid "List title"
+msgstr "Название списка"
+
+msgid "Loading ArxHub…"
+msgstr "Загрузка ArxHub…"
+
+msgid "Local attachment copy unavailable"
+msgstr "Локальная копия вложения недоступна"
+
+msgid "Local attachments: {} of {}"
+msgstr "Вложений на устройстве: {} из {}"
+
+msgid "Manual only"
+msgstr "Только вручную"
+
+msgid "Markdown line source"
+msgstr "Исходный текст строки Markdown"
+
+msgid "Markdown line unavailable"
+msgstr "Строка Markdown недоступна"
+
+msgid "Markdown mode"
+msgstr "Режим Markdown"
+
+msgid "Media block deleted"
+msgstr "Медиаблок удалён"
+
+msgid "Media block unavailable"
+msgstr "Медиаблок недоступен"
+
+msgid "Menu"
+msgstr "Меню"
+
+msgid "Merge selected cells"
+msgstr "Объединить выделенные ячейки"
+
+msgid "MiB"
+msgstr "МиБ"
+
+msgid "Missing block address"
+msgstr "Нет адреса блока"
+
+msgid "Monospace"
+msgstr "Моноширинный"
+
+msgid "More"
+msgstr "Ещё"
+
+msgid "Move column left"
+msgstr "Переместить столбец влево"
+
+msgid "Move column right"
+msgstr "Переместить столбец вправо"
+
+msgid "Move cursor"
+msgstr "Переместить курсор"
+
+msgid "Move down"
+msgstr "Переместить ниже"
+
+msgid "Move row down"
+msgstr "Переместить строку вниз"
+
+msgid "Move row up"
+msgstr "Переместить строку вверх"
+
+msgid "Move up"
+msgstr "Переместить выше"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "New file"
+msgstr "Новый файл"
+
+msgid "New option"
+msgstr "Новый вариант"
+
+msgid "New tag"
+msgstr "Новый тег"
+
+msgid "New vault"
+msgstr "Новое хранилище"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "Next item"
+msgstr "Следующий пункт"
+
+msgid "Next match"
+msgstr "Следующее совпадение"
+
+msgid "No D-Bus address"
+msgstr "Нет адреса D-Bus"
+
+msgid "No backlinks"
+msgstr "Входящих ссылок нет"
+
+msgid "No changes yet"
+msgstr "Пока нет изменений"
+
+msgid "No document"
+msgstr "Нет документа"
+
+msgid "No file selected"
+msgstr "Файл не выбран"
+
+msgid "No link"
+msgstr "Нет ссылки"
+
+msgid "No matches"
+msgstr "Совпадений нет"
+
+msgid "No matching commands"
+msgstr "Команды не найдены"
+
+msgid "No spreadsheet file specified"
+msgstr "Не задан файл таблицы"
+
+msgid "No window"
+msgstr "Нет окна"
+
+msgid "Not connected"
+msgstr "Нет подключения"
+
+msgid "Note"
+msgstr "Заметка"
+
+msgid "Note navigation"
+msgstr "Навигация по заметке"
+
+msgid "Note paragraphs"
+msgstr "Абзацы заметки"
+
+msgid "Note storage has been migrated. Reopen the note."
+msgstr "Хранилище заметки уже перенесено. Откройте заметку заново."
+
+msgid "Note text changed. Retry the edit"
+msgstr "Текст заметки изменился. Повторите правку"
+
+msgid "Numbered list"
+msgstr "Нумерованный список"
+
+msgid "Object added"
+msgstr "Добавлен объект"
+
+msgid "Object is not a spreadsheet"
+msgstr "Объект не является таблицей"
+
+msgid "Object renamed"
+msgstr "Объект переименован"
+
+msgid "Offline"
+msgstr "Офлайн"
+
+msgid "On another device"
+msgstr "На другом устройстве"
+
+msgid "On this device"
+msgstr "На этом устройстве"
+
+msgid "Only the active sheet is supported here"
+msgstr "В этом варианте поддерживается только активный лист"
+
+msgid "Open files"
+msgstr "Открытые файлы"
+
+msgid "Open in Documents"
+msgstr "Открыть в Документах"
+
+msgid "Opening file…"
+msgstr "Открываем файл…"
+
+msgid "Option already deleted"
+msgstr "Вариант уже удалён"
+
+msgid "Outdent or go to previous cell"
+msgstr "Уменьшить отступ или вернуться к ячейке"
+
+msgid "Page properties"
+msgstr "Свойства страницы"
+
+msgid "Page properties unavailable"
+msgstr "Свойства страницы недоступны"
+
+msgid "Panel unavailable"
+msgstr "Панель недоступна"
+
+msgid "Paragraph"
+msgstr "Абзац"
+
+msgid "Paragraph edited"
+msgstr "Изменён абзац"
+
+msgid "Paragraph editing"
+msgstr "Редактирование абзаца"
+
+msgid "Paragraph restored"
+msgstr "Восстановлен абзац"
+
+msgid "Paragraph unavailable"
+msgstr "Абзац недоступен"
+
+msgid "Participant profile"
+msgstr "Профиль участника"
+
+msgid "Paste"
+msgstr "Вставить"
+
+msgid "Paste a participant profile"
+msgstr "Вставьте профиль участника"
+
+msgid "Paste blocks"
+msgstr "Вставить блоки"
+
+msgid "Path"
+msgstr "Путь"
+
+msgid "Pending delivery"
+msgstr "Ожидает доставки"
+
+msgid "Pending delivery: {pending} · {cache}"
+msgstr "Ожидают доставки: {pending} · {cache}"
+
+msgid "Plain text"
+msgstr "Обычный текст"
+
+msgid "Planned"
+msgstr "Запланировано"
+
+msgid "Plugins"
+msgstr "Плагины"
+
+msgid "Press a new shortcut"
+msgstr "Нажмите новое сочетание клавиш"
+
+msgid "Previous item"
+msgstr "Предыдущий пункт"
+
+msgid "Previous match"
+msgstr "Предыдущее совпадение"
+
+msgid "Property changed. Open it again"
+msgstr "Свойство изменилось, откройте его снова"
+
+msgid "Property deleted"
+msgstr "Свойство было удалено"
+
+msgid "Quote"
+msgstr "Цитата"
+
+msgid "Range changed during clipboard operation"
+msgstr "За время работы с буфером обмена диапазон изменился"
+
+msgid "Range contains a row that has not been created yet"
+msgstr "В диапазоне есть ещё не созданная строка"
+
+msgid "Range exceeds sheet bounds"
+msgstr "Диапазон выходит за пределы листа"
+
+msgid "Redo"
+msgstr "Повторить"
+
+msgid "Redo (alternative)"
+msgstr "Повторить (второе сочетание)"
+
+msgid "Redo edit"
+msgstr "Повторить правку"
+
+msgid "Relay address must use HTTP or HTTPS"
+msgstr "Адрес реле должен использовать HTTP или HTTPS"
+
+msgid "Relay unavailable"
+msgstr "Реле недоступно"
+
+msgid "Relay unavailable · no pending changes"
+msgstr "Реле недоступно · нет ожидающих изменений"
+
+msgid "Remove columns"
+msgstr "Убрать колонки"
+
+msgid "Remove last column"
+msgstr "Удалить последний столбец"
+
+msgid "Remove last row"
+msgstr "Удалить последнюю строку"
+
+msgid "Remove shortcut"
+msgstr "Снять назначение"
+
+msgid "Remove tag {}"
+msgstr "Убрать тег {}"
+
+msgid "Replace"
+msgstr "Заменить"
+
+msgid "Request interrupted"
+msgstr "Запрос прерван"
+
+msgid "Reset"
+msgstr "Сбросить"
+
+msgid "Restore default"
+msgstr "Вернуть по умолчанию"
+
+msgid "Row inserted"
+msgstr "Добавлена строка"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Save a copy"
+msgstr "Сохранить копию"
+
+msgid "Save all"
+msgstr "Сохранить всё"
+
+msgid "Save changes"
+msgstr "Сохранить изменения"
+
+msgid "Saved"
+msgstr "Сохранено"
+
+msgid "Saved on this device"
+msgstr "Сохранено на устройстве"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Section"
+msgstr "Раздел"
+
+msgid "Section title"
+msgstr "Название раздела"
+
+msgid "Select all"
+msgstr "Выделить всё"
+
+msgid "Select blocks"
+msgstr "Выбрать блоки"
+
+msgid "Select item"
+msgstr "Выбрать пункт"
+
+msgid "Selected blocks"
+msgstr "Выбранные блоки"
+
+msgid "Selection changed during clipboard operation"
+msgstr "За время работы с буфером обмена выделение изменилось"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Settings saved"
+msgstr "Настройки сохранены"
+
+msgid "Settings sections"
+msgstr "Разделы настроек"
+
+msgid "Shared"
+msgstr "Общие"
+
+msgid "Shared documents"
+msgstr "Общие документы"
+
+msgid "Shared note has not been created yet"
+msgstr "Общая заметка пока не создана"
+
+msgid "Shared vault"
+msgstr "Общее хранилище"
+
+msgid "Sheet"
+msgstr "Лист"
+
+msgid "Sheet not found"
+msgstr "Лист не найден"
+
+msgid "Sheet unspecified"
+msgstr "Не задан лист"
+
+msgid "Show file tree"
+msgstr "Показать дерево файлов"
+
+msgid "Show in tree"
+msgstr "Показать в дереве"
+
+msgid "SiYuan import disabled"
+msgstr "Импорт SiYuan отключён"
+
+msgid "Source"
+msgstr "Исходник"
+
+msgid "Source block"
+msgstr "Исходный блок"
+
+msgid "Source block changed. Retry the edit"
+msgstr "Исходный блок изменился. Повторите правку"
+
+msgid "Source block deleted"
+msgstr "Исходный блок удалён"
+
+msgid "Source block field unavailable"
+msgstr "Поле исходного блока недоступно"
+
+msgid "Source paragraph unavailable"
+msgstr "Исходный абзац недоступен"
+
+msgid "Source table unavailable"
+msgstr "Исходная таблица недоступна"
+
+msgid "Source text"
+msgstr "Исходный текст"
+
+msgid "Source text changed. Retry the edit"
+msgstr "Исходный текст изменился. Повторите правку"
+
+msgid "Space is not open yet"
+msgstr "Пространство ещё не открыто"
+
+msgid "Space unavailable"
+msgstr "Пространство недоступно"
+
+msgid "Space unavailable for editing"
+msgstr "Пространство недоступно для правки"
+
+msgid "Space {}"
+msgstr "Пространство {}"
+
+msgid "Split cell"
+msgstr "Разделить ячейку"
+
+msgid "Split paragraph"
+msgstr "Разделить абзац"
+
+msgid "Split right"
+msgstr "Разделить вправо"
+
+msgid "Spreadsheet plugin disabled"
+msgstr "Плагин таблиц выключен"
+
+msgid "Spreadsheets"
+msgstr "Таблицы"
+
+msgid "Spreadsheets disabled"
+msgstr "Таблицы выключены"
+
+msgid "Spreadsheets enabled"
+msgstr "Таблицы включены"
+
+msgid "Status"
+msgstr "Статус"
+
+msgid "Stretch to full width"
+msgstr "Растянуть на всю ширину"
+
+msgid "Strikethrough"
+msgstr "Зачеркнуть"
+
+msgid "System clipboard: {e:?}"
+msgstr "Системный буфер обмена: {e:?}"
+
+msgid "System default"
+msgstr "Как в системе"
+
+msgid "System dialog could not choose a file"
+msgstr "Системный диалог не смог выбрать файл"
+
+msgid "System file picker unavailable"
+msgstr "Системный выбор файла недоступен"
+
+msgid "System file picker unavailable: {portal_error}"
+msgstr "Системный выбор файла недоступен: {portal_error}"
+
+msgid "Table"
+msgstr "Таблица"
+
+msgid "Table changed during clipboard operation"
+msgstr "За время работы с буфером обмена таблица изменилась"
+
+msgid "Table deleted"
+msgstr "Таблица удалена"
+
+msgid "Tags"
+msgstr "Теги"
+
+msgid "Target unavailable"
+msgstr "Цель недоступна"
+
+msgid "Task"
+msgstr "Задача"
+
+msgid "Task list"
+msgstr "Список задач"
+
+msgid "Text"
+msgstr "Текст"
+
+msgid "Text changed. Repeat the search"
+msgstr "Текст изменился. Повторите поиск"
+
+msgid "Text field"
+msgstr "Текстовое поле"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "Theme · {}"
+msgstr "Тема · {}"
+
+msgid "This archive contains attachments. Import them from the desktop app or with arx-space import-siyuan"
+msgstr "Этот архив содержит вложения. Импортируйте его из настольного приложения или через arx-space import-siyuan"
+
+msgid "This block does not accept attachments"
+msgstr "Блок не принимает вложения"
+
+msgid "This fragment references objects from another vault"
+msgstr "Этот фрагмент ссылается на объекты другого хранилища"
+
+msgid "This note has no headings"
+msgstr "В заметке нет заголовков"
+
+msgid "This range references objects from another vault"
+msgstr "Этот диапазон ссылается на объекты другого хранилища"
+
+msgid "This shortcut is assigned to “{}”. Replacing it removes the shortcut from that command."
+msgstr "Эти клавиши уже назначены команде «{}». При замене команда останется без сочетания."
+
+msgid "Toggle header row"
+msgstr "Переключить строку заголовков"
+
+msgid "Two columns"
+msgstr "Две колонки"
+
+msgid "Two versions of this block"
+msgstr "Две версии блока"
+
+msgid "Type"
+msgstr "Тип"
+
+msgid "UIKit catalog"
+msgstr "Каталог UIKit"
+
+msgid "URL, file or file#block"
+msgstr "Адрес, файл или файл#блок"
+
+msgid "Unassigned"
+msgstr "Не назначено"
+
+msgid "Unclosed quote in TSV"
+msgstr "Незакрытые кавычки в TSV"
+
+msgid "Underline"
+msgstr "Подчеркнуть"
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Undo edit"
+msgstr "Отменить правку"
+
+msgid "Undo edit in {}"
+msgstr "Отменить правку в {}"
+
+msgid "Unexpected relay response"
+msgstr "Неожиданный ответ реле"
+
+msgid "Unknown block command"
+msgstr "Неизвестная команда блока"
+
+msgid "Unknown page property command"
+msgstr "Неизвестная команда свойств страницы"
+
+msgid "Unknown resolution option"
+msgstr "Неизвестный вариант разрешения"
+
+msgid "Unknown selection command"
+msgstr "Неизвестная команда выделения"
+
+msgid "Unknown size unit"
+msgstr "Неизвестная единица размера"
+
+msgid "Unsaved changes"
+msgstr "Есть изменения"
+
+msgid "Untitled heading"
+msgstr "Заголовок без названия"
+
+msgid "Value"
+msgstr "Значение"
+
+msgid "Value of cell {}"
+msgstr "Значение ячейки {}"
+
+msgid "Value unavailable for this block"
+msgstr "Значение недоступно для этого блока"
+
+msgid "Vault"
+msgstr "Хранилище"
+
+msgid "Vault actions"
+msgstr "Действия с хранилищами"
+
+msgid "Vault changed in another window. Reopen it."
+msgstr "Хранилище изменено другим окном. Откройте его заново."
+
+msgid "Vault created"
+msgstr "Хранилище создано"
+
+msgid "Vault identifier does not match the device record"
+msgstr "Идентификатор хранилища не совпадает с записью устройства"
+
+msgid "Vault is not writable"
+msgstr "Хранилище недоступно для записи"
+
+msgid "Vault name"
+msgstr "Название хранилища"
+
+msgid "Vault path"
+msgstr "Путь в хранилище"
+
+msgid "Vault unavailable"
+msgstr "Хранилище недоступно"
+
+msgid "Vaults"
+msgstr "Хранилища"
+
+msgid "Vaults and attachments"
+msgstr "Хранилища и вложения"
+
+msgid "Version and UIKit catalog"
+msgstr "Версия и каталог UIKit"
+
+msgid "Version {}"
+msgstr "Версия {}"
+
+msgid "Visual"
+msgstr "Визуально"
+
+msgid "Wait for the download to finish"
+msgstr "Дождитесь окончания скачивания"
+
+msgid "Width"
+msgstr "Ширина"
+
+msgid "Workbook"
+msgstr "Рабочая книга"
+
+msgid "Working folder"
+msgstr "Рабочая папка"
+
+msgid "Write access revoked · pending delivery: {pending}"
+msgstr "Доступ для записи отозван · ожидают доставки: {pending}"
+
+msgid "Write interrupted"
+msgstr "Запись вложения прервана"
+
+msgid "link only"
+msgstr "только ссылка"
+
+msgid "on this device"
+msgstr "на устройстве"
+
+msgid "one character left"
+msgstr "на символ влево"
+
+msgid "one character right"
+msgstr "на символ вправо"
+
+msgid "one line down"
+msgstr "на строку вниз"
+
+msgid "one line up"
+msgstr "на строку вверх"
+
+msgid "one page down"
+msgstr "на страницу вниз"
+
+msgid "one page up"
+msgstr "на страницу вверх"
+
+msgid "one word left"
+msgstr "на слово влево"
+
+msgid "one word right"
+msgstr "на слово вправо"
+
+msgid "to line end"
+msgstr "к концу строки"
+
+msgid "to line start"
+msgstr "к началу строки"
+
+msgid "to paragraph end"
+msgstr "к концу абзаца"
+
+msgid "to paragraph start"
+msgstr "к началу абзаца"
+
+msgid "to text end"
+msgstr "к концу текста"
+
+msgid "to text start"
+msgstr "к началу текста"
+
+msgid "{path} · linked spreadsheet unavailable"
+msgstr "{path} · связанная таблица недоступна"
+
+msgid "{path} · multiple spreadsheets use this path"
+msgstr "{path} · несколько таблиц используют этот путь"
+
+msgid "{path} · unsupported block version"
+msgstr "{path} · неподдерживаемая версия блока"
+
+msgid "{status} · Local changes"
+msgstr "{status} · Есть локальные изменения"
+
+msgid "{size} · {availability}"
+msgstr "{size} · {availability}"
+
+msgid "{count} byte"
+msgid_plural "{count} bytes"
+msgstr[0] "{count} байт"
+msgstr[1] "{count} байта"
+msgstr[2] "{count} байтов"
+
+msgid "Minimize window"
+msgstr "Свернуть окно"
+
+msgid "Maximize window"
+msgstr "Развернуть окно"
+
+msgid "Restore window"
+msgstr "Восстановить размер окна"
+
+msgid "Close window"
+msgstr "Закрыть окно"

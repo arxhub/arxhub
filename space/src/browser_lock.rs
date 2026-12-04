@@ -13,9 +13,9 @@ pub enum BrowserLockError {
 impl fmt::Display for BrowserLockError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
-            Self::Unavailable => "Этот браузер не поддерживает блокировку локальной копии",
-            Self::Busy => "Локальная копия уже открыта",
-            Self::Failed => "Не удалось заблокировать локальную копию",
+            Self::Unavailable => arx_i18n::tr!("This browser cannot lock the local copy"),
+            Self::Busy => arx_i18n::tr!("Local copy is already open"),
+            Self::Failed => arx_i18n::tr!("Could not lock the local copy"),
         })
     }
 }

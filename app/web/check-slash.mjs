@@ -14,7 +14,7 @@ const errors = []
 const track = page => page.on('pageerror', error => errors.push(error.message))
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
   track(page)
   await page.goto(url)
   await ready(page)
@@ -63,7 +63,7 @@ try {
   await expect.poll(async () => text((await savedBlocks(page))[1])).toBe('После таблицы')
   console.log('Desktop / Escape keeps literal text, /таб inserts a native table, typing starts in its first cell, Tab reaches the second, Ctrl+Enter continues below, Save/reload passed')
 
-  const fast = await browser.newPage({ viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  const fast = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
   track(fast)
   await fast.goto(url)
   await ready(fast)
@@ -124,7 +124,7 @@ try {
   await ready(fast)
   expect((await fast.screenshot({clip: handle})).equals(resting)).toBe(true)
   if (evidence) {
-    const reader = await browser.newPage({
+    const reader = await browser.newPage({locale: 'ru-RU',
       ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
       storageState: await fast.context().storageState(),
     })
@@ -153,7 +153,7 @@ try {
   if (evidence) await fast.screenshot({path: join(evidence, 'compose-grip-wrap.png')})
   await fast.close()
 
-  const phone = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 } })
+  const phone = await browser.newPage({locale: 'ru-RU', ...devices['Pixel 7'], viewport: { width: 390, height: 844 } })
   track(phone)
   await phone.goto(url)
   await ready(phone)

@@ -23,18 +23,18 @@ pub fn plugin() -> ServicePlugin {
 fn linked_book(replica: &Replica, block: &SharedBlock<'_>) -> super::Result<Object> {
     let path = block.item.raw["attrs"]["path"]
         .as_str()
-        .ok_or("Не задан файл таблицы")?;
+        .ok_or(arx_i18n::tr!("No spreadsheet file specified"))?;
     if block.plugins["arxhub.sheets.embed"] != 1 {
-        return Err(format!("{path} · неподдерживаемая версия блока").into());
+        return Err(arx_i18n::tr!("{path} · unsupported block version"; path).into());
     }
     let mut matched = None;
     for id in replica.links(block.note)? {
         let book = replica.object(&id)?;
         if book.kind == Kind::Arxs && book.path == path && matched.replace(book).is_some() {
-            return Err(format!("{path} · несколько таблиц используют этот путь").into());
+            return Err(arx_i18n::tr!("{path} · multiple spreadsheets use this path"; path).into());
         }
     }
-    matched.ok_or_else(|| format!("{path} · связанная таблица недоступна").into())
+    matched.ok_or_else(|| arx_i18n::tr!("{path} · linked spreadsheet unavailable"; path).into())
 }
 
 struct RangeCell {
@@ -76,7 +76,7 @@ impl RangeView {
             .iter()
             .flatten()
             .find(|cell| cell.key == key)
-            .ok_or_else(|| "Ячейка недоступна для правки".into())
+            .ok_or_else(|| arx_i18n::tr!("Cell unavailable for editing").into())
     }
 }
 
@@ -90,7 +90,9 @@ pub struct WorkbookPreview {
 }
 
 pub fn edit_workbook(replica: &mut Replica, id: &str, key: &str, value: &str) -> super::Result<()> {
-    let (column, row) = key.split_at_checked(1).ok_or("Недопустимый адрес ячейки")?;
+    let (column, row) = key
+        .split_at_checked(1)
+        .ok_or(arx_i18n::tr!("Invalid cell address"))?;
     let position = row
         .parse::<usize>()
         .ok()
@@ -100,7 +102,7 @@ pub fn edit_workbook(replica: &mut Replica, id: &str, key: &str, value: &str) ->
                 && row.bytes().all(|byte| byte.is_ascii_digit())
         })
         .filter(|_| matches!(column.as_bytes(), [b'A'..=PREVIEW_LAST_COLUMN]))
-        .ok_or("Ячейка вне видимого диапазона")?;
+        .ok_or(arx_i18n::tr!("Cell outside visible range"))?;
     replica.set_cell_position(id, None, position, column, value)?;
     Ok(())
 }
@@ -108,15 +110,17 @@ pub fn edit_workbook(replica: &mut Replica, id: &str, key: &str, value: &str) ->
 /// Projects the active sheet's bounded editable preview and its actual dimensions.
 pub fn workbook(replica: &Replica, book: &str) -> super::Result<WorkbookPreview> {
     if replica.object(book)?.kind != Kind::Arxs {
-        return Err("Объект не является таблицей".into());
+        return Err(arx_i18n::tr!("Object is not a spreadsheet").into());
     }
     let file: Value = serde_json::from_slice(&replica.file(book)?)?;
     let (id, name, grid) = if file["version"] == 2 {
-        let id = file["active"].as_str().ok_or("Активный лист не найден")?;
+        let id = file["active"]
+            .as_str()
+            .ok_or(arx_i18n::tr!("Active sheet not found"))?;
         let sheet = file["sheets"]
             .as_array()
             .and_then(|sheets| sheets.iter().find(|sheet| sheet["id"] == id))
-            .ok_or("Активный лист не найден")?;
+            .ok_or(arx_i18n::tr!("Active sheet not found"))?;
         (
             Some(id.to_owned()),
             sheet["name"]
@@ -126,7 +130,7 @@ pub fn workbook(replica: &Replica, book: &str) -> super::Result<WorkbookPreview>
             &sheet["sheet"],
         )
     } else {
-        (None, "Лист", &file)
+        (None, arx_i18n::tr!("Sheet"), &file)
     };
     let (height, width) = dimensions(grid)?;
     let columns = width.min(u64::from(PREVIEW_LAST_COLUMN - b'A' + 1));
@@ -144,7 +148,7 @@ pub fn workbook(replica: &Replica, book: &str) -> super::Result<WorkbookPreview>
     let view = grid_view(
         &worksheet,
         sheet_range(&range)
-            .ok_or("Недопустимый диапазон")?
+            .ok_or(arx_i18n::tr!("Invalid range"))?
             .into_iter(),
         grid,
         CellKeys::Coordinate,
@@ -188,7 +192,7 @@ fn edit(
     let view = range_view(replica, &book.id, &block.item.raw["attrs"], block.style)?;
     let cell = view.cell(key)?;
     if block.style == BlockStyle::Local && value.encode_utf16().count() > 4096 {
-        return Err("Ячейка недоступна для правки".into());
+        return Err(arx_i18n::tr!("Cell unavailable for editing").into());
     }
     if cell.value == value {
         return Ok(());
@@ -217,8 +221,10 @@ fn range_view(
     let range = attrs["range"]
         .as_str()
         .and_then(sheet_range)
-        .ok_or("Недопустимый диапазон")?;
-    let name = attrs["sheet"].as_str().ok_or("Не задан лист")?;
+        .ok_or(arx_i18n::tr!("Invalid range"))?;
+    let name = attrs["sheet"]
+        .as_str()
+        .ok_or(arx_i18n::tr!("Sheet unspecified"))?;
     let workbook: Value = serde_json::from_slice(&replica.file(book)?)?;
     let active_id = workbook["active"].as_str();
     let worksheet = replica
@@ -232,14 +238,14 @@ fn range_view(
             }
         })
         .ok_or(match style {
-            BlockStyle::Local => "Лист не найден",
-            BlockStyle::Shared => "В этом варианте поддерживается только активный лист",
+            BlockStyle::Local => arx_i18n::tr!("Sheet not found"),
+            BlockStyle::Shared => arx_i18n::tr!("Only the active sheet is supported here"),
         })?;
     let grid = match &worksheet.id {
         Some(id) => &workbook["sheets"]
             .as_array()
             .and_then(|sheets| sheets.iter().find(|sheet| sheet["id"] == *id))
-            .ok_or("Лист не найден")?["sheet"],
+            .ok_or(arx_i18n::tr!("Sheet not found"))?["sheet"],
         None => &workbook,
     };
     let keys = match style {
@@ -253,11 +259,11 @@ fn dimensions(grid: &Value) -> super::Result<(u64, u64)> {
     let height = grid["rows"]
         .as_u64()
         .filter(|value| *value > 0)
-        .ok_or("Неверное число строк")?;
+        .ok_or(arx_i18n::tr!("Invalid row count"))?;
     let width = grid["columns"]
         .as_u64()
         .filter(|value| *value > 0)
-        .ok_or("Неверное число столбцов")?;
+        .ok_or(arx_i18n::tr!("Invalid column count"))?;
     Ok((height, width))
 }
 
@@ -278,11 +284,11 @@ fn grid_view(
                     > width
             })
         {
-            return Err("Диапазон выходит за пределы листа".into());
+            return Err(arx_i18n::tr!("Range exceeds sheet bounds").into());
         }
         let row = worksheet.rows.get(index - 1);
         if keys == CellKeys::Materialized && row.is_none() {
-            return Err("В диапазоне есть ещё не созданная строка".into());
+            return Err(arx_i18n::tr!("Range contains a row that has not been created yet").into());
         }
         rows.push(
             columns
@@ -404,7 +410,7 @@ mod tests {
         });
         let book = replica.create("old.arxs", &serde_json::to_vec(&source)?)?;
         let preview = workbook(&replica, &book)?;
-        assert_eq!(preview.name, "Лист");
+        assert_eq!(preview.name, "Sheet");
         assert_eq!(preview.range, "A1:B2");
         assert_eq!((preview.height, preview.width), (2, 2));
         assert_eq!(preview.columns, ["A", "B"]);

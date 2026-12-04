@@ -53,7 +53,7 @@ const saved = (page) => page.evaluate(() => {
 })
 
 try {
-  const page = await browser.newPage({ viewport, colorScheme: 'light' })
+  const page = await browser.newPage({locale: 'ru-RU', viewport, colorScheme: 'light' })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(url)
@@ -197,7 +197,7 @@ try {
 
   for (const [colorScheme, screenshot] of [['light', lightScreenshot], ['dark', darkScreenshot]]) {
     if (!screenshot) continue
-    const example = await browser.newPage({ viewport, colorScheme })
+    const example = await browser.newPage({locale: 'ru-RU', viewport, colorScheme })
     await example.goto(url)
     await ready(example)
     await openSplit(example)

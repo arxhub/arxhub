@@ -4,7 +4,7 @@ import { UiButton, UiCard, UiEditor, UiField, UiSelect, UiSlider, UiStatus, UiTo
 
 export component UIKitCatalog inherits VerticalLayout {
     in property <bool> touch;
-    private property <string> action: @tr("Готово к вводу");
+    private property <string> action: @tr("Ready for input");
     private property <int> active-row: 0;
 
     spacing: Geometry.xs-half;
@@ -15,7 +15,7 @@ export component UIKitCatalog inherits VerticalLayout {
             spacing: (Geometry.unit * 3);
 
             Text {
-                text: @tr("Действия");
+                text: @tr("Actions");
                 color: Theme.text;
                 font-weight: 600;
                 font-size: Metrics.body;
@@ -24,21 +24,21 @@ export component UIKitCatalog inherits VerticalLayout {
                 spacing: (Geometry.unit * 2);
 
                 UiButton {
-                    text: @tr("Применить");
+                    text: @tr("Apply");
                     primary: true;
                     touch: root.touch;
-                    clicked => { root.action = @tr("Действие выполнено"); }
+                    clicked => { root.action = @tr("Action completed"); }
                 }
                 UiButton {
-                    text: @tr("Недоступно");
+                    text: @tr("Unavailable");
                     enabled: false;
                     touch: root.touch;
                 }
             }
             UiToggle {
-                text: @tr("Переключатель");
+                text: @tr("Toggle");
                 touch: root.touch;
-                toggled => { root.action = self.checked ? @tr("Включено") : @tr("Выключено"); }
+                toggled => { root.action = self.checked ? @tr("On") : @tr("Off"); }
             }
             UiStatus { text: root.action; }
         }
@@ -50,19 +50,19 @@ export component UIKitCatalog inherits VerticalLayout {
             spacing: (Geometry.unit * 3);
 
             Text {
-                text: @tr("Ввод");
+                text: @tr("Input");
                 color: Theme.text;
                 font-weight: 600;
                 font-size: Metrics.body;
             }
             UiField {
-                accessible-label: @tr("Строка");
-                placeholder-text: @tr("Строка");
+                accessible-label: @tr("Row");
+                placeholder-text: @tr("Row");
                 touch: root.touch;
             }
             UiEditor {
-                accessible-label: @tr("Текст");
-                text: @tr("Текст с выделением и системной клавиатурой");
+                accessible-label: @tr("Text");
+                text: @tr("Text with a selection and the system keyboard");
                 touch: root.touch;
             }
         }
@@ -74,12 +74,12 @@ export component UIKitCatalog inherits VerticalLayout {
             spacing: (Geometry.unit * 2);
 
             Text {
-                text: @tr("Выбор строки");
+                text: @tr("Select a row");
                 color: Theme.text;
                 font-weight: 600;
                 font-size: Metrics.body;
             }
-            for title[index] in [@tr("Личные заметки"), @tr("Общие документы")]: UiButton {
+            for title[index] in [@tr("Personal notes"), @tr("Shared documents")]: UiButton {
                 text: title;
                 touch: root.touch;
                 checked: root.active-row == index;
@@ -92,7 +92,7 @@ export component UIKitCatalog inherits VerticalLayout {
         VerticalLayout {
             padding: Geometry.unit * 3;
             spacing: Geometry.unit * 2;
-            UiSelect { model: [@tr("В работе"), @tr("Готово")]; touch: root.touch; }
+            UiSelect { model: [@tr("In progress"), @tr("Done")]; touch: root.touch; }
             UiSlider { value: 50; touch: root.touch; }
         }
     }

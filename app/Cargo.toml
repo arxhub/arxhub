@@ -9,6 +9,8 @@ rust-version.workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+icu_decimal = "2.4"
+arx-i18n.workspace = true
 arx-compose = { path = "../compose" }
 arx-compose-media = { path = "../plugins/media" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
@@ -47,6 +49,7 @@ web-sys = { version = "0.3", features = ["KeyboardEvent", "Navigator", "BeforeUn
 console_error_panic_hook = "0.1"
 
 [build-dependencies]
+rspolib = "0.1.2"
 serde_json.workspace = true
 serde = {version = "1", features = ["derive"]}
 arx-uikit = { path = "../uikit" }
@@ -90,3 +93,6 @@ url = "2.5"
 version = "3.7"
 default-features = false
 features = ["wayland-data-control"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.sys-locale]
+version = "0.3"

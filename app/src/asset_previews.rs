@@ -8,7 +8,7 @@ fn decode(bytes: &[u8]) -> Result<image::RgbaImage> {
     let reader = || image::ImageReader::new(Cursor::new(bytes)).with_guessed_format();
     let (width, height) = reader()?.into_dimensions()?;
     if u64::from(width) * u64::from(height) > 12_000_000 {
-        return Err("Изображение слишком велико для предпросмотра".into());
+        return Err(arx_i18n::tr!("Image too large to preview").into());
     }
     let picture = reader()?.decode()?;
     let pixels = if width > 1440 || height > 1440 {
@@ -60,7 +60,7 @@ impl Source {
                 location.pointer,
             )
             .map_err(|e| e.to_string())?
-            .ok_or("Сначала скачайте оригинал вложения")?,
+            .ok_or(arx_i18n::tr!("Download the original attachment first"))?,
         })
     }
 }
@@ -73,7 +73,7 @@ fn read(store: &Store, source: Source) -> Result<image::RgbaImage> {
     let mut bytes = Vec::new();
     file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("Файл слишком велик для предпросмотра".into());
+        return Err(arx_i18n::tr!("File too large to preview").into());
     }
     decode(&bytes)
 }
@@ -94,14 +94,18 @@ pub(super) async fn blob(source: Source) -> Result<web_sys::Blob> {
     };
     let response: web_sys::Response = JsFuture::from(cache.match_with_str(&locator))
         .await
-        .map_err(|_| "Ошибка чтения кэша")?
+        .map_err(|_| arx_i18n::tr!("Cache read failed"))?
         .dyn_into()
-        .map_err(|_| "Файл недоступен")?;
-    let blob: web_sys::Blob = JsFuture::from(response.blob().map_err(|_| "Ошибка вложения")?)
-        .await
-        .map_err(|_| "Ошибка вложения")?
-        .dyn_into()
-        .map_err(|_| "Ошибка вложения")?;
+        .map_err(|_| arx_i18n::tr!("File unavailable"))?;
+    let blob: web_sys::Blob = JsFuture::from(
+        response
+            .blob()
+            .map_err(|_| arx_i18n::tr!("Attachment error"))?,
+    )
+    .await
+    .map_err(|_| arx_i18n::tr!("Attachment error"))?
+    .dyn_into()
+    .map_err(|_| arx_i18n::tr!("Attachment error"))?;
     Ok(blob)
 }
 
@@ -110,11 +114,11 @@ async fn read(source: Source) -> Result<image::RgbaImage> {
     use wasm_bindgen_futures::JsFuture;
     let blob = blob(source).await?;
     if blob.size() > MAX_BYTES as f64 {
-        return Err("Файл слишком велик для предпросмотра".into());
+        return Err(arx_i18n::tr!("File too large to preview").into());
     }
     let buffer = JsFuture::from(blob.array_buffer())
         .await
-        .map_err(|_| "Ошибка чтения вложения")?;
+        .map_err(|_| arx_i18n::tr!("Could not read attachment"))?;
     decode(&js_sys::Uint8Array::new(&buffer).to_vec())
 }
 

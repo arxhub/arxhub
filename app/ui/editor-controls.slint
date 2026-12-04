@@ -13,6 +13,8 @@ export struct MarkFragment { bounds: MarkBox, run: InlineRun, selected: bool }
 export struct ActiveMarks { fragments: [MarkFragment], caret: MarkBox, caret-color: color }
 export struct ActiveParagraph { file: string, block: string }
 export global EditorControls {
+    in property <[string]> dirty-files;
+    pure callback contains-file([string], string) -> bool;
     pure callback column-sizes([ColumnRange], float, float) -> [ColumnSize];
     callback resize-columns(string, string, [ColumnRange], [ColumnSize], int, float) -> bool;
     pure callback drag-block(string, string, string, [string]) -> data-transfer;
@@ -30,6 +32,9 @@ export global EditorControls {
     in-out property <int> preview-revision;
     in-out property <int> shared-assets-revision;
     in-out property <ActiveParagraph> asset-options;
+    in-out property <ActiveParagraph> language-target;
+    in-out property <string> language-value;
+    callback apply-language(string, string, string) -> bool;
     callback doc-hits(string, string, string, string) -> [DocHit];
     pure callback filter-doc-hits([DocHit], string) -> [DocHit];
     callback live-history(string, string, bool) -> bool;

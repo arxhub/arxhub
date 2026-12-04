@@ -27,7 +27,7 @@ const savedParagraph = (page) => page.evaluate(() => {
 })
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   const expectTheme = (rgb) => expect.poll(() => pixelAt(page, 1000, 650)).toEqual(rgb)
@@ -164,7 +164,7 @@ try {
   await page.close()
 
   if (screenshots) {
-    const example = await browser.newPage({ viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
+    const example = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
     await example.goto(url)
     await ready(example)
     await openSettings(example)
@@ -189,7 +189,7 @@ try {
     await example.close()
   }
 
-  const narrow = await browser.newPage({
+  const narrow = await browser.newPage({locale: 'ru-RU',
     ...devices['Pixel 7'], viewport: { width: 320, height: 640 }, deviceScaleFactor: 1, colorScheme: 'dark',
   })
   await narrow.goto(url)
@@ -222,7 +222,7 @@ try {
   await expect.poll(() => choice(narrow)).toBe('slate')
   await narrow.close()
 
-  const phone = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
+  const phone = await browser.newPage({locale: 'ru-RU', ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
   const phoneErrors = []
   phone.on('pageerror', (error) => phoneErrors.push(error.message))
   await phone.goto(url)

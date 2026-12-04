@@ -41,7 +41,10 @@ pub fn settings_plugin() -> ServicePlugin {
         let binding = limit.clone();
         ctx.contribute(
             settings::ATTACHMENTS,
-            settings::Section::new(20, "Вложения", move |ui| wire(ui, &binding)).with_draft(
+            settings::Section::new(20, arx_i18n::msgid!("Attachments"), move |ui| {
+                wire(ui, &binding)
+            })
+            .with_draft(
                 draft_state,
                 move |ui| commit_limit(ui, &limit),
                 discard_limit,
@@ -114,14 +117,14 @@ fn draft_bytes(controls: &AttachmentControls) -> Result<u64> {
     }
     let factor = UNITS
         .get(controls.get_unit() as usize)
-        .ok_or("Неизвестная единица размера")?;
+        .ok_or(arx_i18n::tr!("Unknown size unit"))?;
     let n = controls.get_draft_limit();
     n.trim()
         .parse::<u64>()
         .ok()
         .filter(|v| *v > 0)
         .and_then(|v| v.checked_mul(*factor))
-        .ok_or_else(|| "Введите целый положительный размер в выбранной единице".into())
+        .ok_or_else(|| arx_i18n::tr!("Enter a positive whole number in the selected unit").into())
 }
 
 fn draft_state(ui: &MainWindow) -> settings::DraftState {
@@ -141,7 +144,7 @@ fn commit_limit(ui: &MainWindow, limit: &Limit) -> Result<()> {
     let result = draft_bytes(&controls).and_then(|bytes| {
         limit
             .set(bytes)
-            .map_err(|error| format!("Не удалось сохранить порог · {error}"))?;
+            .map_err(|error| arx_i18n::tr!("Could not save the limit · {error}"; error))?;
         Ok(bytes)
     });
     match result {
@@ -201,7 +204,7 @@ impl Limit {
                 .backend
                 .browser()?
                 .get_item("arxhub.slint-demo.attachment-limit")
-                .map_err(|_| "Не удалось прочитать лимит вложений")?;
+                .map_err(|_| arx_i18n::tr!("Could not read the attachment limit"))?;
             raw.as_deref().map_or(Ok(0), read_limit)
         }
     }
@@ -216,12 +219,13 @@ impl Limit {
         self.backend
             .browser()?
             .set_item("arxhub.slint-demo.attachment-limit", &bytes.to_string())
-            .map_err(|_| "Не удалось сохранить лимит вложений".into())
+            .map_err(|_| arx_i18n::tr!("Could not save the attachment limit").into())
     }
 }
 
 fn read_limit(raw: &str) -> Result<u64> {
-    parse_auto_download_limit(raw).map_err(|_| "Укажите целое число байт от нуля".into())
+    parse_auto_download_limit(raw)
+        .map_err(|_| arx_i18n::tr!("Enter a nonnegative byte count").into())
 }
 
 pub(crate) struct CacheLocation {
@@ -246,16 +250,16 @@ impl CacheLocation {
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn shared_cache() -> Result<web_sys::Cache> {
     use wasm_bindgen::JsCast;
-    let win = web_sys::window().ok_or("Нет окна браузера")?;
+    let win = web_sys::window().ok_or(arx_i18n::tr!("Browser window not found"))?;
     wasm_bindgen_futures::JsFuture::from(
         win.caches()
-            .map_err(|_| "Хранилище вложений недоступно")?
+            .map_err(|_| arx_i18n::tr!("Attachment storage unavailable"))?
             .open("arxhub-attachments-v1"),
     )
     .await
-    .map_err(|_| "Не удалось открыть хранилище вложений")?
+    .map_err(|_| arx_i18n::tr!("Could not open attachment storage"))?
     .dyn_into()
-    .map_err(|_| "Неверное хранилище вложений".into())
+    .map_err(|_| arx_i18n::tr!("Invalid attachment storage").into())
 }
 
 #[derive(Clone)]
@@ -350,13 +354,12 @@ impl Attachments {
                     AttachmentRow {
                         id: item.id.as_str().into(),
                         name: item.name.as_str().into(),
-                        detail: format!(
-                            "{} байт · {}",
-                            item.pointer.bytes(),
+                        detail: arx_i18n::tr!("{size} · {availability}";
+                            arx_i18n::tr_n!("{count} byte",item.pointer.bytes()),
                             if available {
-                                "на устройстве"
+                                arx_i18n::tr!("on this device")
                             } else {
-                                "только ссылка"
+                                arx_i18n::tr!("link only")
                             }
                         )
                         .into(),
@@ -371,13 +374,13 @@ impl Attachments {
 
     pub fn manual(&mut self, ui: &MainWindow, connection: &Connection<'_>, id: &str) -> Result<()> {
         if self.job.as_ref().is_some_and(|job| job.download) {
-            return Err("Дождитесь окончания скачивания".into());
+            return Err(arx_i18n::tr!("Wait for the download to finish").into());
         }
         let item = self
             .items
             .iter()
             .find(|item| item.id == id)
-            .ok_or("Вложение недоступно")?
+            .ok_or(arx_i18n::tr!("Attachment unavailable"))?
             .clone();
         self.start(ui, connection, item, true, true)
     }
@@ -403,7 +406,9 @@ impl Attachments {
             let result = match job.result.try_recv() {
                 Ok(result) => result,
                 Err(mpsc::TryRecvError::Empty) => return Ok(()),
-                Err(mpsc::TryRecvError::Disconnected) => Err("Скачивание прервано".into()),
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    Err(arx_i18n::tr!("Download interrupted").into())
+                }
             };
             let job = self.job.take().expect("LFS job just polled");
             self.checked.insert(job.key.clone());
@@ -504,7 +509,7 @@ impl Attachments {
             result: receiver,
         });
         if download {
-            ui.set_attachment_status("Скачиваем вложение…".into());
+            ui.set_attachment_status(arx_i18n::tr!("Downloading attachment…").into());
         }
         self.render(ui);
         Ok(())
@@ -553,7 +558,9 @@ fn transfer(
                 if !download {
                     return Ok((false, String::new()));
                 }
-                let key = key.ok_or("Ключ вложения недоступен. Подключитесь к реле.")?;
+                let key = key.ok_or(arx_i18n::tr!(
+                    "Attachment key unavailable. Connect to the relay."
+                ))?;
                 let client = arx_relay::LfsClient::new(&relay, &identity, space);
                 hydrate_pointer(&cache, space, item.pointer, &client, &key)?;
             }
@@ -561,7 +568,7 @@ fn transfer(
                 true,
                 if manual {
                     let path = export_named(&cache, space, item.pointer, &export)?;
-                    format!("Файл на устройстве: {}", path.display())
+                    arx_i18n::tr!("File on this device: {}", path.display())
                 } else {
                     String::new()
                 },
@@ -589,7 +596,7 @@ fn transfer(
         use wasm_bindgen::JsCast;
         use wasm_bindgen_futures::JsFuture;
         let result = async {
-            let win = web_sys::window().ok_or("Окно браузера недоступно")?;
+            let win = web_sys::window().ok_or(arx_i18n::tr!("Browser window unavailable"))?;
             let cache = shared_cache().await.map_err(|e| e.to_string())?;
             let locator = format!("/.arxhub-attachment/{}", item.key);
             let cached = JsFuture::from(cache.match_with_str(&locator))
@@ -603,15 +610,20 @@ fn transfer(
                 if !manual {
                     return Ok((true, String::new()));
                 }
-                let blob =
-                    JsFuture::from(cached.blob().map_err(|_| "Не удалось открыть вложение")?)
-                        .await
-                        .map_err(|_| "Не удалось прочитать вложение")?
-                        .dyn_into::<web_sys::Blob>()
-                        .map_err(|_| "Неверное тело вложения")?;
+                let blob = JsFuture::from(
+                    cached
+                        .blob()
+                        .map_err(|_| arx_i18n::tr!("Could not open attachment"))?,
+                )
+                .await
+                .map_err(|_| arx_i18n::tr!("Could not read attachment"))?
+                .dyn_into::<web_sys::Blob>()
+                .map_err(|_| arx_i18n::tr!("Invalid attachment body"))?;
                 (blob, true)
             } else {
-                let key = key.ok_or("Ключ вложения недоступен. Подключитесь к реле.")?;
+                let key = key.ok_or(arx_i18n::tr!(
+                    "Attachment key unavailable. Connect to the relay."
+                ))?;
                 let blob = arx_space::web::download_blob(
                     &cache,
                     &relay,
@@ -622,24 +634,26 @@ fn transfer(
                 )
                 .await?;
                 let response = web_sys::Response::new_with_opt_blob(Some(&blob))
-                    .map_err(|_| "Не удалось сохранить вложение")?;
+                    .map_err(|_| arx_i18n::tr!("Could not save attachment"))?;
                 let available = JsFuture::from(cache.put_with_str(&locator, &response))
                     .await
                     .is_ok();
                 if !available && !manual {
-                    return Err("Хранилище вложений заполнено".into());
+                    return Err(arx_i18n::tr!("Attachment storage is full").into());
                 }
                 (blob, available)
             };
             if manual {
                 let url = web_sys::Url::create_object_url_with_blob(&blob)
-                    .map_err(|_| "Не удалось подготовить загрузку")?;
-                let doc = win.document().ok_or("Документ браузера недоступен")?;
+                    .map_err(|_| arx_i18n::tr!("Could not prepare download"))?;
+                let doc = win
+                    .document()
+                    .ok_or(arx_i18n::tr!("Browser document unavailable"))?;
                 let anchor = doc
                     .create_element("a")
-                    .map_err(|_| "Не удалось подготовить ссылку")?
+                    .map_err(|_| arx_i18n::tr!("Could not prepare link"))?
                     .dyn_into::<web_sys::HtmlAnchorElement>()
-                    .map_err(|_| "Не удалось открыть ссылку")?;
+                    .map_err(|_| arx_i18n::tr!("Could not open link"))?;
                 anchor.set_href(&url);
                 anchor.set_download(&item.name);
                 anchor.click();
@@ -654,7 +668,7 @@ fn transfer(
             Ok::<_, String>((
                 available,
                 if manual {
-                    "Копия передана браузеру".into()
+                    arx_i18n::tr!("Copy sent to browser").into()
                 } else {
                     String::new()
                 },

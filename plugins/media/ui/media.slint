@@ -24,14 +24,14 @@ export component MediaBlock inherits VerticalLayout {
         spacing: Geometry.unit;
         if root.has-file && MediaControls.supported: UiButton {
             touch: root.touch;
-            text: root.active && MediaControls.playing ? @tr("Пауза") : @tr("Воспроизвести");
+            text: root.active && MediaControls.playing ? @tr("Pause") : @tr("Play");
             clicked => { root.activated(); MediaControls.play(root.file,root.block.id); }
         }
-        if root.has-file: UiButton { touch: root.touch; text: @tr("Оригинал"); clicked => { root.activated(); root.edited("open-asset",""); } }
+        if root.has-file: UiButton { touch: root.touch; text: @tr("Original"); clicked => { root.activated(); root.edited("open-asset",""); } }
         if root.has-file: Text { text: root.block.label; font-size: Metrics.ui; color: Theme.text; overflow: elide; vertical-alignment:center; }
         UiButton {
             touch: root.touch;
-            text: root.has-file ? @tr("Заменить") : root.block.kind == "video_block" ? @tr("Выбрать видео") : @tr("Выбрать аудио");
+            text: root.has-file ? @tr("Replace") : root.block.kind == "video_block" ? @tr("Choose video") : @tr("Choose audio");
             clicked => { root.activated(); EditorControls.choose-asset(root.file, root.block.id); }
         }
     }
@@ -42,7 +42,7 @@ export component MediaBlock inherits VerticalLayout {
     if root.active && MediaControls.message != "": UiStatus { text: MediaControls.message; wrap: word-wrap; }
     if root.has-file: UiInlineInput {
         model-text: root.block.rows[0].fields[1].value;
-        accessible-label: @tr("Подпись");
+        accessible-label: @tr("Caption");
         activated => { root.activated(); }
         edited(value) => { root.edited("caption",value); }
     }

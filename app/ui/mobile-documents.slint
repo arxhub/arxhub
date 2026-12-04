@@ -1,6 +1,6 @@
 import { Metrics, Theme, UiButton, UiScroll, UiStatus } from "@uikit";
 import { FileView, VaultPanel, VaultTreeRow } from "vault-model.slint";
-import { SectionButton } from "shell.slint";
+import { FileTabButton, SectionButton } from "shell.slint";
 import { VaultTree } from "vault-tree.slint";
 import { LocalDocument } from "local-document.slint";
 import { WorkbookView } from "workbook.slint";
@@ -19,7 +19,7 @@ component MobileTitle inherits HorizontalLayout {
         touch: true;
         glyph-only: true;
         glyph-size: 24px;
-        label: @tr("К дереву документов");
+        label: @tr("Back to document tree");
         glyph: @image-url("icons/arrow-left.svg");
         selectable: false;
         activated => { root.up(); }
@@ -70,7 +70,7 @@ export component MobileDocuments inherits Rectangle {
         Rectangle {
             height: Metrics.app-bar;
             background: Theme.chrome;
-            MobileTitle { title: @tr("Открытые файлы"); up => { root.show-tabs = false; } }
+            MobileTitle { title: @tr("Open files"); up => { root.show-tabs = false; } }
         }
         Rectangle { height: 1px; background: Theme.border; }
         list := UiScroll {
@@ -82,8 +82,8 @@ export component MobileDocuments inherits Rectangle {
                 height: self.min-height;
                 for panel in root.panels: VerticalLayout {
                     for entry in panel.tabs: HorizontalLayout {
-                        SectionButton {
-                            label: entry.label;
+                        FileTabButton {
+                            entry: entry;
                             touch: true;
                             label-alignment: left;
                             current: root.active.current.id == entry.id;
@@ -94,7 +94,7 @@ export component MobileDocuments inherits Rectangle {
                             touch: true;
                             glyph-only: true;
                             glyph-size: 24px;
-                            label: @tr("Закрыть {}", entry.label);
+                            label: @tr("Close {}", entry.label);
                             glyph: @image-url("icons/x.svg");
                             selectable: false;
                             activated => { root.close-tab(entry.id); }
@@ -136,13 +136,13 @@ export component MobileDocuments inherits Rectangle {
                     touch: true;
                     glyph-only: true;
                     glyph: @image-url("icons/ellipsis.svg");
-                    label: @tr("Режим Markdown");
+                    label: @tr("Markdown mode");
                     selectable: false;
                     activated => {
                         EditorControls.phone-menu = {
                             file: root.active.current.id, block: "", markdown: true,
                             current: root.active.visual ? "visual" : "source",
-                            actions: [{id: "source", label: @tr("Исходник")}, {id: "visual", label: @tr("Визуально")}]
+                            actions: [{id: "source", label: @tr("Source")}, {id: "visual", label: @tr("Visual")}]
                         };
                     }
                 }
@@ -163,7 +163,7 @@ export component MobileDocuments inherits Rectangle {
             edit-cell(key, value) => { root.edit-cell(root.active.current.id, key, value); }
         }
         if root.active.current.view == FileView.unavailable: UiStatus {
-            text: @tr("Представление файла недоступно");
+            text: @tr("File view unavailable");
             wrap: word-wrap;
             horizontal-alignment: center;
             vertical-stretch: 1;
@@ -177,19 +177,19 @@ export component MobileDocuments inherits Rectangle {
                 HorizontalLayout {
                     spacing: 8px;
                     UiButton {
-                        text: @tr("Отменить");
+                        text: @tr("Undo");
                         touch: true;
                         horizontal-stretch: 1;
                         enabled: root.active.can-undo;
                         clicked => { root.undo-file(root.active.current.id); }
                     }
                     if root.active.can-redo: UiButton {
-                        text: @tr("Повторить");
+                        text: @tr("Redo");
                         touch: true;
                         clicked => { EditorControls.redo-file(root.active.current.id); }
                     }
                     UiButton {
-                        text: @tr("Сохранить");
+                        text: @tr("Save");
                         touch: true;
                         horizontal-stretch: 1;
                         primary: true;

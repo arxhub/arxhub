@@ -19,7 +19,7 @@ component PreviewLine inherits Rectangle {
     preferred-height: self.min-height;
     vertical-stretch: 0;
     accessible-role: button;
-    accessible-label: root.line.text == "" ? @tr("Пустая строка Markdown") : root.line.text;
+    accessible-label: root.line.text == "" ? @tr("Empty Markdown line") : root.line.text;
     accessible-action-default => { root.select(); }
     forward-focus: keys;
 
@@ -71,19 +71,19 @@ component PreviewLine inherits Rectangle {
         font-size: Metrics.body;
         font-family: root.line.code-block ? Metrics.code-font : "";
         model-text: root.line.source;
-        accessible-label: @tr("Исходный текст строки Markdown");
+        accessible-label: @tr("Markdown line source");
         activated => { root.activated(); }
         edited(text) => {
             if !root.edited(text, self.cursor-offset) { self.restore-model-text(); }
         }
-    }
-    if source-field.has-focus && root.line.source-runs.length > 0: MarkOverlay {
-        width: parent.width; height: parent.height;
-        font-size: source-field.font-size;
-        font-family: source-field.font-family;
-        use-run-font: false;
-        marks: EditorControls.source-marks([{id:"",text:root.line.source,runs:root.line.source-runs}],
-            {x:self.absolute-position.x,y:self.absolute-position.y,width:self.width,height:self.height});
+        if source-field.has-focus && root.line.source-runs.length > 0: MarkOverlay {
+            width: parent.width; height: parent.height;
+            font-size: source-field.font-size;
+            font-family: source-field.font-family;
+            use-run-font: false;
+            marks: EditorControls.source-marks([{id:"",text:root.line.source,runs:root.line.source-runs}],
+                {x:self.absolute-position.x,y:self.absolute-position.y,width:self.width,height:self.height});
+        }
     }
 
 }
@@ -118,7 +118,7 @@ export component TextFileEditor inherits Rectangle {
             width: parent.width;
             height: parent.height;
             opacity: parent.show-preview ? 0 : 1;
-            accessible-label: @tr("Исходный текст");
+            accessible-label: @tr("Source text");
             touch: root.touch;
             model-text: root.content.source;
             font-family: Metrics.code-font;

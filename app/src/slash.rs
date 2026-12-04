@@ -16,6 +16,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             "[]" | "[ ]" => "insert-tasks",
             "\"" => "insert-quote",
             ">" => "section",
+            source if block_actions::fence_language(source).is_some() => "insert-code",
             _ => "",
         }
         .into()

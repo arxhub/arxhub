@@ -6,13 +6,13 @@ export component UiSizeGuide inherits VerticalLayout {
     spacing: Geometry.unit * 3;
 
     Text {
-        text: @tr("Размеры элементов");
+        text: @tr("Control sizes");
         font-size: Metrics.heading;
         font-weight: 600;
         color: Theme.text;
     }
     UiStatus {
-        text: root.touch ? @tr("На телефоне · область нажатия от 48") : @tr("Размер элемента / размер значка");
+        text: root.touch ? @tr("On phone · minimum touch target 48") : @tr("Control size / icon size");
         wrap: word-wrap;
     }
 
@@ -34,7 +34,7 @@ export component UiSizeGuide inherits VerticalLayout {
             color: Theme.text;
         }
         UiStatus { width: Geometry.xl; text: (row.target / 1px) + " / " + (row.target / 2px); }
-        UiField { size: item.size; touch: root.touch; placeholder-text: @tr("Название"); accessible-label: @tr("Название") + " " + item.name; }
-        UiButton { size: item.size; touch: root.touch; text: @tr("Выбрать"); checkable: true; }
+        UiField { size: item.size; touch: root.touch; placeholder-text: @tr("Name"); accessible-label: @tr("Name") + " " + item.name; }
+        UiButton { size: item.size; touch: root.touch; text: @tr("Select"); checkable: true; }
     }
 }

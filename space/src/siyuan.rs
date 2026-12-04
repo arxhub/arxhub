@@ -24,9 +24,11 @@ fn for_new_assets<R: Read + Seek>(
         if let Some(id) = existing.get(&asset.path) {
             // Imported paths already include the plaintext digest. Keep the existing immutable reference.
             if parse_pointer(&replica.file(id)?)?.bytes() != asset.size {
-                return Err(
-                    format!("Импорт не заменяет существующее вложение {}", asset.path).into(),
-                );
+                return Err(arx_i18n::tr!(
+                    "Import will not overwrite the existing attachment {}",
+                    asset.path
+                )
+                .into());
             }
             continue;
         }

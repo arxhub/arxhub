@@ -469,13 +469,13 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     } else {
                         roots.last()
                     }
-                    .ok_or("Блоки недоступны")?;
+                    .ok_or(arx_i18n::tr!("Blocks unavailable"))?;
                     let parent = &edge.path[..edge.path.len() - 1];
                     if !roots
                         .iter()
                         .all(|row| &row.path[..row.path.len() - 1] == parent)
                     {
-                        return Err("Блоки находятся в разных контейнерах".into());
+                        return Err(arx_i18n::tr!("Blocks are in different containers").into());
                     }
                     let mut siblings = rows.iter().filter(|row| {
                         row.path.len() == parent.len() + 1
@@ -496,7 +496,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     }
                     Ok(ids.clone())
                 }
-                _ => Err("Неизвестная команда выделения".into()),
+                _ => Err(arx_i18n::tr!("Unknown selection command").into()),
             })?;
             s.refresh_documents(ui)?;
             s.sync_status(ui)?;

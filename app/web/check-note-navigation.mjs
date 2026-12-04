@@ -139,7 +139,7 @@ try {
     assert.deepEqual(errors,[])
     await page.close()
   }
-  const page = await browser.newPage({viewport: {width:1060,height:740}})
+  const page = await browser.newPage({locale: 'ru-RU', viewport: {width:1060,height:740}})
   const sourceId='76fc5361-ac92-4ec1-9bf1-674e9e7a1925'
   const bookId='4224570a-5e51-46d4-bd1f-28d394e585de'
   const cell = (id, value) => ({type:'table_cell',attrs:{arxId:id},content:[{type:'paragraph',attrs:{arxId:id+'-text'},content:[text(value)]}]})

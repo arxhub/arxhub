@@ -31,7 +31,7 @@ async function edit(page) {
 const expectMap = (page, value) => expect.poll(() => prefs(page)).toEqual(value)
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(url)
@@ -88,7 +88,7 @@ try {
 
   await page.reload()
   await ready(page)
-  await page.mouse.click(420, 176)
+  await page.mouse.click(420, 193)
   await focused(page)
   await page.keyboard.press('Control+Alt+g')
   await ready(page)
@@ -133,7 +133,7 @@ try {
   await documents(page)
   assert.deepEqual(errors, [])
 
-  const phone = await browser.newPage({...devices['Pixel 7'], viewport: {width: 320, height: 844}, deviceScaleFactor: 1, colorScheme: 'dark'})
+  const phone = await browser.newPage({locale: 'ru-RU', ...devices['Pixel 7'], viewport: {width: 320, height: 844}, deviceScaleFactor: 1, colorScheme: 'dark'})
   await phone.goto(url)
   await ready(phone)
   // Two shell types share the width of the phone's bottom bar.

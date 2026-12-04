@@ -16,7 +16,7 @@ const copied = (page) =>
 
 try {
   for (const mobile of [false, true]) {
-    const page = await browser.newPage({
+    const page = await browser.newPage({locale: 'ru-RU',
       ...(mobile ? devices['Pixel 7'] : {}),
       viewport: mobile ? { width: 390, height: 844 } : { width: 1060, height: 740 },
       deviceScaleFactor: 1,
@@ -31,7 +31,7 @@ try {
         await ready(page)
         await page.touchscreen.tap(75, 105)
       } else {
-        await page.mouse.click(420, 176)
+        await page.mouse.click(420, 193)
       }
       await focused(page)
     }
@@ -75,7 +75,10 @@ try {
       await page.mouse.click(353, 216)
       await page.keyboard.up('Shift')
       await expect.poll(() => copied(page)).toBe('Первый\n\nВторой')
-      await page.mouse.click(353, 216)
+      await press('Escape')
+      await ready(page)
+      await page.mouse.click(353, 218)
+      await ready(page)
     }
     await press('Home')
     await press('ArrowRight')

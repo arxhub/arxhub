@@ -54,7 +54,7 @@ export component SheetsView inherits VerticalLayout {
 
                 HorizontalLayout {
                     for field[c] in row.fields: UiInlineInput {
-                        accessible-label: @tr("Ячейка {}", field.label);
+                        accessible-label: @tr("Cell {}", field.label);
                         preferred-width: 0px;
                         horizontal-stretch: c == 0 ? 2 : 1;
                         horizontal-alignment: field.value.is-float()

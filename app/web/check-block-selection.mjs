@@ -7,7 +7,7 @@ const [url = 'http://127.0.0.1:4176/', screenshots] = process.argv.slice(2)
 if (screenshots) await mkdir(screenshots, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(url)
@@ -117,7 +117,7 @@ try {
   await ready(page)
   await save()
   expect(await blocks()).toEqual(beforeDelayedCut)
-  const phone = await browser.newPage({ ...devices['Pixel 7'], viewport:{width:390,height:844},deviceScaleFactor:1,permissions:['clipboard-read','clipboard-write'] })
+  const phone = await browser.newPage({locale: 'ru-RU', ...devices['Pixel 7'], viewport:{width:390,height:844},deviceScaleFactor:1,permissions:['clipboard-read','clipboard-write'] })
   phone.on('pageerror', e => errors.push(e.message))
   const tap = async (x,y) => {await phone.touchscreen.tap(x,y);await ready(phone)}
   await phone.goto(url)

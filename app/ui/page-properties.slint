@@ -9,7 +9,7 @@ export component PageProperties inherits VerticalLayout {
     in property <bool> touch;
     spacing: Geometry.unit * 2;
     if root.data.id == "": UiButton {
-        text: @tr("Добавить свойства"); touch: root.touch;
+        text: @tr("Add properties"); touch: root.touch;
         clicked => { EditorControls.page-property(root.file,"create",0,"",""); }
     }
     if root.data.id != "": VerticalLayout {
@@ -18,48 +18,48 @@ export component PageProperties inherits VerticalLayout {
         if root.data.rows.length == 2: VerticalLayout {
             spacing: Geometry.unit * 2;
             UiToggle {
-                text: @tr("В избранном"); checked: root.data.favorite; touch: root.touch;
+                text: @tr("In favorites"); checked: root.data.favorite; touch: root.touch;
                 toggled => { EditorControls.page-property(root.file,"favorite",0,"", self.checked ? "true" : "false"); }
             }
-            UiStatus { text: @tr("Теги"); }
+            UiStatus { text: @tr("Tags"); }
             for tag in root.data.rows[0].fields: HorizontalLayout {
                 Text { text: tag.value; wrap: word-wrap; vertical-alignment: center; font-size: Metrics.ui; color: Theme.text; }
                 SectionButton {
                     width: root.touch ? Metrics.touch : Metrics.control; glyph-only: true; selectable: false; touch: root.touch;
-                    label: @tr("Убрать тег {}",tag.value); glyph: @image-url("icons/x.svg");
+                    label: @tr("Remove tag {}",tag.value); glyph: @image-url("icons/x.svg");
                     activated => { EditorControls.page-property(root.file,"tag-remove",0,"",tag.value); }
                 }
             }
             HorizontalLayout {
                 spacing: Geometry.unit;
-                tag-name := UiField { placeholder-text: @tr("Новый тег"); touch: root.touch;
+                tag-name := UiField { placeholder-text: @tr("New tag"); touch: root.touch;
                     accepted(value) => { if EditorControls.page-property(root.file,"tag-add",0,"",value) { self.text = ""; } }
                 }
                 SectionButton {
-                    label: @tr("Добавить тег"); glyph: @image-url("icons/plus.svg"); glyph-only: true; touch: root.touch;
+                    label: @tr("Add tag"); glyph: @image-url("icons/plus.svg"); glyph-only: true; touch: root.touch;
                     width: root.touch ? Metrics.touch : Metrics.control; enabled: tag-name.text != ""; selectable: false;
                     activated => { if EditorControls.page-property(root.file,"tag-add",0,"",tag-name.text) { tag-name.text = ""; } }
                 }
             }
-            UiStatus { text: @tr("Поля"); }
+            UiStatus { text: @tr("Fields"); }
             for entry[i] in root.data.rows[1].fields: VerticalLayout {
                 spacing: Geometry.unit;
                 HorizontalLayout {
                     spacing: Geometry.unit;
-                    UiField { placeholder-text: @tr("Название"); model-text: entry.label; touch: root.touch;
+                    UiField { placeholder-text: @tr("Name"); model-text: entry.label; touch: root.touch;
                         edited(value) => { EditorControls.page-property(root.file,"key",i,entry.label,value); }
                     }
                     SectionButton {
-                        label: @tr("Удалить поле"); glyph: @image-url("icons/x.svg"); glyph-only: true; touch: root.touch;
+                        label: @tr("Delete field"); glyph: @image-url("icons/x.svg"); glyph-only: true; touch: root.touch;
                         width: root.touch ? Metrics.touch : Metrics.control; selectable: false;
                         activated => { EditorControls.page-property(root.file,"field-remove",i,entry.label,entry.value); }
                     }
                 }
-                UiField { placeholder-text: @tr("Значение"); model-text: entry.value; touch: root.touch;
+                UiField { placeholder-text: @tr("Value"); model-text: entry.value; touch: root.touch;
                     edited(value) => { EditorControls.page-property(root.file,"value",i,entry.value,value); }
                 }
             }
-            UiButton { text: @tr("Добавить поле"); touch: root.touch;
+            UiButton { text: @tr("Add field"); touch: root.touch;
                 clicked => { EditorControls.page-property(root.file,"field-add",0,"",""); }
             }
         }

@@ -14,4 +14,4 @@ awk '
     END { if (matches != 1) { print "Review winit canvas sizing for these Wasm bindings" > "/dev/stderr"; exit 1 } }
 ' "$bindings" > "$bindings.tmp"
 mv "$bindings.tmp" "$bindings"
-cp app/web/index.html target/site/index.html
+python3 i18n/check.py --web target/site/index.html

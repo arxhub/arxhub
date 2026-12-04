@@ -36,7 +36,7 @@ pub(super) fn block_id(key: &str, encoded: &str) -> Result<String> {
     }
     let (owner, block): (String, String) = serde_json::from_str(encoded)?;
     if owner != key {
-        return Err("Блок принадлежит другой заметке".into());
+        return Err(arx_i18n::tr!("Block belongs to another note").into());
     }
     Ok(block)
 }
@@ -70,7 +70,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 let group = rows
                     .iter()
                     .find(|b| b.id == group.as_str() && b.kind == "columns")
-                    .ok_or("Колонки уже изменены")?;
+                    .ok_or(arx_i18n::tr!("Columns have changed"))?;
                 let children = rows
                     .iter()
                     .filter(|b| b.path.split_last().is_some_and(|(_, p)| p == group.path))
@@ -88,13 +88,13 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                                 && range.weight == crate::structures::column_weight(&group.raw, i)
                         })
                 {
-                    return Err("Колонки уже изменены".into());
+                    return Err(arx_i18n::tr!("Columns have changed").into());
                 }
                 let mut widths: Vec<_> = sizes.iter().map(|size| size.width).collect();
                 widths[divider] += delta;
                 widths[divider + 1] -= delta;
                 if !widths.iter().all(|width| width.is_finite() && *width > 0.) {
-                    return Err("Некорректная ширина колонок".into());
+                    return Err(arx_i18n::tr!("Invalid column width").into());
                 }
                 let total: f64 = widths.iter().map(|w| f64::from(*w)).sum();
                 let shares: Vec<_> = widths
@@ -223,15 +223,15 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 let source = rows
                     .iter()
                     .find(|row| row.id == block)
-                    .ok_or("Блок недоступен")?;
+                    .ok_or(arx_i18n::tr!("Block unavailable"))?;
                 let dest = rows
                     .iter()
                     .find(|row| row.id == target)
-                    .ok_or("Цель недоступна")?;
+                    .ok_or(arx_i18n::tr!("Target unavailable"))?;
                 if dest.path.starts_with(&source.path)
                     || structure.drag_scope(&source.path) != structure.drag_scope(&dest.path)
                 {
-                    return Err("Блоки находятся в разных контейнерах".into());
+                    return Err(arx_i18n::tr!("Blocks are in different containers").into());
                 }
                 if group.is_empty() {
                     r.execute_block(note, BlockCommand::Move { block, destination })?;
@@ -301,9 +301,9 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     });
     controls.on_choice_labels(|row| {
         model(
-            std::iter::once("Выбрать…".into())
+            std::iter::once(arx_i18n::tr!("Choose…").into())
                 .chain(row.fields.iter().map(|f| f.label))
-                .chain(["Настроить варианты…".into()])
+                .chain([arx_i18n::tr!("Configure options…").into()])
                 .collect(),
         )
     });
@@ -356,11 +356,11 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
         let result = webbrowser::open(&href).map_err(|e| e.to_string());
         #[cfg(target_arch = "wasm32")]
         let result = web_sys::window()
-            .ok_or("Нет окна браузера".to_owned())
+            .ok_or(arx_i18n::tr!("Browser window not found").to_owned())
             .and_then(|w| {
                 w.open_with_url_and_target_and_features(&href, "_blank", "noopener,noreferrer")
                     .map(|_| ())
-                    .map_err(|_| "Не удалось открыть ссылку".to_owned())
+                    .map_err(|_| arx_i18n::tr!("Could not open link").to_owned())
             });
         if let Err(message) = result
             && let Some(ui) = window.upgrade()
@@ -407,11 +407,13 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
         move |key: SharedString, expected: SharedString, line: Option<i32>, value: SharedString| {
             update(&state, &window, |s, ui| {
                 if !focus(s, ui, &key) {
-                    return Err("Панель файла уже закрыта".into());
+                    return Err(arx_i18n::tr!("File panel already closed").into());
                 }
                 let panels = ui.get_vault_panels();
                 let index = s.panels.active_group();
-                let mut panel = panels.row_data(index).ok_or("Панель недоступна")?;
+                let mut panel = panels
+                    .row_data(index)
+                    .ok_or(arx_i18n::tr!("Panel unavailable"))?;
                 if !matches!(panel.current.view, FileView::Markdown | FileView::Text)
                     || panel.visual != line.is_some()
                     || panel
@@ -419,7 +421,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         .row_data(0)
                         .is_none_or(|c| c.source != expected)
                 {
-                    return Err("Представление файла изменилось. Повторите правку".into());
+                    return Err(arx_i18n::tr!("File view changed. Retry the edit").into());
                 }
                 let (space, id) = address(&key);
                 s.change_replica(space, |r| match line {
@@ -456,7 +458,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     controls.on_create_file(move |space, name| {
         update(&state, &window, |s, ui| {
             if !ui.get_vaults().iter().any(|v| v.id == space && v.writable) {
-                return Err("Для создания файла выберите доступное для записи хранилище".into());
+                return Err(arx_i18n::tr!("Choose a writable vault to create a file").into());
             }
             let name = name.trim();
             let extension = arx_collaboration::file_extension(name).unwrap_or("");
@@ -465,7 +467,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     br#"{"version":1,"doc":{"type":"doc","content":[{"type":"paragraph"}]}}"#
                 }
                 FileView::Text | FileView::Markdown => b"",
-                _ => return Err("Укажите расширение поддерживаемого текста или .arx".into()),
+                _ => return Err(arx_i18n::tr!("Enter a supported text extension or .arx").into()),
             };
             let id = s.change_replica(&space, |r| Ok(r.create(name, initial)?))?;
             ui.set_active_vault(space.clone());
@@ -478,6 +480,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
         })
     });
     let (state, window) = binding();
+    controls.on_contains_file(|files, id| files.iter().any(|file| file == id));
     controls.on_block_actions(move |key, encoded| {
         update(&state, &window, |s, ui| {
             if !focus(s, ui, &key) {
@@ -498,14 +501,14 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         || selection.invoke_has(key.clone(), encoded.clone(), selection.get_ids()))
                 {
                     return Ok(model(vec![
-                        entry("group-copy", "Копировать блоки"),
-                        entry("group-cut", "Вырезать блоки"),
-                        entry("group-paste", "Вставить блоки"),
-                        entry("group-duplicate", "Дублировать блоки"),
-                        entry("group-up", "Переместить выше"),
-                        entry("group-down", "Переместить ниже"),
-                        entry("group-delete", "Удалить блоки"),
-                        entry("group-clear", "Снять выделение"),
+                        entry("group-copy", arx_i18n::tr!("Copy blocks")),
+                        entry("group-cut", arx_i18n::tr!("Cut blocks")),
+                        entry("group-paste", arx_i18n::tr!("Paste blocks")),
+                        entry("group-duplicate", arx_i18n::tr!("Duplicate blocks")),
+                        entry("group-up", arx_i18n::tr!("Move up")),
+                        entry("group-down", arx_i18n::tr!("Move down")),
+                        entry("group-delete", arx_i18n::tr!("Delete blocks")),
+                        entry("group-clear", arx_i18n::tr!("Clear selection")),
                     ]));
                 }
                 let mut actions = block_actions::entries(s.app.services(), r, id, &block)?;
@@ -516,7 +519,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         0,
                         crate::BlockActionEntry {
                             id: "asset-options".into(),
-                            label: "Параметры вложения…".into(),
+                            label: arx_i18n::tr!("Attachment settings…").into(),
                             insertion: false,
                         },
                     );
@@ -524,9 +527,26 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         0,
                         crate::BlockActionEntry {
                             id: "choose-asset".into(),
-                            label: "Выбрать файл…".into(),
+                            label: arx_i18n::tr!("Choose file…").into(),
                             insertion: false,
                         },
+                    );
+                }
+                if let Some(node) = r.open_note_block(id, &block)?
+                    && node.kind == "code_block"
+                {
+                    let language = node.raw["attrs"]["language"].as_str().unwrap_or("");
+                    let label = if language.is_empty() {
+                        arx_i18n::tr!("Plain text")
+                    } else {
+                        arx_editor::syntax::language_label(language)
+                    };
+                    actions.insert(
+                        0,
+                        entry(
+                            "code-language",
+                            &arx_i18n::tr!("Code language · {label}"; label),
+                        ),
                     );
                 }
                 if !block.is_empty() && actions.iter().any(|entry| entry.insertion) {
@@ -535,18 +555,18 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         0,
                         crate::BlockActionEntry {
                             insertion: true,
-                            label: "Вставить блок…".into(),
+                            label: arx_i18n::tr!("Insert block…").into(),
                             ..Default::default()
                         },
                     );
                 }
                 if !block.is_empty() {
-                    actions.push(entry("group-select", "Выбрать блоки"));
+                    actions.push(entry("group-select", arx_i18n::tr!("Select blocks")));
                 }
                 if !block.is_empty() {
                     actions.push(crate::BlockActionEntry {
                         id: "copy-block-link".into(),
-                        label: "Копировать ссылку на блок".into(),
+                        label: arx_i18n::tr!("Copy block link").into(),
                         insertion: false,
                     });
                 }
@@ -600,10 +620,56 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             }
             let (space, id) = address(&key);
             let block = block_id(id, &encoded)?;
+            if action == "code-language" {
+                if let Some(node) = s.with_replica(space, |r| Ok(r.open_note_block(id, &block)?))?
+                    && node.kind == "code_block"
+                {
+                    let controls = ui.global::<EditorControls>();
+                    controls.set_language_value(
+                        node.raw["attrs"]["language"].as_str().unwrap_or("").into(),
+                    );
+                    controls.set_language_target(crate::ActiveParagraph {
+                        file: key,
+                        block: encoded,
+                    });
+                }
+                return Ok(());
+            }
             let command = block_actions::resolve(s.app.services(), &action)?;
             s.change_replica(space, |r| command.run(r, id, &block))?;
             s.refresh_documents(ui)?;
             s.sync_status(ui)
+        })
+    });
+    let (state, window) = binding();
+    controls.on_apply_language(move |file, encoded, language| {
+        update(&state, &window, |s, ui| {
+            let (space, note) = address(&file);
+            let block = block_id(note, &encoded)?;
+            s.change_replica(space, |r| {
+                let node = r
+                    .open_note_block(note, &block)?
+                    .ok_or(arx_i18n::tr!("Code block unavailable"))?;
+                if node.kind != "code_block" {
+                    return Err(arx_i18n::tr!("Code block unavailable").into());
+                }
+                let language = language.trim();
+                if node.raw["attrs"]["language"].as_str().unwrap_or("") != language {
+                    r.execute_block(
+                        note,
+                        arx_collaboration::BlockCommand::SetAttributes {
+                            block,
+                            attrs: [("language".into(), serde_json::json!(language))]
+                                .into_iter()
+                                .collect(),
+                        },
+                    )?;
+                }
+                Ok(())
+            })?;
+            s.refresh_documents(ui)?;
+            s.sync_status(ui)?;
+            Ok(true)
         })
     });
     active_marks::wire(ui);
@@ -750,7 +816,7 @@ fn wire_block_keys(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     };
                     let text = replica
                         .open_note_block(note, &next)?
-                        .ok_or("Блок недоступен")?
+                        .ok_or(arx_i18n::tr!("Block unavailable"))?
                         .text;
                     let (start, end) = if a > c { (end, start) } else { (start, end) };
                     let bytes = |index| {
@@ -763,8 +829,8 @@ fn wire_block_keys(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     Ok(Some(crate::BlockFocus {
                         file: key.clone(),
                         block: serde_json::to_string(&(note, next))?.into(),
-                        anchor: bytes(start).ok_or("Недопустимое выделение")?,
-                        cursor: bytes(end).ok_or("Недопустимое выделение")?,
+                        anchor: bytes(start).ok_or(arx_i18n::tr!("Invalid selection"))?,
+                        cursor: bytes(end).ok_or(arx_i18n::tr!("Invalid selection"))?,
                     }))
                 })?;
                 let Some(transfer) = transfer else {

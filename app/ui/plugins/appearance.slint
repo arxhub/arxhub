@@ -4,7 +4,7 @@ import { SettingsNavItem, SettingsBody, SettingsSection } from "../settings-sect
 export global AppearanceControls {
     out property <SettingsNavItem> navigation: {
         glyph: @image-url("../icons/palette.svg"),
-        description: @tr("Тема · {}", Theme.title(Theme.choice)),
+        description: @tr("Theme · {}", Theme.title(Theme.choice)),
     };
     in property <string> error;
     callback select-theme(ThemeChoice);
@@ -52,7 +52,7 @@ component ThemeSample inherits Rectangle {
         padding-right: Geometry.unit * 2;
         spacing: Geometry.unit;
         alignment: center;
-        Text { text: "Аа"; font-size: Metrics.heading; font-weight: 600; color: root.colors.text; }
+        Text { text: @tr("Aa"); font-size: Metrics.heading; font-weight: 600; color: root.colors.text; }
         Rectangle { height: Geometry.unit; background: root.colors.muted; }
         Rectangle { height: Geometry.unit; width: (root.width - rail.width) / 2; background: root.colors.border; }
     }
@@ -161,14 +161,14 @@ export component AppearanceSection inherits SettingsSection {
         VerticalLayout {
             spacing: Geometry.unit;
             Text {
-                text: @tr("Тема");
+                text: @tr("Theme");
                 color: Theme.text;
                 font-size: Metrics.body;
                 font-weight: 600;
             }
             ThemeCards { touch: root.touch; }
             UiStatus {
-                text: @tr("Слева направо — фон, панель, текст, выделение и акцент.");
+                text: @tr("From left to right: background, panel, text, selection and accent.");
                 wrap: word-wrap;
             }
             if AppearanceControls.error != "": UiStatus {

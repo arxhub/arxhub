@@ -1,0 +1,27 @@
+import { UiChoiceGroup, UiStatus } from "@uikit";
+import { SettingsBody, SettingsNavItem, SettingsSection } from "../settings-section.slint";
+
+export global LanguageControls {
+    in property <string> preference: "system";
+    in property <string> error;
+    callback choose(string);
+    callback retranslate();
+    callback refresh-import();
+    out property <SettingsNavItem> navigation: {
+        glyph: @image-url("../icons/languages.svg"),
+        description: self.preference == "ru" ? "Русский" : self.preference == "en" ? "English" : @tr("System default"),
+    };
+}
+
+export component LanguageSection inherits SettingsSection {
+    SettingsBody {
+        touch: root.touch;
+        UiChoiceGroup {
+            touch: root.touch;
+            labels: [@tr("System default"), "Русский", "English"];
+            selected: LanguageControls.preference == "ru" ? 1 : LanguageControls.preference == "en" ? 2 : 0;
+            choose(i) => { LanguageControls.choose(i == 1 ? "ru" : i == 2 ? "en" : "system"); }
+        }
+        if LanguageControls.error != "": UiStatus { text: LanguageControls.error; wrap: word-wrap; }
+    }
+}

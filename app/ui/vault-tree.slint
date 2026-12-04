@@ -30,7 +30,7 @@ export component VaultTree inherits Rectangle {
             HorizontalLayout {
                 padding-left: root.touch ? 16px : 12px;
                 Text {
-                    text: @tr("Хранилища");
+                    text: @tr("Vaults");
                     font-size: root.touch ? Metrics.heading : Metrics.ui;
                     font-weight: 600;
                     color: Theme.text;
@@ -41,7 +41,7 @@ export component VaultTree inherits Rectangle {
                     width: Metrics.touch;
                     touch: true;
                     glyph-only: true;
-                    label: @tr("Открытые файлы");
+                    label: @tr("Open files");
                     glyph: @image-url("icons/folders.svg");
                     glyph-size: 24px;
                     selectable: false;
@@ -50,7 +50,7 @@ export component VaultTree inherits Rectangle {
                 VaultMenuButton {
                     reveal-action: header.has-hover;
                     touch: root.touch;
-                    label: @tr("Действия с хранилищами");
+                    label: @tr("Vault actions");
                     activated => { root.show-actions(""); }
                 }
             }
@@ -89,7 +89,7 @@ export component VaultTree inherits Rectangle {
                     reveal-action: primary.hover || primary.has-keyboard-focus;
                     touch: root.touch;
                     min-height: root.touch ? Metrics.touch : 28px;
-                    label: @tr("Действия: {}", entry.label);
+                    label: @tr("Actions: {}", entry.label);
                     activated => { root.show-actions(entry.vault); }
                 }
             }

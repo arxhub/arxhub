@@ -54,7 +54,7 @@ for group, title in [("alpha", "From Alpha"), ("beta", "From Beta")]:
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
-const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true })
+const desktop = await browser.newContext({locale: 'ru-RU', viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true })
 const page = await desktop.newPage()
 const track = (page) => page.on('pageerror', (error) => errors.push(error.message))
 const records = (page) => page.evaluate(() => Object.keys(localStorage)
@@ -154,7 +154,7 @@ try {
   await snapshot(page, 'desktop-vaults')
   await page.mouse.click(550, 52) // first imported tab
   await desktopText(value(before[0]))
-  await page.mouse.click(688, 52) // second imported tab
+  await page.mouse.click(850, 52) // second imported tab
   await desktopText(value(before[1]))
   await page.mouse.click(1380, 52) // arrange the same-name notes side by side
   await desktopText(value(before[0]), 460, 223)
@@ -175,10 +175,10 @@ try {
   await page.mouse.click(550, 52)
   await desktopText(current(before[0]))
   assert.equal(await clipboard(page, 1), 'See child · Fixture attachment')
-  await page.mouse.click(688, 52) // Leave text editing and reopen the rendered paragraph.
+  await page.mouse.click(850, 52) // Leave text editing and reopen the rendered paragraph.
   await page.mouse.click(550, 52)
   await ready(page)
-  await page.mouse.click(571, 202) // imported block reference to the same vault's child note
+  await page.mouse.click(571, 218) // imported block reference to the same vault's child note
   await ready(page)
   await snapshot(page, 'block-reference')
   await desktopText('Nested ' + value(before[0]))
@@ -186,11 +186,11 @@ try {
   await page.mouse.click(550, 52)
   await ready(page)
   await snapshot(page, 'table-links')
-  await page.mouse.click(575, 239) // imported block reference inside the first table cell
+  await page.mouse.click(561, 263) // imported block reference inside the first table cell
   await desktopText('Nested ' + value(before[0]))
   await page.mouse.click(550, 52)
   const tableDownload = page.waitForEvent('download')
-  await page.mouse.click(902, 239) // attachment reference inside the second table cell
+  await page.mouse.click(674, 263) // attachment reference inside the second table cell
   const tableFile = await tableDownload
   assert.equal(tableFile.suggestedFilename(), 'report.bin')
   assert.equal(await readFile(await tableFile.path(), 'utf8'), payload)
@@ -209,7 +209,7 @@ try {
   assert.equal(saved.suggestedFilename(), 'report.bin')
   assert.equal(await readFile(await saved.path(), 'utf8'), payload)
 
-  const phone = await browser.newContext({
+  const phone = await browser.newContext({locale: 'ru-RU',
     ...devices['Pixel 7'],
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
@@ -229,7 +229,7 @@ try {
   await snapshot(mobile, 'mobile-note')
   await mobile.keyboard.press('ArrowRight') // Dismiss the selection toolbar before tapping the table.
   await ready(mobile)
-  await mobile.touchscreen.tap(72, 152) // table block reference on touch
+  await mobile.touchscreen.tap(60, 174) // table block reference on touch
   await ready(mobile)
   await mobile.touchscreen.tap(95, 106)
   assert.equal(await clipboard(mobile), 'Nested ' + value(before[0]))

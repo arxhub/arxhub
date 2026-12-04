@@ -44,7 +44,7 @@ async function highlight(page, rgb) {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(data => {
@@ -93,7 +93,7 @@ try {
   await ready(page)
   assert.ok((await highlight(page, dark)).count > 200, 'format survives reopen')
   assert.deepEqual(errors, [])
-  const phone = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 320, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light' })
+  const phone = await browser.newPage({locale: 'ru-RU', ...devices['Pixel 7'], viewport: { width: 320, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light' })
   const phoneErrors = []
   phone.on('pageerror', e => phoneErrors.push(e.message))
   const phoneNote = structuredClone(content)

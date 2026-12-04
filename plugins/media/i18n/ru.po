@@ -1,0 +1,74 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Attachment path unavailable"
+msgstr "Недоступен путь вложения"
+
+msgid "Audio"
+msgstr "Аудио"
+
+msgid "Audio playback failed"
+msgstr "Ошибка воспроизведения звука"
+
+msgid "Cannot read video frame"
+msgstr "Недоступно чтение видеокадра"
+
+msgid "Choose audio"
+msgstr "Выбрать аудио"
+
+msgid "Choose video"
+msgstr "Выбрать видео"
+
+msgid "Corrupt video frame"
+msgstr "Повреждённый видеокадр"
+
+msgid "Empty video frame"
+msgstr "Пустой видеокадр"
+
+msgid "Frame data unavailable"
+msgstr "Нет данных кадра"
+
+msgid "Frame format unavailable"
+msgstr "Нет формата кадра"
+
+msgid "Incomplete video frame"
+msgstr "Неполный видеокадр"
+
+msgid "Invalid video frame stride"
+msgstr "Недопустимый шаг видеокадра"
+
+msgid "Media block field unavailable"
+msgstr "Поле медиаблока недоступно"
+
+msgid "Media decoder unavailable"
+msgstr "Недоступен медиадекодер"
+
+msgid "Media player unavailable"
+msgstr "Недоступен медиаплеер"
+
+msgid "Open the original for files larger than 64 MB"
+msgstr "Для файла больше 64 МБ откройте оригинал"
+
+msgid "Original"
+msgstr "Оригинал"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "Play"
+msgstr "Воспроизвести"
+
+msgid "Video"
+msgstr "Видео"
+
+msgid "Video decoder unavailable"
+msgstr "Недоступен видеодекодер"
+
+msgid "Video decoding failed: {}"
+msgstr "Ошибка декодирования видео: {}"
+
+msgid "Video frames unavailable"
+msgstr "Недоступны видеокадры"

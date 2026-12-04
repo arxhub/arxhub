@@ -8,7 +8,7 @@ fn web_error(value: JsValue) -> Box<dyn std::error::Error> {
     js_sys::Error::from(value)
         .message()
         .as_string()
-        .unwrap_or_else(|| "Ошибка воспроизведения звука".into())
+        .unwrap_or_else(|| arx_i18n::tr!("Audio playback failed").into())
         .into()
 }
 
@@ -28,7 +28,7 @@ impl AudioOutput {
             .map_err(web_error)?;
         // decodeAudioData requires the entire compressed source and its decoded PCM in memory.
         if blob.size() > 64. * 1024. * 1024. {
-            return Err("Для файла больше 64 МБ откройте оригинал".into());
+            return Err(arx_i18n::tr!("Open the original for files larger than 64 MB").into());
         }
         let bytes = JsFuture::from(blob.array_buffer())
             .await
@@ -150,11 +150,11 @@ impl WebOutput {
         // The detached element is the browser's container/codec clock. Only Slint displays frames.
         let el = web_sys::window()
             .and_then(|w| w.document())
-            .ok_or("Недоступен медиадекодер")?
+            .ok_or(arx_i18n::tr!("Media decoder unavailable"))?
             .create_element("video")
             .map_err(web_error)?
             .dyn_into::<web_sys::HtmlVideoElement>()
-            .map_err(|_| "Недоступен видеодекодер")?;
+            .map_err(|_| arx_i18n::tr!("Video decoder unavailable"))?;
         el.set_attribute("playsinline", "").map_err(web_error)?;
         el.set_preload("auto");
         Ok(Self(Output::Video(el)))
@@ -185,9 +185,9 @@ impl Video {
         let context = canvas
             .get_context("2d")
             .map_err(web_error)?
-            .ok_or("Недоступны видеокадры")?
+            .ok_or(arx_i18n::tr!("Video frames unavailable"))?
             .dyn_into::<web_sys::OffscreenCanvasRenderingContext2d>()
-            .map_err(|_| "Недоступно чтение видеокадра")?;
+            .map_err(|_| arx_i18n::tr!("Cannot read video frame"))?;
         let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(web_error)?;
         let video = Self {
             element,
@@ -222,7 +222,7 @@ impl Video {
             return Err(error.into());
         }
         if let Some(error) = self.element.error() {
-            return Err(format!("Ошибка декодирования видео: {}", error.message()).into());
+            return Err(arx_i18n::tr!("Video decoding failed: {}", error.message()).into());
         }
         let time = self.element.current_time();
         let width = self.element.video_width();

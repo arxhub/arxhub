@@ -103,7 +103,7 @@ impl SharedCache {
             .store
             .browser()?
             .get_item(&self.id)
-            .map_err(|_| "Не удалось прочитать локальные копии общих документов")?
+            .map_err(|_| arx_i18n::tr!("Could not read local copies of shared documents"))?
             .map(String::into_bytes))
     }
 
@@ -112,7 +112,7 @@ impl SharedCache {
         self.store
             .browser()?
             .set_item(&self.id, std::str::from_utf8(data)?)
-            .map_err(|_| "Не удалось сохранить локальную копию общих документов")?;
+            .map_err(|_| arx_i18n::tr!("Could not save a local copy of shared documents"))?;
         Ok(())
     }
 }

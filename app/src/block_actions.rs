@@ -23,6 +23,7 @@ enum Operation {
     Delete,
     ChangeType(&'static str),
     HeadingLevel(u8),
+    TableWidth(bool),
 }
 
 pub fn plugin() -> ServicePlugin {
@@ -30,27 +31,27 @@ pub fn plugin() -> ServicePlugin {
         let actions = [
             (
                 "insert-paragraph",
-                BlockAction::insert(0, "Добавить абзац", || json!({"type":"paragraph"})),
+                BlockAction::insert(0, arx_i18n::msgid!("Add paragraph"), || json!({"type":"paragraph"})),
             ),
             (
                 "insert-code",
-                BlockAction::insert(1, "Добавить блок кода", || json!({"type":"code_block"})),
+                BlockAction::insert(1, arx_i18n::msgid!("Add code block"), || json!({"type":"code_block"})),
             ),
             (
                 "move-up",
-                BlockAction::new(2, "Переместить выше", |blocks, id| {
+                BlockAction::new(2, arx_i18n::msgid!("Move up"), |blocks, id| {
                     Operation::Move(-1).command(blocks, id)
                 }),
             ),
             (
                 "move-down",
-                BlockAction::new(3, "Переместить ниже", |blocks, id| {
+                BlockAction::new(3, arx_i18n::msgid!("Move down"), |blocks, id| {
                     Operation::Move(1).command(blocks, id)
                 }),
             ),
             (
                 "duplicate",
-                BlockAction::new(4, "Дублировать блок", |blocks, id| {
+                BlockAction::new(4, arx_i18n::msgid!("Duplicate block"), |blocks, id| {
                     Operation::Duplicate.command(blocks, id)
                 }),
             ),
@@ -58,7 +59,7 @@ pub fn plugin() -> ServicePlugin {
                 "to-paragraph",
                 BlockAction::new(
                     5,
-                    "Преобразовать в абзац",
+                    arx_i18n::msgid!("Convert to paragraph"),
                     |blocks, id| Operation::ChangeType("paragraph").command(blocks, id),
                 ),
             ),
@@ -66,22 +67,22 @@ pub fn plugin() -> ServicePlugin {
                 "to-heading",
                 BlockAction::new(
                     6,
-                    "Преобразовать в заголовок",
+                    arx_i18n::msgid!("Convert to heading"),
                     |blocks, id| Operation::ChangeType("heading").command(blocks, id),
                 ),
             ),
             (
                 "to-code",
-                BlockAction::new(7, "Преобразовать в код", |blocks, id| {
+                BlockAction::new(7, arx_i18n::msgid!("Convert to code"), |blocks, id| {
                     Operation::ChangeType("code_block").command(blocks, id)
                 }),
             ),
-            ("heading-level-1", BlockAction::new(6, "Заголовок 1", |blocks, id| Operation::HeadingLevel(1).command(blocks, id))),
-            ("heading-level-2", BlockAction::new(6, "Заголовок 2", |blocks, id| Operation::HeadingLevel(2).command(blocks, id))),
-            ("heading-level-3", BlockAction::new(6, "Заголовок 3", |blocks, id| Operation::HeadingLevel(3).command(blocks, id))),
+            ("heading-level-1", BlockAction::new(6, arx_i18n::msgid!("Heading 1"), |blocks, id| Operation::HeadingLevel(1).command(blocks, id))),
+            ("heading-level-2", BlockAction::new(6, arx_i18n::msgid!("Heading 2"), |blocks, id| Operation::HeadingLevel(2).command(blocks, id))),
+            ("heading-level-3", BlockAction::new(6, arx_i18n::msgid!("Heading 3"), |blocks, id| Operation::HeadingLevel(3).command(blocks, id))),
             (
                 "delete",
-                BlockAction::new(8, "Удалить блок", |blocks, id| {
+                BlockAction::new(8, arx_i18n::msgid!("Delete block"), |blocks, id| {
                     Operation::Delete.command(blocks, id)
                 }),
             ),
@@ -89,7 +90,7 @@ pub fn plugin() -> ServicePlugin {
                 "insert-heading",
                 BlockAction::insert(
                     9,
-                    "Заголовок 1",
+                    arx_i18n::msgid!("Heading 1"),
                     || json!({"type":"heading","attrs":{"level":1}}),
                 ),
             ),
@@ -97,7 +98,7 @@ pub fn plugin() -> ServicePlugin {
                 "insert-heading-2",
                 BlockAction::insert(
                     10,
-                    "Заголовок 2",
+                    arx_i18n::msgid!("Heading 2"),
                     || json!({"type":"heading","attrs":{"level":2}}),
                 ),
             ),
@@ -105,55 +106,57 @@ pub fn plugin() -> ServicePlugin {
                 "insert-heading-3",
                 BlockAction::insert(
                     11,
-                    "Заголовок 3",
+                    arx_i18n::msgid!("Heading 3"),
                     || json!({"type":"heading","attrs":{"level":3}}),
                 ),
             ),
             (
                 "insert-list",
-                BlockAction::insert(12, "Маркированный список", || {
+                BlockAction::insert(12, arx_i18n::msgid!("Bulleted list"), || {
                     list("bullet_list", "list_item")
                 }),
             ),
             (
                 "insert-ordered-list",
-                BlockAction::insert(13, "Нумерованный список", || {
+                BlockAction::insert(13, arx_i18n::msgid!("Numbered list"), || {
                     list("ordered_list", "list_item")
                 }),
             ),
             (
                 "insert-tasks",
-                BlockAction::insert(14, "Список задач", || {
+                BlockAction::insert(14, arx_i18n::msgid!("Task list"), || {
                     list("task_list", "task_item")
                 }),
             ),
             (
                 "insert-table",
-                BlockAction::insert(15, "Таблица", || {
+                BlockAction::insert(15, arx_i18n::msgid!("Table"), || {
                     let cell = json!({"type":"table_cell","content":[{"type":"paragraph"}]});
                     let row = json!({"type":"table_row","content":[cell, cell]});
                     json!({"type":"table","content":[row, row]})
                 }),
             ),
-            ("insert-quote", BlockAction::insert(16, "Цитата", || json!({"type":"blockquote","content":[{"type":"paragraph"}]}))),
-            ("insert-callout", BlockAction::insert(17, "Выноска", || json!({"type":"callout","attrs":{"type":"info"},"content":[{"type":"paragraph"}]}))),
-            ("insert-rule", BlockAction::insert(18, "Разделитель", || json!({"type":"horizontal_rule"}))),
-            ("insert-columns", BlockAction::insert(24, "Две колонки", || {
+            ("insert-quote", BlockAction::insert(16, arx_i18n::msgid!("Quote"), || json!({"type":"blockquote","content":[{"type":"paragraph"}]}))),
+            ("insert-callout", BlockAction::insert(17, arx_i18n::msgid!("Callout"), || json!({"type":"callout","attrs":{"type":"info"},"content":[{"type":"paragraph"}]}))),
+            ("insert-rule", BlockAction::insert(18, arx_i18n::msgid!("Divider"), || json!({"type":"horizontal_rule"}))),
+            ("insert-columns", BlockAction::insert(24, arx_i18n::msgid!("Two columns"), || {
                 let column = json!({"type":"column","content":[{"type":"paragraph"}]});
                 json!({"type":"columns","content":[column, column]})
             })),
-            ("unwrap-columns", BlockAction::new(1, "Убрать колонки", |blocks, id| {
+            ("unwrap-columns", BlockAction::new(1, arx_i18n::msgid!("Remove columns"), |blocks, id| {
                 let target = blocks.iter().find(|block| block.id == id)?;
                 let columns = blocks.iter()
                     .filter(|b| b.kind == "columns" && target.path.starts_with(&b.path))
                     .max_by_key(|b| b.path.len())?;
                 Some(BlockCommand::UnwrapColumns { block: columns.id.clone() })
             })),
-            ("table-add-row", BlockAction::new(1,"Добавить строку внизу", |b,id| table(b,id,TableEdit::AppendRow))),
-            ("table-add-column", BlockAction::new(1,"Добавить столбец справа", |b,id| table(b,id,TableEdit::AppendColumn))),
-            ("table-header", BlockAction::new(1,"Переключить строку заголовков", |b,id| table(b,id,TableEdit::ToggleHeader))),
-            ("table-remove-row", BlockAction::new(7,"Удалить последнюю строку", |b,id| table(b,id,TableEdit::RemoveLastRow))),
-            ("table-remove-column", BlockAction::new(7,"Удалить последний столбец", |b,id| table(b,id,TableEdit::RemoveLastColumn))),
+            ("table-stretch", BlockAction::new(1,arx_i18n::msgid!("Stretch to full width"), |b,id| Operation::TableWidth(true).command(b,id))),
+            ("table-fit", BlockAction::new(1,arx_i18n::msgid!("Fit to contents"), |b,id| Operation::TableWidth(false).command(b,id))),
+            ("table-add-row", BlockAction::new(1,arx_i18n::msgid!("Add row below"), |b,id| table(b,id,TableEdit::AppendRow))),
+            ("table-add-column", BlockAction::new(1,arx_i18n::msgid!("Add column to the right"), |b,id| table(b,id,TableEdit::AppendColumn))),
+            ("table-header", BlockAction::new(1,arx_i18n::msgid!("Toggle header row"), |b,id| table(b,id,TableEdit::ToggleHeader))),
+            ("table-remove-row", BlockAction::new(7,arx_i18n::msgid!("Remove last row"), |b,id| table(b,id,TableEdit::RemoveLastRow))),
+            ("table-remove-column", BlockAction::new(7,arx_i18n::msgid!("Remove last column"), |b,id| table(b,id,TableEdit::RemoveLastColumn))),
         ];
         for (id, action) in actions {
             ctx.contribute(id, action)?;
@@ -213,14 +216,23 @@ pub fn resolve(extensions: &Extensions, id: &str) -> Result<BlockAction> {
     extensions
         .contribution::<BlockAction>(id)
         .copied()
-        .ok_or_else(|| "Неизвестная команда блока".into())
+        .ok_or_else(|| arx_i18n::tr!("Unknown block command").into())
+}
+
+pub(super) fn fence_language(source: &str) -> Option<&str> {
+    source
+        .strip_prefix("```")
+        .filter(|info| !info.contains('`') && !info.chars().any(char::is_whitespace))
 }
 
 pub fn insertions(extensions: &Extensions, query: &str) -> Vec<BlockActionEntry> {
     let query = query.trim().to_lowercase();
     choices(extensions, |id, action| {
         matches!(action.action, Action::Insert(_))
-            && (action.label.to_lowercase().contains(&query) || id.contains(&query))
+            && (arx_i18n::translate(action.label)
+                .to_lowercase()
+                .contains(&query)
+                || id.contains(&query))
     })
 }
 
@@ -237,7 +249,7 @@ fn choices(
         .into_iter()
         .map(|(id, action)| BlockActionEntry {
             id: id.into(),
-            label: action.label.into(),
+            label: arx_i18n::translate(action.label).into(),
             insertion: matches!(action.action, Action::Insert(_)),
         })
         .collect()
@@ -290,7 +302,7 @@ impl BlockAction {
         let blocks = replica.note_blocks(note)?;
         let command = self
             .command(&blocks, block)
-            .ok_or("Команда недоступна для этого блока")?;
+            .ok_or(arx_i18n::tr!("Command unavailable for this block"))?;
         replica.execute_block(note, command)?;
         Ok(())
     }
@@ -303,15 +315,21 @@ impl BlockAction {
         query: Option<&str>,
     ) -> Result<Option<String>> {
         let Action::Insert(make) = self.action else {
-            return Err("Команда не вставляет блок".into());
+            return Err(arx_i18n::tr!("Command does not insert a block").into());
         };
         let blocks = replica.note_blocks(note)?;
         let target = blocks
             .iter()
             .find(|b| b.id == block)
-            .ok_or("Блок недоступен")?;
+            .ok_or(arx_i18n::tr!("Block unavailable"))?;
         if !allows_sibling(&blocks, target) {
-            return Err("Сюда нельзя вставить блок".into());
+            return Err(arx_i18n::tr!("Cannot insert a block here").into());
+        }
+        let mut template = make();
+        if template["type"] == "code_block"
+            && let Some(language) = query.and_then(fence_language).filter(|s| !s.is_empty())
+        {
+            template["attrs"]["language"] = json!(language);
         }
         let command = if let Some(expected) =
             query.or_else(|| (target.kind == "paragraph" && target.text.is_empty()).then_some(""))
@@ -319,12 +337,12 @@ impl BlockAction {
             BlockCommand::ApplyTemplate {
                 block: block.into(),
                 expected: expected.into(),
-                template: make(),
+                template,
             }
         } else {
             BlockCommand::Insert {
                 destination: BlockDestination::After(block.into()),
-                block: make(),
+                block: template,
             }
         };
         let result = replica.execute_block(note, command)?;
@@ -337,7 +355,7 @@ impl BlockAction {
         let root = blocks
             .iter()
             .find(|b| b.id == id)
-            .ok_or("Вставленный блок недоступен")?;
+            .ok_or(arx_i18n::tr!("Inserted block unavailable"))?;
         Ok(blocks
             .iter()
             .find(|b| b.editable_text && b.path.starts_with(&root.path))
@@ -381,6 +399,15 @@ impl Operation {
             );
         let id = || block.to_owned();
         match self {
+            Self::TableWidth(full)
+                if target.kind == "table"
+                    && target.raw["attrs"]["fullWidth"].as_bool().unwrap_or(false) != full =>
+            {
+                Some(BlockCommand::SetAttributes {
+                    block: id(),
+                    attrs: [("fullWidth".into(), json!(full))].into_iter().collect(),
+                })
+            }
             Self::HeadingLevel(level)
                 if target.kind == "heading"
                     && target.raw["attrs"]["level"].as_u64().unwrap_or(1) != u64::from(level) =>
@@ -446,6 +473,15 @@ impl Operation {
 mod tests {
     use super::*;
     use arx_core::runtime::Runtime;
+
+    #[test]
+    fn fenced_code_prefix_accepts_optional_language_and_leaves_prose_alone() {
+        assert_eq!(fence_language("```"), Some(""));
+        assert_eq!(fence_language("```c++"), Some("c++"));
+        for prose in ["```rust more", "```rust`", "before ```rust"] {
+            assert_eq!(fence_language(prose), None);
+        }
+    }
 
     #[test]
     fn slash_filters_plugin_templates_applies_one_edit_and_preserves_the_paragraph_id() -> Result<()>

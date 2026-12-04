@@ -11,6 +11,7 @@ budget = ["dep:arx-budget", "search"]
 search = ["dep:arx-query"]
 
 [dependencies]
+arx-i18n.workspace = true
 arx-core.workspace = true
 automerge = "0.12"
 arx-collaboration = { path = "../collaboration" }

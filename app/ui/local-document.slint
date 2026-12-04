@@ -44,13 +44,13 @@ export component LocalDocument inherits VerticalLayout {
                 touch: true;
                 glyph-only: true;
                 glyph-size: 24px;
-                label: @tr("К дереву документов");
+                label: @tr("Back to document tree");
                 glyph: @image-url("icons/arrow-left.svg");
                 selectable: false;
                 activated => { if root.show-properties { root.show-properties = false; } else { root.up(); } }
             }
             if root.file != "": SectionButton {
-                label: root.show-properties ? @tr("Свойства страницы") : root.document-title;
+                label: root.show-properties ? @tr("Page properties") : root.document-title;
                 label-size: Metrics.heading; label-weight: 600; label-alignment: left;
                 inset: 0px; touch: true; disclosure: true; selectable: false;
                 activated => { root.show-properties = !root.show-properties; }
@@ -70,18 +70,18 @@ export component LocalDocument inherits VerticalLayout {
                 overflow: elide;
             }
             if root.shared-available: UiButton {
-                text: @tr("Общие");
+                text: @tr("Shared");
                 touch: true;
                 clicked => { root.shared(); }
             }
             if !root.dirty && root.can-undo: SectionButton {
                 width: Metrics.touch; touch: true; glyph-only: true;
-                label: @tr("Отменить правку"); glyph: @image-url("icons/undo-2.svg");
+                label: @tr("Undo edit"); glyph: @image-url("icons/undo-2.svg");
                 selectable: false; activated => { root.undo(); }
             }
             if !root.dirty && root.can-redo: SectionButton {
                 width: Metrics.touch; touch: true; glyph-only: true;
-                label: @tr("Повторить правку"); glyph: @image-url("icons/redo-2.svg");
+                label: @tr("Redo edit"); glyph: @image-url("icons/redo-2.svg");
                 selectable: false; activated => { EditorControls.redo-file(root.file); }
             }
             if !root.show-properties && root.file != "" && (document.active-block != "" || (BlockSelectionControls.file == root.file && BlockSelectionControls.ids.length > 0)): BlockActions {
@@ -104,7 +104,7 @@ export component LocalDocument inherits VerticalLayout {
                 width: info.visible-width;
                 height: self.min-height;
                 SectionButton {
-                    touch: true; label: @tr("Навигация по заметке"); glyph: @image-url("icons/file-text.svg");
+                    touch: true; label: @tr("Note navigation"); glyph: @image-url("icons/file-text.svg");
                     label-alignment: left; selectable: false;
                     activated => { root.show-properties = false; NoteNavigator.open(root.file,"outline",""); }
                 }
@@ -144,19 +144,19 @@ export component LocalDocument inherits VerticalLayout {
             HorizontalLayout {
                 spacing: 8px;
                 UiButton {
-                    text: @tr("Отменить");
+                    text: @tr("Undo");
                     touch: true;
                     horizontal-stretch: 1;
                     enabled: root.can-undo;
                     clicked => { root.undo(); }
                 }
                 if root.can-redo: UiButton {
-                    text: @tr("Повторить");
+                    text: @tr("Redo");
                     touch: true;
                     clicked => { EditorControls.redo-file(root.file); }
                 }
                 UiButton {
-                    text: @tr("Сохранить");
+                    text: @tr("Save");
                     touch: true;
                     horizontal-stretch: 1;
                     primary: true;

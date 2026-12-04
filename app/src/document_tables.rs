@@ -9,11 +9,15 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     let pending = Rc::new(Cell::new(false));
     let measure = sizes.clone();
     let weak = ui.as_weak();
-    ctrl.on_measure(move |table, id, width, height| {
+    ctrl.on_measure(move |table, id, width, height, ideal| {
         if width <= 0. || height <= 0. {
             return;
         }
-        if measure.borrow_mut().insert((table, id), (width, height)) == Some((width, height)) {
+        if measure
+            .borrow_mut()
+            .insert((table, id), (width, height, ideal))
+            == Some((width, height, ideal))
+        {
             return;
         }
         if pending.replace(true) {
@@ -29,6 +33,53 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             }
         });
     });
+    let widths = sizes.clone();
+    ctrl.on_column_ends(
+        move |id, rows, columns, floor, available, step, stretch, _| {
+            let mut widths_by_column = vec![floor; columns.max(0) as usize];
+            let measured = widths.borrow();
+            for row in rows.iter() {
+                for cell in row.cells.iter() {
+                    let start = cell.column as usize;
+                    if let Some(span) =
+                        widths_by_column.get_mut(start..start + cell.colspan as usize)
+                        && !span.is_empty()
+                        && let Some((_, _, ideal)) = measured.get(&(id.clone(), cell.id))
+                    {
+                        let extra =
+                            ((ideal - span.iter().sum::<f32>()).max(0.) / span.len() as f32 / step)
+                                .ceil()
+                                * step;
+                        for width in span {
+                            *width += extra;
+                        }
+                    }
+                }
+            }
+            let natural = widths_by_column.iter().sum::<f32>();
+            let minimum = floor * columns as f32;
+            let target = if stretch {
+                available
+            } else {
+                available.min(natural)
+            }
+            .max(minimum);
+            let mut end = 0.;
+            model(
+                widths_by_column
+                    .into_iter()
+                    .map(|width| {
+                        end += if target < natural {
+                            floor + (width - floor) * (target - minimum) / (natural - minimum)
+                        } else {
+                            width + (target - natural) / columns as f32
+                        };
+                        end
+                    })
+                    .collect(),
+            )
+        },
+    );
     ctrl.on_layout(move |id, rows, floor, gap, _serial| {
         let mut heights = vec![floor; rows.row_count()];
         let sizes = sizes.borrow();
@@ -36,7 +87,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             for cell in row.cells.iter() {
                 let span = cell.rowspan.max(1) as usize;
                 if let Some(slice) = heights.get_mut(r..r + span)
-                    && let Some((_, needed)) = sizes.get(&(id.clone(), cell.id))
+                    && let Some((_, needed, _)) = sizes.get(&(id.clone(), cell.id))
                 {
                     let extra = (needed - slice.iter().sum::<f32>() - gap * (span - 1) as f32)
                         .max(0.)

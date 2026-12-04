@@ -5,17 +5,21 @@ pub(crate) fn source(r: &Replica, owner: &str, embed: &NoteBlock) -> Result<(Str
     let mut visited = BTreeSet::from([(owner.to_owned(), embed.id.clone())]);
     let mut attrs = embed.raw["attrs"].clone();
     loop {
-        let note = attrs["object"].as_str().ok_or("Выберите исходный блок")?;
-        let block = attrs["block"].as_str().ok_or("Выберите исходный блок")?;
+        let note = attrs["object"]
+            .as_str()
+            .ok_or(arx_i18n::tr!("Choose a source block"))?;
+        let block = attrs["block"]
+            .as_str()
+            .ok_or(arx_i18n::tr!("Choose a source block"))?;
         let note = r
             .resolve_block_owner(note, block)?
-            .ok_or("Исходный блок удалён")?;
+            .ok_or(arx_i18n::tr!("Source block deleted"))?;
         if !visited.insert((note.clone(), block.to_owned())) {
-            return Err("Циклическая ссылка на блок".into());
+            return Err(arx_i18n::tr!("Circular block reference").into());
         }
         let node = r
             .open_note_block(&note, block)?
-            .ok_or("Исходный блок удалён")?;
+            .ok_or(arx_i18n::tr!("Source block deleted"))?;
         if node.kind == "live_block" {
             attrs = node.raw["attrs"].clone();
             continue;
@@ -92,6 +96,7 @@ pub(crate) fn live_projection(
     if kind == "table" {
         let table = crate::structures::Structure::new(&contents.blocks).table(&id, &block)?;
         row.table_columns = table.table_columns;
+        row.table_full_width = table.table_full_width;
         row.table_rows = table.table_rows;
         if row.table_columns == 0 {
             row.live_kind = "preview".into();
@@ -130,7 +135,7 @@ fn live_node(r: &Replica, owner: &str, encoded: &str) -> Result<NoteBlock> {
     let id = editors::block_id(owner, encoded)?;
     Ok(r.open_note_block(owner, &id)?
         .filter(|b| b.kind == "live_block")
-        .ok_or("Связанный блок недоступен")?)
+        .ok_or(arx_i18n::tr!("Linked block unavailable"))?)
 }
 
 fn edit_source(
@@ -151,7 +156,7 @@ fn edit_source(
         if serde_json::to_string(&(&id, &node.id))? != expected
             || stamp.is_some_and(|v| revision(&node) != v)
         {
-            return Err("Исходный блок изменился. Повторите правку".into());
+            return Err(arx_i18n::tr!("Source block changed. Retry the edit").into());
         }
         apply(r, &id, node)?;
         Ok(id)
@@ -203,7 +208,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 None,
                 |r, id, block| {
                     if !block.editable_text || block.text != expected.as_str() {
-                        return Err("Исходный текст изменился. Повторите правку".into());
+                        return Err(arx_i18n::tr!("Source text changed. Retry the edit").into());
                     }
                     Ok(r.edit_text_block_by_id(id, &block.id, &value)?)
                 },
@@ -226,7 +231,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 Some(&stamp),
                 |r, id, table| {
                     if table.kind != "table" {
-                        return Err("Исходная таблица недоступна".into());
+                        return Err(arx_i18n::tr!("Source table unavailable").into());
                     }
                     r.edit_table_cells(
                         id,
@@ -267,13 +272,13 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         let child_id = editors::block_id(id, &child)?;
                         let target = r
                             .open_note_block(id, &child_id)?
-                            .ok_or("Ячейка или абзац удалены")?;
+                            .ok_or(arx_i18n::tr!("Cell or paragraph deleted"))?;
                         if !target.editable_text
                             || key != "text"
                             || !target.path.starts_with(&node.path)
                             || target.path.len() <= node.path.len()
                         {
-                            return Err("Исходный абзац недоступен".into());
+                            return Err(arx_i18n::tr!("Source paragraph unavailable").into());
                         }
                         r.edit_text_block_by_id(id, &child_id, &value)?;
                     } else if node.kind == "task_item" && key == "checked" {
@@ -292,7 +297,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     ) {
                         shared::edit_block(r, &expected, &key, &value, &views, style)?;
                     } else {
-                        return Err("Поле исходного блока недоступно".into());
+                        return Err(arx_i18n::tr!("Source block field unavailable").into());
                     }
                     Ok(())
                 },

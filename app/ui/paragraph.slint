@@ -127,7 +127,7 @@ export component NoteInput inherits UiInlineInput {
         return EditorControls.block-key(root.file, root.mark-end.block, action, root.mark-end.value, root.mark-start.offset, root.mark-end.offset);
     }
     selection-actions: root.paint-text-selection && !root.code && root.file != "" && root.anchor-offset != root.cursor-offset
-        ? [@tr("Полужирный"), @tr("Курсив"), @tr("Подчеркнуть"), @tr("Зачеркнуть"), @tr("Код"), @tr("Выделить цветом"), @tr("Ссылка…"), @tr("Формула LaTeX")] : [];
+        ? [@tr("Bold"), @tr("Italic"), @tr("Underline"), @tr("Strikethrough"), @tr("Code"), @tr("Highlight"), @tr("Link…"), @tr("LaTeX formula")] : [];
     selection-action(index) => { root.format(["strong", "em", "underline", "strike", "code", "highlight", "link", "inline_math"][index]); }
     link-popup := PopupWindow {
         x: max(0px, min(root.caret-point.x, root.width - self.width));
@@ -139,10 +139,10 @@ export component NoteInput inherits UiInlineInput {
         link-form := VerticalLayout {
             padding: Geometry.unit * 3;
             spacing: Geometry.unit * 2;
-            Text { text: @tr("Ссылка"); color: Theme.text; font-size: Metrics.ui; }
+            Text { text: @tr("Link"); color: Theme.text; font-size: Metrics.ui; }
             url := UiField {
                 model-text: root.link-value;
-                placeholder-text: @tr("Адрес, файл или файл#блок");
+                placeholder-text: @tr("URL, file or file#block");
                 edited(value) => { root.link-targets = EditorControls.link-targets(root.file,value); }
                 accepted(value) => {
                     let href = value != "" && root.link-targets.length > 0 ? root.link-targets[0].href : value;
@@ -158,14 +158,15 @@ export component NoteInput inherits UiInlineInput {
             HorizontalLayout {
                 alignment: end;
                 spacing: Geometry.unit;
-                UiButton { text: @tr("Отмена"); clicked => { link-popup.close(); } }
-                UiButton { text: @tr("Применить"); clicked => { if root.apply-mark("link:" + url.text) { link-popup.close(); } } }
+                UiButton { text: @tr("Cancel"); clicked => { link-popup.close(); } }
+                UiButton { text: @tr("Apply"); clicked => { if root.apply-mark("link:" + url.text) { link-popup.close(); } } }
             }
         }
         forward-focus: url;
     }
 
-    show-focus-ring: root.paint-text-selection && (SlashPicker.file == "" || SlashPicker.file != root.file || SlashPicker.block != root.active.block);
+    in property <bool> framed: root.table-owner != "";
+    show-focus-ring: root.framed && root.paint-text-selection && (SlashPicker.file == "" || SlashPicker.file != root.file || SlashPicker.block != root.active.block);
     single-line: false;
     in property <bool> body-leading;
     line-height-factor: root.body-leading ? Metrics.document-body-line / max(1px, natural.font-metrics.ascent - natural.font-metrics.descent) : 1;
@@ -411,7 +412,7 @@ export component ParagraphGroup inherits HorizontalLayout {
             width: max(0px, parent.width - 2 * self.x);
             height: max(0px, parent.height - 2 * self.y);
             opacity: passive.visible ? 0 : 1;
-            accessible-label: @tr("Абзацы заметки");
+            accessible-label: @tr("Note paragraphs");
             file: root.file;
             grouped: true;
             body-leading: true;

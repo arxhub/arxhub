@@ -13,7 +13,7 @@ const source = JSON.stringify(data, null, 2)
 assert.equal(Buffer.byteLength(source), 102400)
 
 async function measure(extension) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   const click = async (x, y) => { await page.mouse.click(x, y); await ready(page) }

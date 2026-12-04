@@ -30,10 +30,14 @@ pub fn read_zip<R: Read + Seek>(mut source: R) -> Result<ImportArchive<R>> {
     let members = member_count(&mut source)?;
     let mut archive = ZipArchive::new(source)?;
     if members != archive.len() || archive.offset() != 0 {
-        return Err(Error::invalid("duplicate ZIP names or a prefixed archive"));
+        return Err(Error::invalid(arx_i18n::tr!(
+            "duplicate ZIP names or a prefixed archive"
+        )));
     }
     if archive.has_overlapping_files()? {
-        return Err(Error::invalid("overlapping members in the SiYuan export"));
+        return Err(Error::invalid(arx_i18n::tr!(
+            "overlapping members in the SiYuan export"
+        )));
     }
     let mut drafts = Vec::new();
     let mut assets = Vec::new();
@@ -44,7 +48,7 @@ pub fn read_zip<R: Read + Seek>(mut source: R) -> Result<ImportArchive<R>> {
     for index in 0..archive.len() {
         let raw = archive.by_index_raw(index)?;
         let name = std::str::from_utf8(raw.name_raw())
-            .map_err(|_| Error::invalid("archive member name is not UTF-8"))?;
+            .map_err(|_| Error::invalid(arx_i18n::tr!("archive member name is not UTF-8")))?;
         let path = name.strip_suffix('/').unwrap_or(name);
         let mode = raw.unix_mode().unwrap_or(0) & 0o170000;
         if !valid_path(path)
@@ -54,9 +58,9 @@ pub fn read_zip<R: Read + Seek>(mut source: R) -> Result<ImportArchive<R>> {
             || !(matches!(mode, 0 | 0o100000 | 0o040000))
             || raw.encrypted()
         {
-            return Err(Error::invalid(format!(
-                "unsafe or duplicate archive member: {name:?}"
-            )));
+            return Err(Error::invalid(
+                arx_i18n::tr!("unsafe or duplicate archive member: {name:?}"; name),
+            ));
         }
         if raw.is_dir() {
             continue;
@@ -71,7 +75,7 @@ pub fn read_zip<R: Read + Seek>(mut source: R) -> Result<ImportArchive<R>> {
             report.asset_bytes = report
                 .asset_bytes
                 .checked_add(size)
-                .ok_or_else(|| Error::invalid("asset size overflow"))?;
+                .ok_or_else(|| Error::invalid(arx_i18n::tr!("asset size overflow")))?;
             let sha256 = stream(&mut archive.by_index(index)?, size, io::sink())?;
             let name = convert::safe_label(path.rsplit('/').next().unwrap_or("file"), 80);
             assets.push(ImportAsset {
@@ -120,7 +124,9 @@ pub fn read_zip<R: Read + Seek>(mut source: R) -> Result<ImportArchive<R>> {
         }
     }
     if drafts.is_empty() {
-        return Err(Error::invalid("ZIP contains no plaintext .sy documents"));
+        return Err(Error::invalid(arx_i18n::tr!(
+            "ZIP contains no plaintext .sy documents"
+        )));
     }
     convert::assign_paths(&mut drafts, notebooks);
     let notes = convert::build(drafts, &assets, &mut report)?;
@@ -153,36 +159,44 @@ fn member_count(source: &mut (impl Read + Seek)) -> Result<usize> {
             && record.starts_with(b"PK\x05\x06")
             && 22 + usize::from(u16::from_le_bytes([record[20], record[21]])) == record.len()
     }) else {
-        return Err(Error::invalid("missing ZIP directory record"));
+        return Err(Error::invalid(arx_i18n::tr!(
+            "missing ZIP directory record"
+        )));
     };
     let record = &tail[index..];
     let short = u16::from_le_bytes([record[10], record[11]]);
     let count = if short == u16::MAX || record[16..20] == [255; 4] {
         let position = (origin + index as u64)
             .checked_sub(20)
-            .ok_or_else(|| Error::invalid("missing ZIP64 locator"))?;
+            .ok_or_else(|| Error::invalid(arx_i18n::tr!("missing ZIP64 locator")))?;
         source.seek(SeekFrom::Start(position))?;
         let mut locator = [0; 20];
         source.read_exact(&mut locator)?;
         if !locator.starts_with(b"PK\x06\x07") {
-            return Err(Error::invalid("missing ZIP64 locator"));
+            return Err(Error::invalid(arx_i18n::tr!("missing ZIP64 locator")));
         }
         let offset = u64::from_le_bytes(locator[8..16].try_into().expect("fixed record"));
         if offset.checked_add(56).is_none_or(|end| end > position) {
-            return Err(Error::invalid("invalid ZIP64 directory offset"));
+            return Err(Error::invalid(arx_i18n::tr!(
+                "invalid ZIP64 directory offset"
+            )));
         }
         source.seek(SeekFrom::Start(offset))?;
         let mut directory = [0; 56];
         source.read_exact(&mut directory)?;
         if !directory.starts_with(b"PK\x06\x06") {
-            return Err(Error::invalid("missing ZIP64 directory record"));
+            return Err(Error::invalid(arx_i18n::tr!(
+                "missing ZIP64 directory record"
+            )));
         }
         u64::from_le_bytes(directory[32..40].try_into().expect("fixed record"))
     } else {
         u64::from(short)
     };
     if count > MAX_ENTRIES as u64 {
-        return Err(Error::invalid("too many entries in the SiYuan export"));
+        return Err(Error::invalid(arx_i18n::tr!(
+            "too many entries in the SiYuan export"
+        )));
     }
     Ok(count as usize)
 }
@@ -202,14 +216,16 @@ impl<R: Read + Seek> ImportArchive<R> {
             .iter()
             .find(|item| item.index == asset.index)
         else {
-            return Err(Error::invalid("asset does not belong to this archive"));
+            return Err(Error::invalid(arx_i18n::tr!(
+                "asset does not belong to this archive"
+            )));
         };
         if expected.source_path != asset.source_path
             || expected.sha256 != asset.sha256
             || expected.path != asset.path
             || expected.size != asset.size
         {
-            return Err(Error::invalid("asset metadata changed"));
+            return Err(Error::invalid(arx_i18n::tr!("asset metadata changed")));
         }
         Ok(VerifiedAsset {
             entry: self.archive.by_index(asset.index)?,
@@ -239,17 +255,16 @@ impl<R: Read> Read for VerifiedAsset<R> {
                 .unwrap_or(usize::MAX),
         );
         let read = self.entry.read(&mut output[..bound])?;
-        self.remaining = self
-            .remaining
-            .checked_sub(read as u64)
-            .ok_or_else(|| io::Error::other("asset expands beyond its declared length"))?;
+        self.remaining = self.remaining.checked_sub(read as u64).ok_or_else(|| {
+            io::Error::other(arx_i18n::tr!("asset expands beyond its declared length"))
+        })?;
         if read == 0
             && (self.remaining != 0
                 || format!("{:x}", self.digest.clone().finalize()) != self.expected)
         {
-            return Err(io::Error::other(
-                "asset length or digest changed after planning",
-            ));
+            return Err(io::Error::other(arx_i18n::tr!(
+                "asset length or digest changed after planning"
+            )));
         }
         self.digest.update(&output[..read]);
         Ok(read)
@@ -260,7 +275,11 @@ fn add_budget(current: u64, next: u64, max: u64, name: &str) -> Result<u64> {
     current
         .checked_add(next)
         .filter(|total| *total <= max)
-        .ok_or_else(|| Error::invalid(format!("{name} exceeds the import limit of {max} bytes")))
+        .ok_or_else(|| {
+            Error::invalid(
+                arx_i18n::tr!("{name} exceeds the import limit of {max} bytes"; name, max),
+            )
+        })
 }
 
 pub(crate) fn valid_path(path: &str) -> bool {
@@ -284,13 +303,17 @@ fn stream(input: &mut impl Read, expected: u64, mut output: impl Write) -> Resul
         }
         total += read as u64;
         if total > expected {
-            return Err(Error::invalid("member expands beyond its declared length"));
+            return Err(Error::invalid(arx_i18n::tr!(
+                "member expands beyond its declared length"
+            )));
         }
         hash.update(&bytes[..read]);
         output.write_all(&bytes[..read])?;
     }
     if total != expected {
-        return Err(Error::invalid("member ended before its declared length"));
+        return Err(Error::invalid(arx_i18n::tr!(
+            "member ended before its declared length"
+        )));
     }
     Ok(format!("{:x}", hash.finalize()))
 }

@@ -7,7 +7,8 @@ export global TableControls {
     in-out property <CellTarget> anchor;
     in-out property <CellTarget> tip;
     in-out property <int> serial;
-    callback measure(string, string, length, length);
+    callback measure(string, string, length, length, length);
+    pure callback column-ends(string, [NoteTableRow], int, length, length, length, bool, int) -> [length];
     pure callback layout(string,[NoteTableRow], length, length, int) -> [TableBand];
     callback bounds(string, CellTarget, length, length, length, length, length);
     callback hit(string, length, length) -> CellTarget;

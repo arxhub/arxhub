@@ -43,7 +43,7 @@ fn parse_tsv(text: &str) -> Result<Vec<Vec<Value>>> {
             continue;
         }
         if after_quote && !matches!(c, '\t' | '\r' | '\n') {
-            return Err("Некорректное поле TSV".into());
+            return Err(arx_i18n::tr!("Invalid TSV field").into());
         }
         match c {
             '"' if field.is_empty() && !after_quote => quoted = true,
@@ -68,7 +68,7 @@ fn parse_tsv(text: &str) -> Result<Vec<Vec<Value>>> {
         }
     }
     if quoted {
-        return Err("Незакрытые кавычки в TSV".into());
+        return Err(arx_i18n::tr!("Unclosed quote in TSV").into());
     }
     cells.push(value(&field));
     rows.push(cells);
@@ -120,7 +120,9 @@ impl CellFragment {
         {
             let f: Self = serde_json::from_slice(&STANDARD.decode(encoded)?)?;
             if f.space != space && f.cells.iter().flatten().any(has_reference) {
-                return Err("Этот диапазон ссылается на объекты другого хранилища".into());
+                return Err(
+                    arx_i18n::tr!("This range references objects from another vault").into(),
+                );
             }
             return Ok(f);
         }
@@ -135,7 +137,9 @@ impl CellFragment {
 
 fn table(r: &Replica, owner: &str, handle: &str) -> Result<(String, arx_collaboration::NoteBlock)> {
     let raw = editors::block_id(owner, handle)?;
-    let table = r.open_note_block(owner, &raw)?.ok_or("Таблица удалена")?;
+    let table = r
+        .open_note_block(owner, &raw)?
+        .ok_or(arx_i18n::tr!("Table deleted"))?;
     if table.kind == "live_block" {
         return note_navigation::source(r, owner, &table);
     }
@@ -207,7 +211,7 @@ pub(super) fn execute(
                 || ctrl.get_tip().id != b.id
                 || ctrl.get_tip().table != a.table
             {
-                return Err("За время работы с буфером обмена диапазон изменился".into());
+                return Err(arx_i18n::tr!("Range changed during clipboard operation").into());
             }
             let (space, owner) = address(&file);
             let f = if cut {
@@ -224,7 +228,7 @@ pub(super) fn execute(
             s.change_replica(space, |r| {
                 let (now_note, now) = table(r, owner, &a.table)?;
                 if now_note != note || now.id != snapshot.id || now.raw != snapshot.raw {
-                    return Err("За время работы с буфером обмена таблица изменилась".into());
+                    return Err(arx_i18n::tr!("Table changed during clipboard operation").into());
                 }
                 Ok(r.paste_table_cells(
                     &note,

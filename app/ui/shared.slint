@@ -50,12 +50,12 @@ export component SharedView inherits Rectangle {
                 spacing: 8px;
 
                 UiButton {
-                    text: @tr("Назад");
+                    text: @tr("Back");
                     touch: root.touch;
                     clicked => { root.back(); }
                 }
                 Text {
-                    text: @tr("Общие документы");
+                    text: @tr("Shared documents");
                     color: Theme.text;
                     font-size: root.touch ? Metrics.body : Metrics.ui;
                     font-weight: 600;
@@ -64,13 +64,13 @@ export component SharedView inherits Rectangle {
                     horizontal-stretch: 1;
                 }
                 if root.connected && !root.show-changes && !root.show-attachments: UiToggle {
-                    text: @tr("Таблицы");
+                    text: @tr("Spreadsheets");
                     touch: root.touch;
                     checked: root.sheets-enabled;
                     toggled => { root.toggle-sheets(); }
                 }
                 if root.connected: UiButton {
-                    text: root.show-changes ? @tr("Документ") : @tr("Изменения");
+                    text: root.show-changes ? @tr("Document") : @tr("Changes");
                     touch: root.touch;
                     clicked => {
                         root.show-attachments = false;
@@ -89,22 +89,22 @@ export component SharedView inherits Rectangle {
                 spacing: 12px;
 
                 Text {
-                    text: @tr("Вставьте профиль участника");
+                    text: @tr("Paste a participant profile");
                     color: Theme.text;
                     font-size: Metrics.body;
                     wrap: word-wrap;
                 }
                 profile := UiEditor {
-                    accessible-label: @tr("Профиль участника");
+                    accessible-label: @tr("Participant profile");
                     touch: root.touch;
                 }
                 cache := UiToggle {
                     visible: root.cache-optional;
-                    text: @tr("Хранить изменения на этом устройстве");
+                    text: @tr("Keep changes on this device");
                     touch: root.touch;
                 }
                 UiButton {
-                    text: @tr("Подключить");
+                    text: @tr("Connect");
                     touch: root.touch;
                     primary: true;
                     enabled: profile.text != "";
@@ -142,7 +142,7 @@ export component SharedView inherits Rectangle {
                 padding: 16px;
                 spacing: 8px;
 
-                if root.changes.length == 0: UiStatus { text: @tr("Пока нет изменений"); }
+                if root.changes.length == 0: UiStatus { text: @tr("No changes yet"); }
                 for event in root.changes: UiCard {
                     VerticalLayout {
                         padding: 12px;
@@ -169,13 +169,13 @@ export component SharedView inherits Rectangle {
                 spacing: 8px;
                 UiStatus {
                     text: root.show-attachments
-                        ? (root.attachment-status != "" ? root.attachment-status : @tr("Вложений на устройстве: {} из {}", root.attachment-local, root.attachments.length))
+                        ? (root.attachment-status != "" ? root.attachment-status : @tr("Local attachments: {} of {}", root.attachment-local, root.attachments.length))
                         : root.status;
                     wrap: word-wrap;
                     horizontal-stretch: 1;
                 }
                 if root.connected && root.attachments.length > 0: UiButton {
-                    text: root.show-attachments ? @tr("Документ") : @tr("Вложения");
+                    text: root.show-attachments ? @tr("Document") : @tr("Attachments");
                     touch: root.touch;
                     clicked => {
                         root.show-changes = false;
@@ -183,7 +183,7 @@ export component SharedView inherits Rectangle {
                     }
                 }
                 if root.connected && !root.show-changes && !root.show-attachments: UiButton {
-                    text: @tr("Отменить");
+                    text: @tr("Undo");
                     touch: root.touch;
                     enabled: root.can-undo;
                     clicked => { root.undo(); }

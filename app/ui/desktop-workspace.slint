@@ -5,7 +5,7 @@ import { Geometry, Metrics, Theme, UiRowIcon, UiScroll, UiStatus } from "@uikit"
 import { BlockRow, FieldRow } from "block-model.slint";
 import { PageProperties } from "page-properties.slint";
 import { DocumentView } from "document.slint";
-import { DesktopNavigation, NavigationDivider, SectionButton } from "shell.slint";
+import { DesktopNavigation, NavigationDivider, FileTabButton, SectionButton } from "shell.slint";
 import { WorkbookView } from "workbook.slint";
 
 import { FileView, FileEntry, PanelGroup, VaultPanel, VaultTreeRow } from "vault-model.slint";
@@ -28,7 +28,7 @@ component FileTree inherits Rectangle {
 
             HorizontalLayout {
                 SectionButton {
-                    label: @tr("Рабочая папка");
+                    label: @tr("Working folder");
                     border-radius: 0px;
                     selectable: false;
                     inset: 32px;
@@ -46,7 +46,7 @@ component FileTree inherits Rectangle {
                 }
                 if root.shared-available: SectionButton {
                     width: Metrics.strip;
-                    label: @tr("Общие документы");
+                    label: @tr("Shared documents");
                     glyph-only: true;
                     glyph: @image-url("icons/folders.svg");
                     tooltip: true;
@@ -101,15 +101,15 @@ component FileTabs inherits Rectangle {
     HorizontalLayout {
         for entry in root.group.tabs: tab := Rectangle {
             min-width: 64px;
-            preferred-width: 148px;
-            max-width: 156px;
+            preferred-width: entry.ambiguous ? 256px : 148px;
+            max-width: entry.ambiguous ? 320px : 156px;
             horizontal-stretch: 1;
             private property <bool> active: root.focused && entry.id == root.group.current.id;
             background: self.active ? Theme.selected : transparent;
 
             HorizontalLayout {
-                SectionButton {
-                    label: entry.label;
+                FileTabButton {
+                    entry: entry;
                     tooltip: true;
                     inset: 8px;
                     glyph-size: 14px;
@@ -120,7 +120,7 @@ component FileTabs inherits Rectangle {
                 }
                 SectionButton {
                     width: 24px;
-                    label: @tr("Закрыть {}", entry.label);
+                    label: @tr("Close {}", entry.label);
                     glyph-only: true;
                     glyph-size: 14px;
                     glyph: @image-url("icons/x.svg");
@@ -136,19 +136,19 @@ component FileTabs inherits Rectangle {
                 width: 80px;
                 inset: 4px;
                 label-alignment: center;
-                label: mode ? @tr("Визуально") : @tr("Исходник");
+                label: mode ? @tr("Visual") : @tr("Source");
                 current: mode == root.visual;
                 activated => { EditorControls.set-visual(root.group.current.id, mode); }
             }
         }
         if root.group.current.id != "" && root.group.current.view == FileView.note: SectionButton {
             width: Metrics.control; glyph-only: true; glyph: @image-url("icons/file-text.svg");
-            label: @tr("Навигация по заметке"); tooltip: true; selectable: false;
+            label: @tr("Note navigation"); tooltip: true; selectable: false;
             activated => { NoteNavigator.open(root.group.current.id,"outline",""); }
         }
         if root.can-redo: SectionButton {
             width: Metrics.control;
-            label: KeyRouter.hint(@tr("Повторить правку"),root.history-layer + ".redo",HotkeyControls.revision);
+            label: KeyRouter.hint(@tr("Redo edit"),root.history-layer + ".redo",HotkeyControls.revision);
             glyph-only: true;
             glyph: @image-url("icons/redo-2.svg");
             tooltip: true;
@@ -157,7 +157,7 @@ component FileTabs inherits Rectangle {
         }
         SectionButton {
             width: Metrics.control;
-            label: KeyRouter.hint(@tr("Отменить правку в {}",root.group.current.label),root.history-layer + ".undo",HotkeyControls.revision);
+            label: KeyRouter.hint(@tr("Undo edit in {}",root.group.current.label),root.history-layer + ".undo",HotkeyControls.revision);
             glyph-only: true;
             glyph: @image-url("icons/undo-2.svg");
             tooltip: true;
@@ -167,7 +167,7 @@ component FileTabs inherits Rectangle {
         }
         SectionButton {
             width: Metrics.strip;
-            label: @tr("Разделить вправо");
+            label: @tr("Split right");
             glyph-only: true;
             glyph: @image-url("icons/columns-2.svg");
             tooltip: true;
@@ -237,7 +237,7 @@ component WorkspacePane inherits HorizontalLayout {
                 edit-cell(key, value) => { root.edit-cell(root.panel.current.id, key, value); }
             }
             if root.panel.current.id != "" && root.panel.current.view == FileView.unavailable: UiStatus {
-                text: @tr("Представление файла недоступно");
+                text: @tr("File view unavailable");
                 horizontal-alignment: center;
                 wrap: word-wrap;
             }
@@ -353,17 +353,17 @@ export component DesktopFileDetails inherits Rectangle {
             padding: Geometry.xs-half;
             spacing: Geometry.unit;
             alignment: start;
-            Text { text: @tr("Сведения о файле"); color: Theme.text; font-size: Metrics.ui; font-weight: 600; }
+            Text { text: @tr("File details"); color: Theme.text; font-size: Metrics.ui; font-weight: 600; }
             Rectangle { height: Geometry.unit * 2; }
-            UiStatus { text: @tr("Путь"); }
+            UiStatus { text: @tr("Path"); }
             Text { text: root.file.path == "" ? root.file.label : root.file.path; color: Theme.text; font-size: Metrics.ui; wrap: char-wrap; }
             Rectangle { height: Geometry.unit * 2; }
-            UiStatus { text: @tr("Тип"); }
+            UiStatus { text: @tr("Type"); }
             Text {
-                text: root.file.view == FileView.note ? @tr("Заметка ArxCompose")
-                    : root.file.view == FileView.workbook ? @tr("Таблица")
+                text: root.file.view == FileView.note ? @tr("ArxCompose note")
+                    : root.file.view == FileView.workbook ? @tr("Table")
                     : root.file.view == FileView.markdown ? "Markdown"
-                    : root.file.view == FileView.text ? @tr("Текст") : @tr("Файл");
+                    : root.file.view == FileView.text ? @tr("Text") : @tr("File");
                 color: Theme.text;
                 font-size: Metrics.ui;
             }
@@ -375,15 +375,37 @@ export component DesktopFileDetails inherits Rectangle {
     }
 }
 
+component WindowButton inherits SectionButton {
+    width: Metrics.strip;
+    height: Metrics.strip;
+    border-radius: 0px;
+    glyph-only: true;
+    selectable: false;
+    tooltip: true;
+}
+
 export component DesktopTitleBar inherits Rectangle {
     in property <FileEntry> file;
     in property <bool> tree-collapsed;
     in property <bool> dirty;
+    in property <bool> window-controls;
+    in property <bool> documents: true;
+    in-out property <bool> maximized;
+    callback minimize();
+    callback close-window();
     callback save();
     callback toggle-tree();
+    y: 0px;
     height: Metrics.strip;
     background: Theme.frame;
 
+    private property <length> controls-start: root.width - (root.window-controls ? 3 * Metrics.strip : 0px);
+    if root.window-controls: WindowMoveArea {
+        x: 0px;
+        width: root.controls-start;
+        height: parent.height;
+        TouchArea { double-clicked => { root.maximized = !root.maximized; } }
+    }
     mark := Rectangle {
         x: 0px;
         width: root.height;
@@ -398,29 +420,32 @@ export component DesktopTitleBar inherits Rectangle {
     }
     tree := SectionButton {
         x: mark.width;
-        width: min(root.width / 3, name.preferred-width + 2 * self.inset);
+        visible: root.documents;
+        width: max(0px, min(root.width / 3, name.preferred-width + 2 * self.inset,
+            save-all.visible ? save-all.x - self.x : root.controls-start - self.x));
         height: parent.height;
-        label: root.file.vault-name == "" ? @tr("Хранилища") : root.file.vault-name;
-        a11y-label: root.tree-collapsed ? @tr("Показать дерево файлов") : @tr("Скрыть дерево файлов");
+        label: root.file.vault-name == "" ? @tr("Vaults") : root.file.vault-name;
+        a11y-label: root.tree-collapsed ? @tr("Show file tree") : @tr("Hide file tree");
         selectable: false;
         tooltip: true;
         activated => { root.toggle-tree(); }
         name := Text { visible: false; text: tree.label; font-size: Metrics.ui; }
     }
     UiStatus {
-        x: max(tree.x + tree.width, root.width - save-all.x);
+        x: max(root.documents ? tree.x + tree.width : mark.width,
+            root.width - (save-all.visible || !root.window-controls ? save-all.x : root.controls-start));
         width: max(0px, root.width - 2 * self.x);
-        text: root.file.title;
+        text: root.documents ? root.file.title : "ArxHub";
         horizontal-alignment: center;
         overflow: elide;
     }
     save-all := SectionButton {
-        visible: root.dirty;
-        x: root.width - Metrics.strip - self.width;
+        visible: root.documents && root.dirty;
+        x: root.controls-start - (root.window-controls ? Geometry.unit : Metrics.strip) - self.width;
         y: (root.height - self.height) / 2;
         width: save-measure.preferred-width + 2 * self.inset;
         height: Metrics.control;
-        label: @tr("Сохранить всё");
+        label: @tr("Save all");
         label-size: Metrics.meta;
         label-weight: 600;
         label-alignment: center;
@@ -431,6 +456,26 @@ export component DesktopTitleBar inherits Rectangle {
             text: parent.label;
             font-size: parent.label-size;
             font-weight: parent.label-weight;
+        }
+    }
+    if root.window-controls: HorizontalLayout {
+        x: root.controls-start;
+        width: parent.width - self.x;
+        height: parent.height;
+        WindowButton {
+            label: @tr("Minimize window");
+            glyph: @image-url("icons/minus.svg");
+            activated => { root.minimize(); }
+        }
+        WindowButton {
+            label: root.maximized ? @tr("Restore window") : @tr("Maximize window");
+            glyph: root.maximized ? @image-url("icons/restore-window.svg") : @image-url("icons/maximize-window.svg");
+            activated => { root.maximized = !root.maximized; }
+        }
+        WindowButton {
+            label: @tr("Close window");
+            glyph: @image-url("icons/x.svg");
+            activated => { root.close-window(); }
         }
     }
 }

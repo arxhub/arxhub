@@ -8,12 +8,12 @@ const output = suppliedOutput ?? (await mkdtemp('/tmp/arx-table-cells-'))
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
   await ready(page)
-  await copyAt(page, 420, 176)
+  await copyAt(page, 420, 193)
   await page.keyboard.insertText('/таб')
   await ready(page)
   await page.keyboard.press('Enter')
@@ -29,7 +29,7 @@ try {
   }
   await page.mouse.move(368, 184)
   await page.mouse.down()
-  await page.mouse.move(723, 218, { steps: 20 })
+  await page.mouse.move(492, 225, { steps: 20 })
   await page.mouse.up()
   await ready(page)
   const copy = (target = page) =>
@@ -41,7 +41,7 @@ try {
   // The range first covers one column. Select All expands it to the whole table.
   await page.mouse.move(368, 184)
   await page.mouse.down()
-  await page.mouse.move(458, 218, { steps: 12 })
+  await page.mouse.move(386, 225, { steps: 12 })
   await page.mouse.up()
   await ready(page)
   await expect.poll(() => copy()).toBe('Маршрут\nДо маяка')
@@ -63,7 +63,7 @@ try {
   await expect.poll(() => copy()).toBe(complete)
   await page.screenshot({ path: join(output, 'table-selection.png') })
   await expect.poll(() => copy()).toBe('Маршрут\tРасстояние\nДо маяка\t7 км')
-  await page.mouse.click(958, 216)
+  await page.mouse.click(521, 227)
   await ready(page)
   await page.screenshot({ path: join(output, 'table-menu.png') })
   // A freshly opened native Slint menu has no active item.
@@ -100,7 +100,7 @@ try {
   await page.reload()
   await ready(page)
   assert.deepEqual(await rows(), restored)
-  const phone = await browser.newPage({
+  const phone = await browser.newPage({locale: 'ru-RU',
     ...devices['Pixel 7'],
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
@@ -116,14 +116,14 @@ try {
   }
   await tap(118, 136)
   await tap(58, 103)
-  await tap(169, 105)
+  await tap(88, 105)
   await phone.screenshot({ path: join(output, 'table-touch-menu.png') })
-  await tap(230, 407)
-  await tap(227, 151)
+  await tap(165, 407)
+  await tap(145, 151)
   await phone.screenshot({ path: join(output, 'table-touch-selection.png') })
   await expect.poll(() => copy(phone)).toBe('Маршрут\tРасстояние\nДо маяка\t7 км')
-  await tap(349, 156)
-  await tap(245, 616)
+  await tap(184, 156)
+  await tap(165, 616)
   await expect.poll(() => phone.evaluate(() => navigator.clipboard.readText())).toBe('Маршрут\tРасстояние\nДо маяка\t7 км')
   assert.deepEqual(errors, [])
   console.log(

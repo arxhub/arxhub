@@ -24,13 +24,14 @@ pub struct LocalVault {
     pub assets: BTreeMap<String, String>,
     version: Option<[u8; 32]>,
     pub dirty: bool,
+    pub dirty_objects: std::collections::BTreeSet<String>,
 }
 
 impl LocalVault {
     pub fn new(name: &str, formats: FormatRegistry) -> Result<Self> {
         let name = name.trim();
         if name.is_empty() {
-            return Err("Введите имя хранилища".into());
+            return Err(arx_i18n::tr!("Enter a vault name").into());
         }
         Ok(Self {
             space: SpaceId::generate(Identity::generate()?.member())?,
@@ -39,6 +40,7 @@ impl LocalVault {
             assets: BTreeMap::new(),
             version: None,
             dirty: true,
+            dirty_objects: Default::default(),
         })
     }
 
@@ -59,10 +61,12 @@ impl LocalVault {
                 .values()
                 .any(|digest| digest.len() != 64 || !digest.bytes().all(|c| c.is_ascii_hexdigit()))
             {
-                return Err("Недопустимый адрес вложения".into());
+                return Err(arx_i18n::tr!("Invalid attachment address").into());
             }
             if key != format!("{PREFIX}{id}") {
-                return Err("Идентификатор хранилища не совпадает с записью устройства".into());
+                return Err(
+                    arx_i18n::tr!("Vault identifier does not match the device record").into(),
+                );
             }
             vaults.insert(
                 id,
@@ -76,6 +80,7 @@ impl LocalVault {
                     assets: record.assets,
                     version: Some(Sha256::digest(bytes).into()),
                     dirty: false,
+                    dirty_objects: Default::default(),
                 },
             );
         }
@@ -108,10 +113,11 @@ impl LocalVault {
         };
         let current = read(store, &key)?.map(|current| <[u8; 32]>::from(Sha256::digest(current)));
         if current != self.version {
-            return Err("Хранилище изменено другим окном. Откройте его заново.".into());
+            return Err(arx_i18n::tr!("Vault changed in another window. Reopen it.").into());
         }
         write(store, &key, &bytes)?;
         self.version = Some(Sha256::digest(bytes).into());
+        self.dirty_objects.clear();
         self.dirty = false;
         Ok(())
     }
@@ -154,11 +160,11 @@ fn keys(store: &Store) -> Result<Vec<String>> {
     let mut keys = vec![];
     for i in 0..storage
         .length()
-        .map_err(|_| "Хранилище браузера недоступно")?
+        .map_err(|_| arx_i18n::tr!("Browser storage unavailable"))?
     {
         if let Some(key) = storage
             .key(i)
-            .map_err(|_| "Не удалось получить имя записи")?
+            .map_err(|_| arx_i18n::tr!("Could not get record name"))?
             && key.starts_with(PREFIX)
         {
             keys.push(key);
@@ -171,7 +177,7 @@ fn read(store: &Store, key: &str) -> Result<Option<Vec<u8>>> {
     Ok(store
         .browser()?
         .get_item(key)
-        .map_err(|_| "Не удалось открыть хранилище")?
+        .map_err(|_| arx_i18n::tr!("Could not open vault"))?
         .map(String::into_bytes))
 }
 #[cfg(target_arch = "wasm32")]
@@ -179,7 +185,7 @@ fn write(store: &Store, key: &str, bytes: &[u8]) -> Result<()> {
     store
         .browser()?
         .set_item(key, std::str::from_utf8(bytes)?)
-        .map_err(|_| "Не удалось записать хранилище. Проверьте свободное место.".into())
+        .map_err(|_| arx_i18n::tr!("Could not write vault. Check free space.").into())
 }
 
 impl LocalVault {
@@ -195,6 +201,7 @@ impl LocalVault {
             assets: self.assets.clone(),
             version: self.version,
             dirty: true,
+            dirty_objects: Default::default(),
         };
         let report = plan.apply(&mut next.replica)?;
         for asset in &plan.assets {
@@ -204,6 +211,7 @@ impl LocalVault {
         self.replica.merge(&mut next.replica)?;
         self.assets = next.assets;
         self.version = next.version;
+        self.dirty_objects.clear();
         self.dirty = false;
         Ok(report)
     }

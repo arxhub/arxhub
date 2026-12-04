@@ -11,11 +11,11 @@ struct Grid {
 impl Grid {
     fn new(tree: &Tree, table: &str) -> Result<Self> {
         if tree.kind(table)? != "table" {
-            return Err(Error::invalid("Таблица не найдена"));
+            return Err(Error::invalid(arx_i18n::tr!("Table not found")));
         }
         let rows = tree
             .children(table)?
-            .ok_or_else(|| Error::invalid("Строки таблицы недоступны"))?
+            .ok_or_else(|| Error::invalid(arx_i18n::tr!("Table rows unavailable")))?
             .into_iter()
             .map(str::to_owned)
             .collect();
@@ -28,7 +28,7 @@ impl Grid {
         for row in &grid.rows {
             let ids = tree
                 .children(row)?
-                .ok_or_else(|| Error::invalid("Ячейки недоступны"))?;
+                .ok_or_else(|| Error::invalid(arx_i18n::tr!("Cells unavailable")))?;
             let bodies = ids
                 .iter()
                 .map(|id| Ok(tree.live(id)?.body.raw.clone()))
@@ -60,9 +60,9 @@ impl Grid {
                     columns: 1,
                 });
                 if c < a.column {
-                    return Err(Error::invalid(
-                        "Сначала разделите пересекающую границу ячейку",
-                    ));
+                    return Err(Error::invalid(arx_i18n::tr!(
+                        "Split the cell crossing this boundary first"
+                    )));
                 }
                 a.rows = r - a.row + 1;
                 a.columns = a.columns.max(c - a.column + 1);
@@ -73,9 +73,9 @@ impl Grid {
             .iter()
             .any(|(id, a)| a.rows * a.columns != counts[id.as_str()])
         {
-            return Err(Error::invalid(
-                "Сначала разделите пересекающую границу ячейку",
-            ));
+            return Err(Error::invalid(arx_i18n::tr!(
+                "Split the cell crossing this boundary first"
+            )));
         }
         Ok(areas)
     }
@@ -141,7 +141,7 @@ impl Grid {
                 } else {
                     (r + 1 < h).then_some(r + 1)
                 }
-                .ok_or_else(|| Error::invalid("Строка у края таблицы"))?;
+                .ok_or_else(|| Error::invalid(arx_i18n::tr!("Row is at the table edge")))?;
                 self.rows.swap(r, to);
                 self.cells.swap(r, to);
             }
@@ -151,7 +151,7 @@ impl Grid {
                 } else {
                     (c + 1 < w).then_some(c + 1)
                 }
-                .ok_or_else(|| Error::invalid("Столбец у края таблицы"))?;
+                .ok_or_else(|| Error::invalid(arx_i18n::tr!("Column is at the table edge")))?;
                 for row in &mut self.cells {
                     row.swap(c, to);
                 }
@@ -182,7 +182,9 @@ impl Grid {
                             || area.row + area.rows > bottom
                             || area.column + area.columns > right
                         {
-                            return Err(Error::invalid("Выделите объединённую ячейку целиком"));
+                            return Err(Error::invalid(arx_i18n::tr!(
+                                "Select the entire merged cell"
+                            )));
                         }
                         if id != &first && !removed.contains(id) {
                             removed.push(id.clone());
@@ -191,11 +193,15 @@ impl Grid {
                     }
                 }
                 if removed.is_empty() {
-                    return Err(Error::invalid("Выберите несколько ячеек"));
+                    return Err(Error::invalid(arx_i18n::tr!("Select several cells")));
                 }
                 return Ok(removed);
             }
-            _ => return Err(Error::invalid("Операция недоступна для выбранной ячейки")),
+            _ => {
+                return Err(Error::invalid(arx_i18n::tr!(
+                    "Operation unavailable for this cell"
+                )));
+            }
         }
         Ok(vec![])
     }
@@ -220,7 +226,7 @@ impl Replica {
                 before
                     .get(id)
                     .copied()
-                    .ok_or_else(|| Error::invalid("Ячейка уже изменилась"))
+                    .ok_or_else(|| Error::invalid(arx_i18n::tr!("Cell has changed")))
             };
             let a = cell(anchor)?;
             let b = cell(tip)?;
@@ -233,7 +239,7 @@ impl Replica {
                 for id in removed {
                     for child in tree
                         .children(&id)?
-                        .ok_or_else(|| Error::invalid("Неподдерживаемое содержимое ячейки"))?
+                        .ok_or_else(|| Error::invalid(arx_i18n::tr!("Unsupported cell contents")))?
                     {
                         r.place(&entry, child, Some(&pos), changes)?;
                         pos.rank = Rank::between(Some(&pos.rank), None);
@@ -341,7 +347,7 @@ impl Grid {
         let get = |id: &str| {
             areas
                 .get(id)
-                .ok_or_else(|| Error::invalid("Ячейка уже изменилась"))
+                .ok_or_else(|| Error::invalid(arx_i18n::tr!("Cell has changed")))
         };
         let a = get(anchor)?;
         let b = get(tip)?;
@@ -387,7 +393,9 @@ impl Replica {
                     || pos.row + pos.rows > a.row + a.rows
                     || pos.column + pos.columns > a.column + a.columns
                 {
-                    return Err(Error::invalid("Выделите объединённую ячейку целиком"));
+                    return Err(Error::invalid(arx_i18n::tr!(
+                        "Select the entire merged cell"
+                    )));
                 }
                 cells.push(if (pos.row, pos.column) == (row, col) {
                     identified[id].clone()
@@ -418,9 +426,9 @@ impl Replica {
             let height = cells.len();
             let width = cells.first().map_or(0, Vec::len);
             if width == 0 || cells.iter().any(|row| row.len() != width) {
-                return Err(Error::invalid(
-                    "Буфер обмена не содержит прямоугольный диапазон",
-                ));
+                return Err(Error::invalid(arx_i18n::tr!(
+                    "Clipboard does not contain a rectangular range"
+                )));
             }
             let fill = (height, width) == (1, 1);
             if !fill && anchor == tip {
@@ -431,9 +439,9 @@ impl Replica {
                 || area.row + area.rows > grid.rows.len()
                 || area.column + area.columns > grid.cells[0].len()
             {
-                return Err(Error::invalid(
-                    "Размер фрагмента не подходит к диапазону таблицы",
-                ));
+                return Err(Error::invalid(arx_i18n::tr!(
+                    "Fragment size does not match the table range"
+                )));
             }
             let areas = grid.areas()?;
             let mut dests = Vec::new();
@@ -449,24 +457,26 @@ impl Replica {
                         || pos.row + pos.rows > area.row + area.rows
                         || pos.column + pos.columns > area.column + area.columns
                     {
-                        return Err(Error::invalid("Выделите объединённую ячейку целиком"));
+                        return Err(Error::invalid(arx_i18n::tr!(
+                            "Select the entire merged cell"
+                        )));
                     }
                     let value = if fill { &cells[0][0] } else { &cells[dy][dx] };
                     if (row, col) != (pos.row, pos.column) {
                         if !fill && !value.is_null() {
-                            return Err(Error::invalid(
-                                "Разделите объединённую ячейку для вставки нескольких значений",
-                            ));
+                            return Err(Error::invalid(arx_i18n::tr!(
+                                "Split merged cells to paste multiple values"
+                            )));
                         }
                         continue;
                     }
                     if !value.is_null()
                         && !matches!(value["type"].as_str(), Some("table_cell" | "table_header"))
                     {
-                        return Err(Error::invalid("Повреждён фрагмент ячеек"));
+                        return Err(Error::invalid(arx_i18n::tr!("Corrupt cell fragment")));
                     }
                     if value.get("content").is_some_and(|c| !c.is_array()) {
-                        return Err(Error::invalid("Повреждено содержимое ячейки"));
+                        return Err(Error::invalid(arx_i18n::tr!("Corrupt cell contents")));
                     }
                     let mut nodes = value["content"].as_array().cloned().unwrap_or_default();
                     if nodes.is_empty() {
@@ -486,7 +496,7 @@ impl Replica {
                             )
                         })
                     }) {
-                        return Err(Error::invalid("Неподдерживаемое содержимое ячейки"));
+                        return Err(Error::invalid(arx_i18n::tr!("Unsupported cell contents")));
                     }
                     let range = children.len()..children.len() + nodes.len();
                     children.extend(nodes);
@@ -511,7 +521,7 @@ impl Replica {
             for (dest, range) in dests {
                 let prev = tree
                     .children(dest)?
-                    .ok_or_else(|| Error::invalid("Ячейка недоступна"))?;
+                    .ok_or_else(|| Error::invalid(arx_i18n::tr!("Cell unavailable")))?;
                 let local;
                 let nodes = if let Some(batch) = &combined {
                     &batch["doc"]["content"]

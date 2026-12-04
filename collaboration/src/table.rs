@@ -16,7 +16,7 @@ pub struct NoteTableLayout {
 
 impl NoteTableLayout {
     pub fn from_rows(rows: &[Value]) -> Result<Self> {
-        let invalid = || Error::invalid("Некорректная сетка таблицы");
+        let invalid = || Error::invalid(arx_i18n::tr!("Invalid table grid"));
         let mut occupied: Vec<usize> = Vec::new();
         let mut anchors = Vec::new();
         let mut width = None;

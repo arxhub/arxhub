@@ -45,10 +45,12 @@ impl Fragment {
                     None | Some("" | "doc" | "text" | "properties" | "page_properties")
                 )
             }) {
-                return Err("Повреждён фрагмент блоков".into());
+                return Err(arx_i18n::tr!("Invalid block fragment").into());
             }
             if fragment.space != space && fragment.blocks.iter().any(has_reference) {
-                return Err("Этот фрагмент ссылается на объекты другого хранилища".into());
+                return Err(
+                    arx_i18n::tr!("This fragment references objects from another vault").into(),
+                );
             }
             return Ok(fragment);
         }
@@ -213,7 +215,7 @@ fn execute(
                 || (ids.is_empty()
                     && (editing.get_editing_file(), editing.get_editing_block()) != original_editor)
             {
-                return Err("За время работы с буфером обмена выделение изменилось".into());
+                return Err(arx_i18n::tr!("Selection changed during clipboard operation").into());
             }
             let mut s = app.borrow_mut();
             if read {
@@ -247,9 +249,10 @@ fn execute(
                 let saved = Fragment::from_formats(space, &plain, &rich)?;
                 s.change_replica(space, |r| {
                     if r.selected_block_fragment(note, &raw_ids)? != saved.blocks {
-                        return Err(
-                            "За время копирования блоки изменились. Они сохранены в заметке".into(),
-                        );
+                        return Err(arx_i18n::tr!(
+                            "Blocks changed during copying. They are still in the note"
+                        )
+                        .into());
                     }
                     Ok(r.delete_block_group(note, &raw_ids)?)
                 })?;
@@ -390,7 +393,7 @@ fn transfer(data: Option<(String, String)>, done: impl FnOnce(Result<(String, St
                         pair.get(1).as_string().unwrap_or_default(),
                     )
                 })
-                .map_err(|e| format!("Системный буфер обмена: {e:?}").into()),
+                .map_err(|e| arx_i18n::tr!("System clipboard: {e:?}"; e).into()),
         );
     });
 }

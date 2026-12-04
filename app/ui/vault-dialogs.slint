@@ -79,7 +79,7 @@ export component VaultDialogs inherits Rectangle {
                     SectionButton {
                         width: root.touch ? Metrics.touch : Metrics.control;
                         touch: root.touch;
-                        label: @tr("Назад");
+                        label: @tr("Back");
                         glyph-only: true;
                         glyph: @image-url("icons/arrow-left.svg");
                         glyph-size: root.touch ? 24px : 16px;
@@ -89,8 +89,8 @@ export component VaultDialogs inherits Rectangle {
                     }
                     Text {
                         text: root.import-open
-                            ? (root.import-complete ? @tr("Импорт завершён") : root.destination-step ? @tr("Куда импортировать") : @tr("Импорт ZIP"))
-                            : root.dialog == "file" ? @tr("Новый файл") : root.dialog == "create" ? @tr("Новое хранилище") : @tr("Хранилища");
+                            ? (root.import-complete ? @tr("Import complete") : root.destination-step ? @tr("Import destination") : @tr("Import ZIP"))
+                            : root.dialog == "file" ? @tr("New file") : root.dialog == "create" ? @tr("New vault") : @tr("Vaults");
                         font-size: root.touch ? Metrics.heading : Metrics.ui;
                         font-weight: 600;
                         color: Theme.text;
@@ -125,7 +125,7 @@ export component VaultDialogs inherits Rectangle {
                             touch: root.touch;
                             label-alignment: left;
                             selectable: false;
-                            label: @tr("Импортировать ZIP");
+                            label: @tr("Import ZIP archive");
                             glyph: @image-url("icons/archive.svg");
                             activated => { root.begin-import(root.context-id); }
                         }
@@ -133,7 +133,7 @@ export component VaultDialogs inherits Rectangle {
                             touch: root.touch;
                             label-alignment: left;
                             selectable: false;
-                            label: @tr("Создать хранилище");
+                            label: @tr("Create vault");
                             glyph: @image-url("icons/folder.svg");
                             activated => { root.create-form(); }
                         }
@@ -141,7 +141,7 @@ export component VaultDialogs inherits Rectangle {
                             touch: root.touch;
                             label-alignment: left;
                             selectable: false;
-                            label: @tr("Подключить общее хранилище");
+                            label: @tr("Connect shared vault");
                             glyph: @image-url("icons/cloud.svg");
                             activated => { root.connect(); }
                         }
@@ -149,7 +149,7 @@ export component VaultDialogs inherits Rectangle {
                             touch: root.touch;
                             label-alignment: left;
                             selectable: false;
-                            label: @tr("Создать файл");
+                            label: @tr("Create file");
                             glyph: @image-url("icons/file-text.svg");
                             activated => { root.file-form(); }
                         }
@@ -157,10 +157,10 @@ export component VaultDialogs inherits Rectangle {
 
                     if !root.import-open && (root.dialog == "create" || root.dialog == "file"): VerticalLayout {
                         spacing: 8px;
-                        Text { text: root.dialog == "file" ? @tr("Имя файла с расширением") : @tr("Название хранилища"); font-size: Metrics.ui; color: Theme.text; }
+                        Text { text: root.dialog == "file" ? @tr("File name with extension") : @tr("Vault name"); font-size: Metrics.ui; color: Theme.text; }
                         UiField {
                             touch: root.touch;
-                            accessible-label: root.dialog == "file" ? @tr("Имя файла с расширением") : @tr("Название хранилища");
+                            accessible-label: root.dialog == "file" ? @tr("File name with extension") : @tr("Vault name");
                             input-method-hints: { capitalization: none, auto-correct: false, auto-complete: false };
                             model-text: root.vault-name;
                             changed has-focus => { root.name-focused = self.has-focus; }
@@ -174,7 +174,7 @@ export component VaultDialogs inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if root.import-open && root.import-name == "" && !root.import-busy: Text {
-                        text: @tr("Выберите ZIP-архив для предварительного просмотра.");
+                        text: @tr("Choose a ZIP archive to preview.");
                         color: Theme.text;
                         font-size: Metrics.body;
                         wrap: word-wrap;
@@ -186,7 +186,7 @@ export component VaultDialogs inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if root.import-open && (!root.destination-step || root.import-complete) && root.import-files.length > 0: VerticalLayout {
-                        UiStatus { text: @tr("Файлов: {}", root.import-files.length); }
+                        UiStatus { text: @tr("Files: {}", root.import-files.length); }
                         ListView {
                             height: min(max(48px, body.visible-height - 120px), root.import-files.length * (root.touch ? 52px : 44px));
                             for entry in root.import-files: VerticalLayout {
@@ -206,7 +206,7 @@ export component VaultDialogs inherits Rectangle {
                             touch: root.touch;
                             label-alignment: left;
                             current: root.destination == "";
-                            label: @tr("Новое хранилище");
+                            label: @tr("New vault");
                             activated => { root.destination = ""; }
                         }
                         for vault in root.vaults: SectionButton {
@@ -220,13 +220,13 @@ export component VaultDialogs inherits Rectangle {
                         }
                         for vault in root.vaults: UiStatus {
                             visible: vault.id == root.destination && vault.shared;
-                            text: @tr("Файлы будут доступны участникам этого хранилища.");
+                            text: @tr("Files will be available to members of this vault.");
                             wrap: word-wrap;
                         }
                         if root.destination == "": UiField {
                             touch: root.touch;
-                            placeholder-text: @tr("Название хранилища");
-                            accessible-label: @tr("Название хранилища");
+                            placeholder-text: @tr("Vault name");
+                            accessible-label: @tr("Vault name");
                             input-method-hints: { capitalization: none, auto-correct: false, auto-complete: false };
                             model-text: root.new-name;
                             changed has-focus => { root.name-focused = self.has-focus; }
@@ -244,19 +244,19 @@ export component VaultDialogs inherits Rectangle {
                         Rectangle { horizontal-stretch: 1; }
                         if root.import-open && !root.import-busy && !root.import-complete && !root.destination-step: UiButton {
                             touch: root.touch;
-                            text: root.import-name == "" ? @tr("Выбрать ZIP") : @tr("Другой ZIP");
+                            text: root.import-name == "" ? @tr("Choose ZIP") : @tr("Choose another ZIP");
                             primary: root.import-name == "";
                             clicked => { root.choose-archive(); }
                         }
                         if root.import-open && !root.import-busy && !root.import-complete && !root.destination-step && root.import-name != "": UiButton {
                             touch: root.touch;
-                            text: @tr("Далее");
+                            text: @tr("Next");
                             primary: true;
                             clicked => { root.destination-step = true; }
                         }
                         if root.import-open && root.destination-step && !root.import-complete: UiButton {
                             touch: root.touch;
-                            text: @tr("Импортировать");
+                            text: @tr("Import");
                             enabled: !root.import-busy && (root.destination != "" || root.new-name != "" || (root.touch && root.name-focused));
                             primary: true;
                             clicked => {
@@ -269,13 +269,13 @@ export component VaultDialogs inherits Rectangle {
                         }
                         if root.import-open && root.import-complete: UiButton {
                             touch: root.touch;
-                            text: @tr("Показать в дереве");
+                            text: @tr("Show in tree");
                             primary: true;
                             clicked => { root.cancel-import(); }
                         }
                         if !root.import-open && (root.dialog == "create" || root.dialog == "file"): UiButton {
                             touch: root.touch;
-                            text: @tr("Создать");
+                            text: @tr("Create");
                             enabled: root.vault-name != "" || (root.touch && root.name-focused);
                             primary: true;
                             clicked => {

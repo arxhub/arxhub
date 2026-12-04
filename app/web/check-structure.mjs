@@ -9,7 +9,7 @@ const [url = 'http://127.0.0.1:4176/', suppliedOutput] = process.argv.slice(2)
 const output = suppliedOutput ?? await mkdtemp(join(tmpdir(), 'arx-structure-browser-'))
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
+const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, colorScheme: 'light' })
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 
@@ -108,7 +108,7 @@ try {
   assert.equal(text((await saved())[2]), 'После списка')
   assert.deepEqual(errors, [])
   await page.screenshot({ path: join(output, 'completed.png') })
-  const mobile = await browser.newContext({
+  const mobile = await browser.newContext({locale: 'ru-RU',
     ...devices['Pixel 7'],
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,

@@ -45,7 +45,7 @@ pub(super) fn resolve_href(r: &Replica, href: &str) -> Result<(String, String)> 
         }
         let owner = r
             .resolve_block_owner(&id, &block)?
-            .ok_or("Исходный блок удалён")?;
+            .ok_or(arx_i18n::tr!("Source block deleted"))?;
         Ok((owner, block.clone()))
     };
     if !addr.object.is_empty() {
@@ -65,7 +65,7 @@ pub(super) fn resolve_href(r: &Replica, href: &str) -> Result<(String, String)> 
             return resolved(o.id);
         }
     }
-    Err("Целевой документ недоступен".into())
+    Err(arx_i18n::tr!("Destination document unavailable").into())
 }
 
 fn href(path: &str, object: &str, block: &str) -> String {
@@ -103,20 +103,20 @@ fn block_label(block: &NoteBlock) -> String {
     }
     let text = snippet(&block.text);
     let kind = match block.kind.as_str() {
-        "table" => "Таблица",
-        "task_item" => "Задача",
-        "list_item" => "Пункт списка",
-        "section" => "Раздел",
-        "select" => "Выпадающий список",
-        "image_block" | "attachment" => "Вложение",
-        "callout" => "Выноска",
-        "blockquote" => "Цитата",
+        "table" => arx_i18n::tr!("Table"),
+        "task_item" => arx_i18n::tr!("Task"),
+        "list_item" => arx_i18n::tr!("List item"),
+        "section" => arx_i18n::tr!("Section"),
+        "select" => arx_i18n::tr!("Dropdown list"),
+        "image_block" | "attachment" => arx_i18n::tr!("Attachment"),
+        "callout" => arx_i18n::tr!("Callout"),
+        "blockquote" => arx_i18n::tr!("Quote"),
         _ if !text.is_empty() => return text,
-        "paragraph" => "Пустой абзац",
-        "heading" => "Заголовок без названия",
-        "code_block" => "Блок кода",
-        "math_block" => "Формула",
-        _ => "Связанный блок",
+        "paragraph" => arx_i18n::tr!("Empty paragraph"),
+        "heading" => arx_i18n::tr!("Untitled heading"),
+        "code_block" => arx_i18n::tr!("Code block"),
+        "math_block" => arx_i18n::tr!("Formula"),
+        _ => arx_i18n::tr!("Linked block"),
     };
     if text.is_empty() {
         kind.to_owned()
@@ -296,11 +296,11 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             if hit.end > hit.start {
                 let text = s.with_replica(space, |r| {
                     Ok(r.open_note_block(&hit.note, &hit.block)?
-                        .ok_or("Блок удалён")?
+                        .ok_or(arx_i18n::tr!("Block deleted"))?
                         .text)
                 })?;
                 if text.get(hit.start as usize..hit.end as usize) != Some(hit.matched.as_str()) {
-                    return Err("Текст изменился. Повторите поиск".into());
+                    return Err(arx_i18n::tr!("Text changed. Repeat the search").into());
                 }
             }
             if !focus(s, ui, &file) {

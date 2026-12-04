@@ -50,14 +50,14 @@ mod playback {
         state.with_replica(space, |replica| {
             let node = replica
                 .open_note_block(note, &id)?
-                .ok_or("Медиаблок удалён")?;
+                .ok_or(arx_i18n::tr!("Media block deleted"))?;
             if !matches!(node.kind.as_str(), "audio_block" | "video_block") {
-                return Err("Медиаблок недоступен".into());
+                return Err(arx_i18n::tr!("Media block unavailable").into());
             }
             Ok((
                 node.raw["attrs"]["path"]
                     .as_str()
-                    .ok_or("Выберите медиафайл")?
+                    .ok_or(arx_i18n::tr!("Choose a media file"))?
                     .to_owned(),
                 node.kind == "video_block",
             ))
@@ -128,7 +128,7 @@ mod playback {
             let start = (|| -> Result<_> {
                 let (path, video) = attachment(&state, &file, &block)?;
                 let source = asset_previews::Source::resolve(&state, address(&file).0, &path)
-                    .ok_or("Вложение недоступно")?;
+                    .ok_or(arx_i18n::tr!("Attachment unavailable"))?;
                 let store = state.app.services().get::<Store>()?.clone();
                 Ok((path, source, store, video))
             })();
@@ -139,7 +139,7 @@ mod playback {
                     return;
                 }
             };
-            c.set_message("Открываем файл…".into());
+            c.set_message(arx_i18n::tr!("Opening file…").into());
             let weak = weak.clone();
             let player = player.clone();
             let timer = timer.clone();
@@ -244,7 +244,7 @@ mod tests {
         let paragraph = panel().blocks.row_data(0).unwrap().id;
         assert!(
             ui.global::<SlashPicker>()
-                .invoke_candidates("видео".into())
+                .invoke_candidates("video".into())
                 .iter()
                 .any(|e| e.id == "video_block")
         );

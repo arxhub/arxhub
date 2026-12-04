@@ -26,7 +26,7 @@ pub struct EditorError(&'static str);
 
 impl fmt::Display for EditorError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.0)
+        formatter.write_str(arx_i18n::translate(self.0))
     }
 }
 
@@ -61,7 +61,9 @@ impl EditorExtension {
         version: u64,
     ) -> Result<(), EditorError> {
         if self.contributors.contains_key(kind) || kind == "paragraph" {
-            return Err(EditorError("Тип блока уже зарегистрирован"));
+            return Err(EditorError(arx_i18n::msgid!(
+                "Block type already registered"
+            )));
         }
         self.contributors.insert(kind, (plugin, version));
         Ok(())
@@ -73,18 +75,18 @@ impl EditorExtension {
 
     pub fn open(&self, note_json: &str, workbook_json: &str) -> Result<Document, EditorError> {
         let note: Value = serde_json::from_str(note_json)
-            .map_err(|_| EditorError("Не удалось прочитать файл .arx"))?;
+            .map_err(|_| EditorError(arx_i18n::msgid!("Could not read .arx file")))?;
         if note["version"] != 1
             || note["doc"]["type"] != "doc"
             || !note["doc"]["content"]
                 .as_array()
                 .is_some_and(|blocks| blocks.iter().all(|block| block["type"].as_str().is_some()))
         {
-            return Err(EditorError("Неподдерживаемый формат .arx"));
+            return Err(EditorError(arx_i18n::msgid!("Unsupported .arx format")));
         }
 
         let companion = serde_json::from_str(workbook_json)
-            .map_err(|_| EditorError("Не удалось прочитать файл .arxs"))?;
+            .map_err(|_| EditorError(arx_i18n::msgid!("Could not read .arxs file")))?;
         Ok(Document {
             note,
             companion,
@@ -131,8 +133,9 @@ impl EditorExtension {
         let block = document
             .content()
             .get(index)
-            .ok_or(EditorError("Блок не найден"))?;
-        let previous = paragraph_text(block).ok_or(EditorError("Абзац недоступен для правки"))?;
+            .ok_or(EditorError(arx_i18n::msgid!("Block not found")))?;
+        let previous = paragraph_text(block)
+            .ok_or(EditorError(arx_i18n::msgid!("Paragraph cannot be edited")))?;
         if previous == text {
             return Ok(false);
         }
@@ -227,7 +230,9 @@ impl Document {
             .companion
             .pointer_mut(&pointer)
             .and_then(Value::as_object_mut)
-            .ok_or(EditorError("Объект не найден в связанном файле"))?;
+            .ok_or(EditorError(arx_i18n::msgid!(
+                "Object not found in linked file"
+            )))?;
         if entries.get(key) == value.as_ref() {
             return Ok(false);
         }

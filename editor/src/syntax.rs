@@ -24,6 +24,11 @@ pub struct Token {
     pub role: Role,
 }
 
+pub fn language_label(name: &str) -> &str {
+    use arx_codemirror_languages::{LANGUAGES, LanguageDescription};
+    LanguageDescription::match_name(LANGUAGES, name, false).map_or(name, |desc| desc.name)
+}
+
 pub fn is_json(language: &str) -> bool {
     language.eq_ignore_ascii_case("json") || language.eq_ignore_ascii_case("application/json")
 }

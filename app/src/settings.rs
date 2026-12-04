@@ -59,9 +59,12 @@ struct Settings(Rc<[(&'static str, Section)]>);
 
 impl Settings {
     fn staged(&self) -> impl Iterator<Item = (&'static str, &StagedSection)> {
-        self.0
-            .iter()
-            .filter_map(|(_, section)| section.staged.as_ref().map(|stage| (section.label, stage)))
+        self.0.iter().filter_map(|(_, section)| {
+            section
+                .staged
+                .as_ref()
+                .map(|stage| (arx_i18n::translate(section.label), stage))
+        })
     }
 
     fn refresh(&self, ui: &MainWindow) {
@@ -76,7 +79,7 @@ impl Settings {
         }
         let controls = ui.global::<SettingsControls>();
         if let Some(label) = invalid {
-            controls.set_status(format!("Проверьте раздел «{label}»").into());
+            controls.set_status(arx_i18n::tr!("Check the “{label}” section"; label).into());
         } else if controls.get_invalid() {
             controls.set_status("".into());
         }
@@ -105,7 +108,7 @@ impl Settings {
             }
         }
         if saved {
-            controls.set_status("Настройки сохранены".into());
+            controls.set_status(arx_i18n::tr!("Settings saved").into());
         }
         self.refresh(ui);
     }
@@ -115,7 +118,11 @@ pub fn plugin() -> ServicePlugin {
     ServicePlugin::new("settings", |ctx| {
         ctx.contribute(
             "settings",
-            crate::shell::Section::new(90, "Настройки", crate::SectionView::Settings),
+            crate::shell::Section::new(
+                90,
+                arx_i18n::msgid!("Settings"),
+                crate::SectionView::Settings,
+            ),
         )?;
         let mut sections = Vec::new();
         for (id, section) in ctx.contributions::<Section>()? {
@@ -133,6 +140,22 @@ pub fn plugin() -> ServicePlugin {
     .collects::<Section>()
     .contributes::<crate::shell::Section>()
     .provides::<Settings>()
+}
+
+pub(super) fn labels(ui: &MainWindow, services: &Extensions) -> Result<()> {
+    let settings = services.get::<Settings>()?;
+    ui.set_settings_sections(model(
+        settings
+            .0
+            .iter()
+            .filter(|(id, _)| *id != ATTACHMENTS)
+            .map(|(id, section)| SettingsEntry {
+                id: (*id).into(),
+                label: arx_i18n::translate(section.label).into(),
+            })
+            .collect(),
+    ));
+    Ok(())
 }
 
 pub fn wire(ui: &MainWindow, services: &Extensions) -> Result<()> {
@@ -153,17 +176,7 @@ pub fn wire(ui: &MainWindow, services: &Extensions) -> Result<()> {
     for (_, section) in settings.0.iter() {
         (section.bind)(ui);
     }
-    ui.set_settings_sections(model(
-        settings
-            .0
-            .iter()
-            .filter(|(id, _)| *id != ATTACHMENTS)
-            .map(|(id, section)| SettingsEntry {
-                id: (*id).into(),
-                label: section.label.into(),
-            })
-            .collect(),
-    ));
+    labels(ui, services)?;
     let controls = ui.global::<SettingsControls>();
     let window = ui.as_weak();
     let staged = settings.clone();
@@ -213,6 +226,7 @@ mod tests {
             dir: temp.path().into(),
         };
         let ui = MainWindow::new()?;
+        slint::select_bundled_translation("en")?;
         for with_attachments in [true, false] {
             let mut plugins = workspace_plugins(store.clone(), false);
             if with_attachments {
@@ -231,9 +245,9 @@ mod tests {
                     .get_navigation()
                     .description,
                 if with_attachments {
-                    "Хранилища и вложения"
+                    "Vaults and attachments"
                 } else {
-                    "Хранилища"
+                    "Vaults"
                 }
             );
             let plugins = ui.global::<crate::PluginControls>();
@@ -242,18 +256,18 @@ mod tests {
                 assert_eq!(
                     plugins.get_navigation().description,
                     if enabled {
-                        "Таблицы включены"
+                        "Spreadsheets enabled"
                     } else {
-                        "Таблицы выключены"
+                        "Spreadsheets disabled"
                     }
                 );
             }
             let expected = [
-                (APPEARANCE, "Оформление"),
-                (DATA, "Данные"),
-                (PLUGINS, "Плагины"),
-                (HOTKEYS, "Горячие клавиши"),
-                (ABOUT, "О приложении"),
+                (APPEARANCE, "Appearance"),
+                (DATA, "Data"),
+                (PLUGINS, "Plugins"),
+                (HOTKEYS, "Keyboard shortcuts"),
+                (ABOUT, "About"),
             ];
             assert_eq!(
                 ui.global::<crate::AboutControls>().get_version(),
@@ -280,7 +294,7 @@ mod tests {
                             .get_navigation()
                             .description
                             .as_str(),
-                        format!("Тема · {}", theme.invoke_title(choice))
+                        format!("Theme · {}", theme.invoke_title(choice))
                     );
                 }
                 let attachments = ui.global::<AttachmentControls>();
@@ -318,9 +332,9 @@ mod tests {
                 assert!(
                     attachments
                         .get_status()
-                        .starts_with("Не удалось сохранить порог")
+                        .starts_with("Could not save the limit")
                 );
-                assert!(changes.get_status().starts_with("Вложения"));
+                assert!(changes.get_status().starts_with("Attachments"));
                 std::fs::remove_dir(&config)?;
 
                 changes.invoke_save_all();
@@ -328,16 +342,16 @@ mod tests {
                 assert_eq!(attachments.get_draft_limit(), "4096");
                 assert_eq!(attachments.get_unit(), 2);
                 assert!(attachments.get_status().is_empty());
-                assert_eq!(changes.get_status(), "Настройки сохранены");
+                assert_eq!(changes.get_status(), "Settings saved");
                 assert_eq!(changes.get_pending(), 0);
                 for bad_value in ["", "-1", "1.5", "18446744073709551616"] {
                     attachments.invoke_edit(bad_value.into());
                     assert!(changes.get_invalid());
-                    assert_eq!(changes.get_status(), "Проверьте раздел «Вложения»");
+                    assert_eq!(changes.get_status(), "Check the “Attachments” section");
                     changes.invoke_save_all();
                     assert_eq!(
                         attachments.get_status(),
-                        "Введите целый положительный размер в выбранной единице"
+                        "Enter a positive whole number in the selected unit"
                     );
                     assert_eq!(attachments.get_download_limit(), "4294967296");
                     assert_eq!(attachments.get_draft_limit(), bad_value);

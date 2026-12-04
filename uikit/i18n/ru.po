@@ -1,0 +1,80 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Action completed"
+msgstr "Действие выполнено"
+
+msgid "Actions"
+msgstr "Действия"
+
+msgid "Control size / icon size"
+msgstr "Размер элемента / размер значка"
+
+msgid "Control sizes"
+msgstr "Размеры элементов"
+
+msgid "Copy"
+msgstr "Копировать"
+
+msgid "Cut"
+msgstr "Вырезать"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "In progress"
+msgstr "В работе"
+
+msgid "Input"
+msgstr "Ввод"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Off"
+msgstr "Выключено"
+
+msgid "On"
+msgstr "Включено"
+
+msgid "On phone · minimum touch target 48"
+msgstr "На телефоне · область нажатия от 48"
+
+msgid "Paste"
+msgstr "Вставить"
+
+msgid "Personal notes"
+msgstr "Личные заметки"
+
+msgid "Ready for input"
+msgstr "Готово к вводу"
+
+msgid "Row"
+msgstr "Строка"
+
+msgid "Select"
+msgstr "Выбрать"
+
+msgid "Select a row"
+msgstr "Выбор строки"
+
+msgid "Select all"
+msgstr "Выделить всё"
+
+msgid "Slate"
+msgstr "Сланец"
+
+msgid "System"
+msgstr "Системная"
+
+msgid "Text with a selection and the system keyboard"
+msgstr "Текст с выделением и системной клавиатурой"
+
+msgid "Toggle"
+msgstr "Переключатель"
+
+msgid "Unavailable"
+msgstr "Недоступно"

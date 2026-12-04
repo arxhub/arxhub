@@ -6,11 +6,12 @@ export struct HotkeyEntry { id: string, title: string, layer: string, shortcut: 
 export global HotkeyControls {
     out property <SettingsNavItem> navigation: {
         glyph: @image-url("../icons/keyboard.svg"),
-        description: @tr("Назначения команд"),
+        description: @tr("Command shortcuts"),
     };
     in-out property <string> query;
     in-out property <int> layer;
     in property <[string]> layers;
+    in property <[string]> layer-ids;
     in property <[HotkeyEntry]> rows;
     in property <string> edit-id;
     in property <string> edit-title;
@@ -41,7 +42,7 @@ export component HotkeySection inherits SettingsSection {
             spacing: Geometry.unit * 2;
             UiField {
                 touch: root.touch;
-                placeholder-text: @tr("Найти команду или сочетание");
+                placeholder-text: @tr("Find a command or shortcut");
                 model-text: HotkeyControls.query;
                 edited(value) => { HotkeyControls.query = value; HotkeyControls.refresh(); }
             }
@@ -51,7 +52,7 @@ export component HotkeySection inherits SettingsSection {
                 current-index: HotkeyControls.layer;
                 selected(_) => { HotkeyControls.layer = self.current-index; HotkeyControls.refresh(); }
             }
-            if HotkeyControls.rows.length == 0: UiStatus { text: @tr("Команды не найдены"); }
+            if HotkeyControls.rows.length == 0: UiStatus { text: @tr("No matching commands"); }
             for row in HotkeyControls.rows: VerticalLayout {
                 if row.group: Text {
                     height: Metrics.control;
@@ -91,13 +92,13 @@ export component HotkeySection inherits SettingsSection {
                 text: HotkeyControls.edit-title; color: Theme.text;
                 font-size: Metrics.heading; font-weight: 600; wrap: word-wrap;
             }
-            UiStatus { text: @tr("Сейчас · {}", HotkeyControls.current); wrap: word-wrap; }
+            UiStatus { text: @tr("Current · {}", HotkeyControls.current); wrap: word-wrap; }
             Text {
-                text: HotkeyControls.candidate == "" ? @tr("Нажмите новое сочетание клавиш") : HotkeyControls.proposed;
+                text: HotkeyControls.candidate == "" ? @tr("Press a new shortcut") : HotkeyControls.proposed;
                 color: Theme.text; font-size: Metrics.body; font-weight: 600; wrap: word-wrap;
             }
             if HotkeyControls.conflict != "": UiStatus {
-                text: @tr("Эти клавиши уже назначены команде «{}». При замене команда останется без сочетания.", HotkeyControls.conflict);
+                text: @tr("This shortcut is assigned to “{}”. Replacing it removes the shortcut from that command.", HotkeyControls.conflict);
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -106,22 +107,22 @@ export component HotkeySection inherits SettingsSection {
                 if HotkeyControls.candidate != "": UiButton {
                     init => { self.focus(); }
                     primary: true;
-                    text: HotkeyControls.conflict == "" ? @tr("Назначить") : @tr("Заменить");
+                    text: HotkeyControls.conflict == "" ? @tr("Assign") : @tr("Replace");
                     touch: root.touch; clicked => { HotkeyControls.apply(); }
                 }
-                UiButton { text: @tr("Отмена"); touch: root.touch; clicked => { HotkeyControls.cancel(); } }
+                UiButton { text: @tr("Cancel"); touch: root.touch; clicked => { HotkeyControls.cancel(); } }
             }
             if HotkeyControls.candidate == "" && HotkeyControls.customized: HorizontalLayout {
                 alignment: start;
                 UiButton {
-                    text: @tr("Вернуть по умолчанию");
+                    text: @tr("Restore default");
                     touch: root.touch; clicked => { HotkeyControls.reset(); }
                 }
             }
             if HotkeyControls.candidate == "" && HotkeyControls.assigned: HorizontalLayout {
                 alignment: start;
                 UiButton {
-                    text: @tr("Снять назначение");
+                    text: @tr("Remove shortcut");
                     touch: root.touch; clicked => { HotkeyControls.clear(); }
                 }
             }

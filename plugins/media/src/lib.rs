@@ -28,7 +28,11 @@ pub type Video = Media<true>;
 
 impl<const VIDEO: bool> Block for Media<VIDEO> {
     const KIND: &'static str = if VIDEO { "video_block" } else { "audio_block" };
-    const LABEL: &'static str = if VIDEO { "Видео" } else { "Аудио" };
+    const LABEL: &'static str = if VIDEO {
+        arx_i18n::msgid!("Video")
+    } else {
+        arx_i18n::msgid!("Audio")
+    };
     const ORDER: u8 = if VIDEO { 27 } else { 26 };
     fn template() -> Value {
         json!({"type":Self::KIND})
@@ -38,8 +42,12 @@ impl<const VIDEO: bool> Block for Media<VIDEO> {
         Ok((
             attr("name"),
             vec![vec![
-                ("path".into(), "Файл".into(), attr("path")),
-                ("caption".into(), "Подпись".into(), attr("caption")),
+                ("path".into(), arx_i18n::tr!("File").into(), attr("path")),
+                (
+                    "caption".into(),
+                    arx_i18n::tr!("Caption").into(),
+                    attr("caption"),
+                ),
             ]],
         ))
     }
@@ -51,7 +59,7 @@ impl<const VIDEO: bool> Block for Media<VIDEO> {
         value: &str,
     ) -> Result<()> {
         if key != "caption" {
-            return Err("Поле медиаблока недоступно".into());
+            return Err(arx_i18n::tr!("Media block field unavailable").into());
         }
         replica.execute_block(
             note,

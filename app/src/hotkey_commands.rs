@@ -4,19 +4,19 @@ use arx_hotkeys::{Binding, Bindings, Layer, Layers};
 pub(super) fn plugin() -> ServicePlugin {
     ServicePlugin::new("workspace-keymap", |ctx| {
         let layers = [
-            ("app", "Приложение"),
-            ("document", "Заметка"),
-            ("workbook", "Рабочая книга"),
-            ("source", "Исходный текст файла"),
-            ("prose", "Редактирование абзаца"),
-            ("blocks", "Выбранные блоки"),
-            ("cells", "Диапазон ячеек"),
-            ("text", "Текстовое поле"),
-            ("dialog-text", "Текст в диалоге"),
-            ("dialog", "Диалог"),
-            ("menu", "Меню"),
-            ("navigator", "Навигация по заметке"),
-            ("slash", "Вставка блока"),
+            ("app", arx_i18n::msgid!("Application")),
+            ("document", arx_i18n::msgid!("Note")),
+            ("workbook", arx_i18n::msgid!("Workbook")),
+            ("source", arx_i18n::msgid!("File source")),
+            ("prose", arx_i18n::msgid!("Paragraph editing")),
+            ("blocks", arx_i18n::msgid!("Selected blocks")),
+            ("cells", arx_i18n::msgid!("Cell range")),
+            ("text", arx_i18n::msgid!("Text field")),
+            ("dialog-text", arx_i18n::msgid!("Dialog text")),
+            ("dialog", arx_i18n::msgid!("Dialog")),
+            ("menu", arx_i18n::msgid!("Menu")),
+            ("navigator", arx_i18n::msgid!("Note navigation")),
+            ("slash", arx_i18n::msgid!("Block insertion")),
         ];
         ctx.contribute(
             "workspace",
@@ -38,10 +38,10 @@ pub(super) fn plugin() -> ServicePlugin {
         };
         for layer in ["blocks", "cells", "text", "dialog-text"] {
             for (action, key, label) in [
-                ("copy", "Mod+C", "Копировать"),
-                ("cut", "Mod+X", "Вырезать"),
-                ("paste", "Mod+V", "Вставить"),
-                ("select-all", "Mod+A", "Выделить всё"),
+                ("copy", "Mod+C", arx_i18n::msgid!("Copy")),
+                ("cut", "Mod+X", arx_i18n::msgid!("Cut")),
+                ("paste", "Mod+V", arx_i18n::msgid!("Paste")),
+                ("select-all", "Mod+A", arx_i18n::msgid!("Select all")),
             ] {
                 add(
                     layer,
@@ -54,9 +54,9 @@ pub(super) fn plugin() -> ServicePlugin {
         }
         for layer in ["document", "workbook", "source", "text", "dialog-text"] {
             for (action, key, label) in [
-                ("undo", "Mod+Z", "Отменить"),
-                ("redo", "Mod+Shift+Z", "Повторить"),
-                ("redo-alt", "Mod+Y", "Повторить (второе сочетание)"),
+                ("undo", "Mod+Z", arx_i18n::msgid!("Undo")),
+                ("redo", "Mod+Shift+Z", arx_i18n::msgid!("Redo")),
+                ("redo-alt", "Mod+Y", arx_i18n::msgid!("Redo (alternative)")),
             ] {
                 add(
                     layer,
@@ -76,24 +76,79 @@ pub(super) fn plugin() -> ServicePlugin {
         };
         for layer in ["text", "dialog-text"] {
             for (direction, modifier, key, label) in [
-                ("left", "", "ArrowLeft", "на символ влево"),
-                ("right", "", "ArrowRight", "на символ вправо"),
-                ("up", "", "ArrowUp", "на строку вверх"),
-                ("down", "", "ArrowDown", "на строку вниз"),
-                ("page-up", "", "PageUp", "на страницу вверх"),
-                ("page-down", "", "PageDown", "на страницу вниз"),
-                ("word-left", word, "ArrowLeft", "на слово влево"),
-                ("word-right", word, "ArrowRight", "на слово вправо"),
-                ("paragraph-start", word, "ArrowUp", "к началу абзаца"),
-                ("paragraph-end", word, "ArrowDown", "к концу абзаца"),
-                ("line-start", line_mod, line_start, "к началу строки"),
-                ("line-end", line_mod, line_end, "к концу строки"),
-                ("text-start", "Mod+", text_start, "к началу текста"),
-                ("text-end", "Mod+", text_end, "к концу текста"),
+                (
+                    "left",
+                    "",
+                    "ArrowLeft",
+                    arx_i18n::msgid!("one character left"),
+                ),
+                (
+                    "right",
+                    "",
+                    "ArrowRight",
+                    arx_i18n::msgid!("one character right"),
+                ),
+                ("up", "", "ArrowUp", arx_i18n::msgid!("one line up")),
+                ("down", "", "ArrowDown", arx_i18n::msgid!("one line down")),
+                ("page-up", "", "PageUp", arx_i18n::msgid!("one page up")),
+                (
+                    "page-down",
+                    "",
+                    "PageDown",
+                    arx_i18n::msgid!("one page down"),
+                ),
+                (
+                    "word-left",
+                    word,
+                    "ArrowLeft",
+                    arx_i18n::msgid!("one word left"),
+                ),
+                (
+                    "word-right",
+                    word,
+                    "ArrowRight",
+                    arx_i18n::msgid!("one word right"),
+                ),
+                (
+                    "paragraph-start",
+                    word,
+                    "ArrowUp",
+                    arx_i18n::msgid!("to paragraph start"),
+                ),
+                (
+                    "paragraph-end",
+                    word,
+                    "ArrowDown",
+                    arx_i18n::msgid!("to paragraph end"),
+                ),
+                (
+                    "line-start",
+                    line_mod,
+                    line_start,
+                    arx_i18n::msgid!("to line start"),
+                ),
+                (
+                    "line-end",
+                    line_mod,
+                    line_end,
+                    arx_i18n::msgid!("to line end"),
+                ),
+                (
+                    "text-start",
+                    "Mod+",
+                    text_start,
+                    arx_i18n::msgid!("to text start"),
+                ),
+                (
+                    "text-end",
+                    "Mod+",
+                    text_end,
+                    arx_i18n::msgid!("to text end"),
+                ),
             ] {
                 for (action, shift, verb) in [
-                    ("move", "", "Переместить курсор"),
-                    ("select", "Shift+", "Расширить выделение"),
+                    ("move", "", arx_i18n::msgid!("Move cursor")),
+                    ("select", "Shift+", arx_i18n::msgid!("Extend selection")),
                 ] {
                     add(
                         layer,
@@ -106,62 +161,148 @@ pub(super) fn plugin() -> ServicePlugin {
             }
         }
         for (layer, action, key, label) in [
-            ("app", "save", "Mod+S", "Сохранить изменения"),
-            ("app", "back", "Escape", "Назад"),
-            ("dialog", "close", "Escape", "Закрыть диалог"),
-            ("menu", "close", "Escape", "Закрыть меню"),
-            ("document", "find", "Mod+F", "Найти в заметке"),
-            ("document", "next", "F3", "Следующее совпадение"),
-            ("document", "previous", "Shift+F3", "Предыдущее совпадение"),
-            ("blocks", "duplicate", "Mod+D", "Дублировать блоки"),
-            ("blocks", "clear", "Escape", "Снять выделение"),
-            ("blocks", "delete", "Delete", "Удалить блоки"),
+            ("app", "save", "Mod+S", arx_i18n::msgid!("Save changes")),
+            ("app", "back", "Escape", arx_i18n::msgid!("Back")),
+            (
+                "dialog",
+                "close",
+                "Escape",
+                arx_i18n::msgid!("Close dialog"),
+            ),
+            ("menu", "close", "Escape", arx_i18n::msgid!("Close menu")),
+            (
+                "document",
+                "find",
+                "Mod+F",
+                arx_i18n::msgid!("Find in note"),
+            ),
+            ("document", "next", "F3", arx_i18n::msgid!("Next match")),
+            (
+                "document",
+                "previous",
+                "Shift+F3",
+                arx_i18n::msgid!("Previous match"),
+            ),
+            (
+                "blocks",
+                "duplicate",
+                "Mod+D",
+                arx_i18n::msgid!("Duplicate blocks"),
+            ),
+            (
+                "blocks",
+                "clear",
+                "Escape",
+                arx_i18n::msgid!("Clear selection"),
+            ),
+            (
+                "blocks",
+                "delete",
+                "Delete",
+                arx_i18n::msgid!("Delete blocks"),
+            ),
             (
                 "blocks",
                 "backspace",
                 "Backspace",
-                "Удалить блоки (Backspace)",
+                arx_i18n::msgid!("Delete blocks (Backspace)"),
             ),
-            ("cells", "clear", "Escape", "Снять выделение ячеек"),
-            ("prose", "strong", "Mod+B", "Полужирный"),
-            ("prose", "em", "Mod+I", "Курсив"),
-            ("prose", "underline", "Mod+U", "Подчеркнуть"),
-            ("prose", "code", "Mod+E", "Моноширинный"),
-            ("prose", "link", "Mod+K", "Ссылка"),
-            ("prose", "strike", "Mod+Shift+X", "Зачеркнуть"),
-            ("prose", "highlight", "Mod+Shift+H", "Выделить цветом"),
-            ("prose", "inline_math", "Mod+Shift+E", "Строчная формула"),
-            ("prose", "enter", "Enter", "Разделить абзац"),
-            ("prose", "after", "Mod+Enter", "Выйти из контейнера"),
+            (
+                "cells",
+                "clear",
+                "Escape",
+                arx_i18n::msgid!("Clear cell selection"),
+            ),
+            ("prose", "strong", "Mod+B", arx_i18n::msgid!("Bold")),
+            ("prose", "em", "Mod+I", arx_i18n::msgid!("Italic")),
+            ("prose", "underline", "Mod+U", arx_i18n::msgid!("Underline")),
+            ("prose", "code", "Mod+E", arx_i18n::msgid!("Monospace")),
+            ("prose", "link", "Mod+K", arx_i18n::msgid!("Link")),
+            (
+                "prose",
+                "strike",
+                "Mod+Shift+X",
+                arx_i18n::msgid!("Strikethrough"),
+            ),
+            (
+                "prose",
+                "highlight",
+                "Mod+Shift+H",
+                arx_i18n::msgid!("Highlight"),
+            ),
+            (
+                "prose",
+                "inline_math",
+                "Mod+Shift+E",
+                arx_i18n::msgid!("Inline formula"),
+            ),
+            (
+                "prose",
+                "enter",
+                "Enter",
+                arx_i18n::msgid!("Split paragraph"),
+            ),
+            (
+                "prose",
+                "after",
+                "Mod+Enter",
+                arx_i18n::msgid!("Leave container"),
+            ),
             (
                 "prose",
                 "indent",
                 "Tab",
-                "Увеличить отступ или перейти к следующей ячейке",
+                arx_i18n::msgid!("Indent or go to next cell"),
             ),
             (
                 "prose",
                 "outdent",
                 "Shift+Tab",
-                "Уменьшить отступ или вернуться к ячейке",
+                arx_i18n::msgid!("Outdent or go to previous cell"),
             ),
-            ("prose", "left", "ArrowLeft", "Курсор влево"),
-            ("prose", "right", "ArrowRight", "Курсор вправо"),
-            ("prose", "backspace", "Backspace", "Удалить слева"),
-            ("prose", "delete", "Delete", "Удалить справа"),
+            (
+                "prose",
+                "left",
+                "ArrowLeft",
+                arx_i18n::msgid!("Cursor left"),
+            ),
+            (
+                "prose",
+                "right",
+                "ArrowRight",
+                arx_i18n::msgid!("Cursor right"),
+            ),
+            (
+                "prose",
+                "backspace",
+                "Backspace",
+                arx_i18n::msgid!("Delete left"),
+            ),
+            (
+                "prose",
+                "delete",
+                "Delete",
+                arx_i18n::msgid!("Delete right"),
+            ),
         ] {
             add(layer, action, key, label, false);
         }
         for layer in ["navigator", "slash", "menu"] {
             for (action, key, label) in [
-                ("previous", "ArrowUp", "Предыдущий пункт"),
-                ("next", "ArrowDown", "Следующий пункт"),
-                ("choose", "Enter", "Выбрать пункт"),
+                ("previous", "ArrowUp", arx_i18n::msgid!("Previous item")),
+                ("next", "ArrowDown", arx_i18n::msgid!("Next item")),
+                ("choose", "Enter", arx_i18n::msgid!("Select item")),
             ] {
                 add(layer, action, key, label, layer == "menu");
             }
         }
-        add("slash", "close", "Escape", "Закрыть меню вставки", false);
+        add(
+            "slash",
+            "close",
+            "Escape",
+            arx_i18n::msgid!("Close insertion menu"),
+            false,
+        );
         ctx.contribute("workspace", Bindings(bindings))
     })
     .contributes::<Layers>()

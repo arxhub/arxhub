@@ -43,7 +43,7 @@ export component Attachments inherits UiScroll {
                 }
 
                 UiButton {
-                    text: item.available ? (root.browser ? @tr("Сохранить копию") : @tr("Где файл")) : @tr("Скачать");
+                    text: item.available ? (root.browser ? @tr("Save a copy") : @tr("File location")) : @tr("Download");
                     touch: root.touch;
                     enabled: !root.busy;
                     clicked => { root.download(item.id); }

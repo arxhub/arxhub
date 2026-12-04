@@ -281,6 +281,7 @@ name = "arx-collaboration"
 version = "0.1.0"
 dependencies = [
  "arx-core",
+ "arx-i18n",
  "automerge",
  "fs4",
  "percent-encoding",
@@ -305,6 +306,7 @@ name = "arx-compose-media"
 version = "0.1.0"
 dependencies = [
  "arx-compose",
+ "arx-i18n",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-video",
@@ -338,6 +340,7 @@ dependencies = [
  "arx-editor",
  "arx-foundation",
  "arx-hotkeys",
+ "arx-i18n",
  "arx-relay",
  "arx-siyuan",
  "arx-space",
@@ -347,6 +350,7 @@ dependencies = [
  "futures-util",
  "i-slint-core",
  "i-slint-renderer-software",
+ "icu_decimal",
  "image",
  "jni 0.21.1",
  "js-sys",
@@ -355,11 +359,13 @@ dependencies = [
  "ndk-sys 0.6.0+11769913",
  "percent-encoding",
  "regex",
+ "rspolib",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "slint",
  "slint-build",
+ "sys-locale",
  "tempfile",
  "unicode-linebreak",
  "url",
@@ -376,6 +382,7 @@ version = "0.1.0"
 dependencies = [
  "arx-codemirror-languages",
  "arx-core",
+ "arx-i18n",
  "arx-lezer",
  "html-escape",
  "serde_json",
@@ -400,7 +407,18 @@ name = "arx-hotkeys"
 version = "0.1.0"
 dependencies = [
  "arx-core",
+ "arx-i18n",
  "serde_json",
+]
+
+[[package]]
+name = "arx-i18n"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icu_decimal",
+ "icu_locale_core",
+ "rspolib",
 ]
 
 [[package]]
@@ -453,6 +471,7 @@ version = "0.1.0"
 dependencies = [
  "arx-collaboration",
  "arx-core",
+ "arx-i18n",
  "base64",
  "percent-encoding",
  "quick-xml",
@@ -472,6 +491,7 @@ dependencies = [
  "arx-collaboration",
  "arx-core",
  "arx-foundation",
+ "arx-i18n",
  "arx-query",
  "arx-relay",
  "arx-siyuan",

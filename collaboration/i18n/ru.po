@@ -1,0 +1,59 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Cell has changed"
+msgstr "Ячейка уже изменилась"
+
+msgid "Cell unavailable"
+msgstr "Ячейка недоступна"
+
+msgid "Cells unavailable"
+msgstr "Ячейки недоступны"
+
+msgid "Clipboard does not contain a rectangular range"
+msgstr "Буфер обмена не содержит прямоугольный диапазон"
+
+msgid "Column is at the table edge"
+msgstr "Столбец у края таблицы"
+
+msgid "Corrupt cell contents"
+msgstr "Повреждено содержимое ячейки"
+
+msgid "Corrupt cell fragment"
+msgstr "Повреждён фрагмент ячеек"
+
+msgid "Fragment size does not match the table range"
+msgstr "Размер фрагмента не подходит к диапазону таблицы"
+
+msgid "Invalid table grid"
+msgstr "Некорректная сетка таблицы"
+
+msgid "Operation unavailable for this cell"
+msgstr "Операция недоступна для выбранной ячейки"
+
+msgid "Row is at the table edge"
+msgstr "Строка у края таблицы"
+
+msgid "Select several cells"
+msgstr "Выберите несколько ячеек"
+
+msgid "Select the entire merged cell"
+msgstr "Выделите объединённую ячейку целиком"
+
+msgid "Split merged cells to paste multiple values"
+msgstr "Разделите объединённую ячейку для вставки нескольких значений"
+
+msgid "Split the cell crossing this boundary first"
+msgstr "Сначала разделите пересекающую границу ячейку"
+
+msgid "Table not found"
+msgstr "Таблица не найдена"
+
+msgid "Table rows unavailable"
+msgstr "Строки таблицы недоступны"
+
+msgid "Unsupported cell contents"
+msgstr "Неподдерживаемое содержимое ячейки"

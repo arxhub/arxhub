@@ -19,11 +19,17 @@ impl Draft {
     pub fn parse(source: String, data: &[u8], sha256: String) -> Result<Self> {
         let tree: Value = serde_json::from_slice(data)?;
         if kind(&tree) != "NodeDocument" {
-            return Err(Error::invalid("not a plaintext SiYuan document"));
+            return Err(Error::invalid(arx_i18n::tr!(
+                "not a plaintext SiYuan document"
+            )));
         }
         let id = node_id(&tree)
             .filter(|id| valid_id(id))
-            .ok_or_else(|| Error::invalid("SiYuan document is missing a valid source ID"))?
+            .ok_or_else(|| {
+                Error::invalid(arx_i18n::tr!(
+                    "SiYuan document is missing a valid source ID"
+                ))
+            })?
             .to_owned();
         let title = tree["Properties"]["title"]
             .as_str()
@@ -157,9 +163,9 @@ fn insert_target<'a>(
     value: Target<'a>,
 ) -> Result<()> {
     if targets.insert(id, value).is_some() {
-        return Err(Error::invalid(format!(
-            "multiple exported blocks use the same source ID: {id}"
-        )));
+        return Err(Error::invalid(
+            arx_i18n::tr!("multiple exported blocks use the same source ID: {id}"; id),
+        ));
     }
     Ok(())
 }

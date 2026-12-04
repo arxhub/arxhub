@@ -28,7 +28,7 @@ pub fn pick(done: impl FnOnce(Result<Option<Archive>>) + 'static) -> Result<()> 
 }
 
 #[cfg(target_os = "android")]
-pub use native::{block_clipboard, init_android, save_android};
+pub use native::{block_clipboard, init_android, save_android, system_locales};
 
 #[cfg(target_arch = "wasm32")]
 mod web {
@@ -89,7 +89,7 @@ export function selectFile(accept, archive) {
             let result = async {
                 let selected = JsFuture::from(promise)
                     .await
-                    .map_err(|_| "Не удалось прочитать выбранный ZIP")?;
+                    .map_err(|_| arx_i18n::tr!("Could not read the selected ZIP"))?;
                 if selected.is_null() {
                     return Ok(None);
                 }
@@ -105,14 +105,20 @@ export function selectFile(accept, archive) {
         from_chunks(
             JsFuture::from(read_chunks(file))
                 .await
-                .map_err(|_| "Ошибка чтения файла")?,
+                .map_err(|_| arx_i18n::tr!("File read failed"))?,
         )
     }
 
     fn from_chunks(selected: JsValue) -> Result<Archive> {
         let parts = Array::from(&selected);
-        let name = parts.get(0).as_string().ok_or("Имя архива недоступно")?;
-        let length = parts.get(1).as_f64().ok_or("Размер архива недоступен")? as u64;
+        let name = parts
+            .get(0)
+            .as_string()
+            .ok_or(arx_i18n::tr!("Archive name unavailable"))?;
+        let length = parts
+            .get(1)
+            .as_f64()
+            .ok_or(arx_i18n::tr!("Archive size unavailable"))? as u64;
         Ok(Archive {
             name,
             reader: Box::new(BrowserArchive {
@@ -180,7 +186,7 @@ mod native {
     fn open(path: PathBuf) -> Result<Archive> {
         let name = path
             .file_name()
-            .ok_or("Имя архива недоступно")?
+            .ok_or(arx_i18n::tr!("Archive name unavailable"))?
             .to_string_lossy()
             .into_owned();
         let reader = File::open(path)?;
@@ -219,9 +225,10 @@ mod native {
             move || match receive.try_recv() {
                 Ok(result) => Some(result.map_err(Into::into)),
                 Err(mpsc::TryRecvError::Empty) => None,
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    Some(Err("Не удалось завершить операцию с файлом".into()))
-                }
+                Err(mpsc::TryRecvError::Disconnected) => Some(Err(arx_i18n::tr!(
+                    "Could not complete the file operation"
+                )
+                .into())),
             },
             done,
         );
@@ -251,14 +258,14 @@ mod native {
                         &[
                             "--file-selection",
                             if zip {
-                                "--title=Выбрать ZIP"
+                                arx_i18n::tr!("--title=Choose ZIP")
                             } else {
-                                "--title=Выбрать файл"
+                                arx_i18n::tr!("--title=Choose file")
                             },
                             if zip {
                                 "--file-filter=ZIP | *.zip"
                             } else {
-                                "--file-filter=Все файлы | *"
+                                arx_i18n::tr!("--file-filter=All files | *")
                             },
                         ] as &[&str],
                     ),
@@ -270,13 +277,13 @@ mod native {
                             if zip {
                                 "*.zip|ZIP"
                             } else {
-                                "*|Все файлы"
+                                arx_i18n::tr!("*|All files")
                             },
                             "--title",
                             if zip {
-                                "Выбрать ZIP"
+                                arx_i18n::tr!("Choose ZIP")
                             } else {
-                                "Выбрать файл"
+                                arx_i18n::tr!("Choose file")
                             },
                         ],
                     ),
@@ -291,7 +298,10 @@ mod native {
                         result => return result,
                     }
                 }
-                Err(format!("Системный выбор файла недоступен: {portal_error}").into())
+                Err(
+                    arx_i18n::tr!("System file picker unavailable: {portal_error}"; portal_error)
+                        .into(),
+                )
             }
         }
     }
@@ -311,7 +321,9 @@ mod native {
             "/org/freedesktop/portal/desktop",
             "org.freedesktop.portal.FileChooser",
         )?;
-        let unique = connection.unique_name().ok_or("Нет адреса D-Bus")?;
+        let unique = connection
+            .unique_name()
+            .ok_or(arx_i18n::tr!("No D-Bus address"))?;
         let sender = unique.as_str().trim_start_matches(':').replace('.', "_");
         let token = format!("arx_zip_{}", std::process::id());
         let expected = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
@@ -330,7 +342,7 @@ mod native {
                 Value::from(vec![if zip {
                     ("ZIP", vec![(0u32, "*.[zZ][iI][pP]")])
                 } else {
-                    ("Все файлы", vec![(0u32, "*")])
+                    (arx_i18n::tr!("All files"), vec![(0u32, "*")])
                 }]),
             ),
         ]);
@@ -339,9 +351,9 @@ mod native {
             &(
                 "",
                 if zip {
-                    "Выбрать ZIP"
+                    arx_i18n::tr!("Choose ZIP")
                 } else {
-                    "Выбрать файл"
+                    arx_i18n::tr!("Choose file")
                 },
                 options,
             ),
@@ -358,35 +370,46 @@ mod native {
             .receive_signal("Response")?
             .next()
         }
-        .ok_or("Диалог выбора файла прерван")?;
+        .ok_or(arx_i18n::tr!("File picker interrupted"))?;
         let (status, mut results): (u32, HashMap<String, OwnedValue>) =
             message.body().deserialize()?;
         match status {
             0 => {
-                let uris: Vec<String> =
-                    results.remove("uris").ok_or("Файл не выбран")?.try_into()?;
-                let uri = uris.first().ok_or("Файл не выбран")?;
+                let uris: Vec<String> = results
+                    .remove("uris")
+                    .ok_or(arx_i18n::tr!("No file selected"))?
+                    .try_into()?;
+                let uri = uris.first().ok_or(arx_i18n::tr!("No file selected"))?;
                 let path = url::Url::parse(uri)?
                     .to_file_path()
-                    .map_err(|_| "Выберите локальный файл")?;
+                    .map_err(|_| arx_i18n::tr!("Choose a local file"))?;
                 Ok(Some(path))
             }
             1 => Ok(None),
-            _ => Err("Системный диалог не смог выбрать файл".into()),
+            _ => Err(arx_i18n::tr!("System dialog could not choose a file").into()),
         }
     }
 
     #[cfg(target_os = "macos")]
     fn choose_path(zip: bool) -> Result<Option<PathBuf>> {
-        command_selection(std::process::Command::new("osascript").args([
-            "-e", if zip { r#"POSIX path of (choose file with prompt "Выбрать ZIP" of type {"public.zip-archive"})"# } else { r#"POSIX path of (choose file with prompt "Выбрать файл")"# },
-        ]))
+        let prompt = if zip {
+            arx_i18n::tr!("Choose ZIP")
+        } else {
+            arx_i18n::tr!("Choose file")
+        };
+        let types = if zip {
+            r#" of type {"public.zip-archive"}"#
+        } else {
+            ""
+        };
+        let script = format!(r#"POSIX path of (choose file with prompt "{prompt}"{types})"#);
+        command_selection(std::process::Command::new("osascript").args(["-e", &script]))
     }
 
     #[cfg(target_os = "windows")]
     fn choose_path(zip: bool) -> Result<Option<PathBuf>> {
         command_selection(std::process::Command::new("powershell.exe").args([
-            "-NoProfile", "-STA", "-Command", &format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $d=New-Object Windows.Forms.OpenFileDialog; $d.Filter='{}'; if ($d.ShowDialog() -eq 'OK') {{ $d.FileName }}", if zip { "ZIP (*.zip)|*.zip" } else { "All files|*.*" }),
+            "-NoProfile", "-STA", "-Command", &format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $d=New-Object Windows.Forms.OpenFileDialog; $d.Filter='{}'; if ($d.ShowDialog() -eq 'OK') {{ $d.FileName }}", if zip { "ZIP (*.zip)|*.zip".to_owned() } else { format!("{}|*.*", arx_i18n::tr!("All files")) }),
         ]))
     }
 
@@ -401,7 +424,7 @@ mod native {
         if output.status.code() == Some(1) {
             return Ok(None);
         }
-        Err("Не удалось открыть системный выбор файла".into())
+        Err(arx_i18n::tr!("Could not open the system file picker").into())
     }
 
     #[cfg(not(any(
@@ -411,11 +434,11 @@ mod native {
         target_os = "android"
     )))]
     fn choose_path(zip: bool) -> Result<Option<PathBuf>> {
-        Err("Системный выбор файла недоступен".into())
+        Err(arx_i18n::tr!("System file picker unavailable").into())
     }
 
     #[cfg(target_os = "android")]
     mod android;
     #[cfg(target_os = "android")]
-    pub use android::{block_clipboard, init_android, pick_file, save_android};
+    pub use android::{block_clipboard, init_android, pick_file, save_android, system_locales};
 }

@@ -55,7 +55,8 @@ impl SheetsExtension {
             for column in embed.from.column..=embed.to.column {
                 let address = Point { row, column }.address();
                 let text = cells.get(&address).map_or(Ok(""), |cell| {
-                    cell.as_str().ok_or(EditorError("Неверное значение ячейки"))
+                    cell.as_str()
+                        .ok_or(EditorError(arx_i18n::msgid!("Invalid cell value")))
                 })?;
                 cells_in_row.push(Cell {
                     address,
@@ -80,13 +81,14 @@ impl SheetsExtension {
         text: &str,
     ) -> Result<bool, EditorError> {
         let embed = Embed::open(document, index)?;
-        let point = Point::parse(address).ok_or(EditorError("Неверный адрес ячейки"))?;
+        let point =
+            Point::parse(address).ok_or(EditorError(arx_i18n::msgid!("Invalid cell address")))?;
         if point.address() != address
             || !(embed.from.row..=embed.to.row).contains(&point.row)
             || !(embed.from.column..=embed.to.column).contains(&point.column)
             || text.encode_utf16().count() > 4096
         {
-            return Err(EditorError("Ячейка недоступна для правки"));
+            return Err(EditorError(arx_i18n::msgid!("Cell cannot be edited")));
         }
         let pointer = embed.cells;
         let cells = document
@@ -94,7 +96,8 @@ impl SheetsExtension {
             .pointer(&pointer)
             .expect("validated cell map");
         let before = cells.get(address).map_or(Ok(""), |cell| {
-            cell.as_str().ok_or(EditorError("Неверное значение ячейки"))
+            cell.as_str()
+                .ok_or(EditorError(arx_i18n::msgid!("Invalid cell value")))
         })?;
         if before == text {
             return Ok(false);
@@ -125,22 +128,23 @@ impl<'a> Embed<'a> {
                 block["type"] == SHEET_BLOCK
                     && document.supports(CONTRIBUTION, CONTRIBUTION_VERSION)
             })
-            .ok_or(EditorError("Таблица недоступна"))?;
+            .ok_or(EditorError(arx_i18n::msgid!("Spreadsheet unavailable")))?;
         let attrs = &block["attrs"];
-        let path = attrs["path"]
-            .as_str()
-            .ok_or(EditorError("Не задан файл таблицы"))?;
+        let path = attrs["path"].as_str().ok_or(EditorError(arx_i18n::msgid!(
+            "Spreadsheet file not specified"
+        )))?;
         // shortcut: the demo has one companion .arxs, resolve arbitrary vault paths when it gains vault access.
         if path != DEMO_WORKBOOK_PATH {
-            return Err(EditorError("Файл таблицы не найден"));
+            return Err(EditorError(arx_i18n::msgid!("Spreadsheet file not found")));
         }
         let sheet = attrs["sheet"]
             .as_str()
-            .ok_or(EditorError("Не задан лист"))?;
+            .ok_or(EditorError(arx_i18n::msgid!("Sheet not specified")))?;
         let range = attrs["range"]
             .as_str()
-            .ok_or(EditorError("Не задан диапазон"))?;
-        let (from, to) = range_bounds(range).ok_or(EditorError("Неверный диапазон"))?;
+            .ok_or(EditorError(arx_i18n::msgid!("Range not specified")))?;
+        let (from, to) =
+            range_bounds(range).ok_or(EditorError(arx_i18n::msgid!("Invalid range")))?;
 
         let workbook = &document.companion;
         let pointer = match workbook["version"].as_u64() {
@@ -153,14 +157,14 @@ impl<'a> Embed<'a> {
                             .iter()
                             .position(|entry| sheet.is_empty() || entry["name"] == sheet)
                     })
-                    .ok_or(EditorError("Лист не найден"))?;
+                    .ok_or(EditorError(arx_i18n::msgid!("Sheet not found")))?;
                 format!("/sheets/{index}/sheet")
             }
-            _ => return Err(EditorError("Не удалось открыть лист")),
+            _ => return Err(EditorError(arx_i18n::msgid!("Could not open sheet"))),
         };
         let worksheet = workbook
             .pointer(&pointer)
-            .ok_or(EditorError("Лист не найден"))?;
+            .ok_or(EditorError(arx_i18n::msgid!("Sheet not found")))?;
         if worksheet["version"] != 1
             || worksheet["rows"]
                 .as_u64()
@@ -170,7 +174,9 @@ impl<'a> Embed<'a> {
                 .is_none_or(|columns| !(to.column..=256).contains(&columns))
             || !worksheet["cells"].is_object()
         {
-            return Err(EditorError("Диапазон выходит за пределы листа"));
+            return Err(EditorError(arx_i18n::msgid!(
+                "Range exceeds sheet dimensions"
+            )));
         }
         Ok(Self {
             path,

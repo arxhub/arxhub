@@ -1,3 +1,5 @@
+#[path = "../i18n/catalogs.rs"]
+mod catalogs;
 mod compose_build;
 use std::{
     collections::HashMap,
@@ -56,6 +58,7 @@ fn view_condition(kind: &str, requires_rows: bool) -> String {
 }
 
 const SETTINGS: &[(&str, &str, &str)] = &[
+    ("language", "Language", "plugins/language.slint"),
     ("data", "Data", "plugins/data-settings.slint"),
     ("appearance", "Appearance", "plugins/appearance.slint"),
     (
@@ -214,7 +217,17 @@ fn main() {
     fs::write(&host, source).expect("write Slint block renderer");
 
     settings_views(&out);
+    let translations = out.join("translations");
+    let locale_dir = translations.join("ru/LC_MESSAGES");
+    fs::create_dir_all(&locale_dir).unwrap();
+    fs::write(
+        locale_dir.join("arx-demo.po"),
+        catalogs::load(Path::new("..")).to_string(),
+    )
+    .unwrap();
     let config = slint_build::CompilerConfiguration::new()
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None)
+        .with_bundled_translations(translations)
         .with_library_paths(HashMap::from([
             ("demo-ui".into(), PathBuf::from("ui")),
             ("compose-ui".into(), PathBuf::from("ui/compose-api.slint")),

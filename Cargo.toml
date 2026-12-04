@@ -1,5 +1,5 @@
 [workspace]
-members = ["compose", "plugins/media", "core", "editor", "hotkeys", "app", "foundation", "collaboration", "relay", "space", "budget", "query", "siyuan", "uikit", "uikit/harness"]
+members = ["i18n", "compose", "plugins/media", "core", "editor", "hotkeys", "app", "foundation", "collaboration", "relay", "space", "budget", "query", "siyuan", "uikit", "uikit/harness"]
 resolver = "3"
 exclude = ["deprecated", "vendor/codemirror-languages"]
 
@@ -9,6 +9,7 @@ rust-version = "1.94"
 license = "AGPL-3.0-or-later"
 
 [workspace.dependencies]
+arx-i18n = { path = "i18n" }
 arx-core = { path = "core" }
 arx-hotkeys = { path = "hotkeys" }
 arx-editor = { path = "editor" }

@@ -4,7 +4,7 @@ import { SettingsNavItem, SettingsBody, SettingsControls, SettingsSection } from
 export global AttachmentControls {
     out property <SettingsNavItem> navigation: {
         glyph: @image-url("../icons/archive.svg"),
-        description: @tr("Автоскачивание на устройстве"),
+        description: @tr("Automatic downloads on this device"),
     };
     in property <string> download-limit: "0";
     in property <string> draft-limit: "0";
@@ -19,12 +19,12 @@ export component AttachmentSection inherits SettingsSection {
     SettingsBody {
         touch: root.touch;
 
-        Text { text: @tr("Скачивание вложений"); font-size: Metrics.body; font-weight: 600; color: Theme.text; }
-        UiStatus { text: @tr("Для всех хранилищ на этом устройстве."); wrap: word-wrap; }
+        Text { text: @tr("Attachment downloads"); font-size: Metrics.body; font-weight: 600; color: Theme.text; }
+        UiStatus { text: @tr("For all vaults on this device."); wrap: word-wrap; }
         UiChoiceGroup {
             touch: root.touch;
             spacing: Geometry.unit * 2;
-            labels: [@tr("Только вручную"), @tr("Автоматически до…")];
+            labels: [@tr("Manual only"), @tr("Automatically up to…")];
             selected: AttachmentControls.automatic ? 1 : 0;
             choose(i) => {
                 AttachmentControls.automatic = i == 1;
@@ -33,12 +33,12 @@ export component AttachmentSection inherits SettingsSection {
         }
         if AttachmentControls.automatic: VerticalLayout {
             spacing: Geometry.unit;
-            UiStatus { text: @tr("Размер одного файла"); }
+            UiStatus { text: @tr("File size"); }
             HorizontalLayout {
                 spacing: Geometry.unit;
                 UiField {
                     touch: root.touch;
-                    accessible-label: @tr("Размер одного файла");
+                    accessible-label: @tr("File size");
                     input-type: root.touch ? InputType.number : InputType.text;
                     input-method-hints: { capitalization: none, auto-correct: false, auto-complete: false };
                     model-text: AttachmentControls.draft-limit;
@@ -48,7 +48,7 @@ export component AttachmentSection inherits SettingsSection {
                 UiChoiceGroup {
                     touch: root.touch;
                     horizontal: true;
-                    labels: [@tr("Б"), @tr("КиБ"), @tr("МиБ")];
+                    labels: [@tr("B"), @tr("KiB"), @tr("MiB")];
                     width: self.labels.length * (root.touch ? Metrics.touch : Metrics.strip) + (self.labels.length - 1) * self.spacing;
                     selected: AttachmentControls.unit;
                     choose(i) => { AttachmentControls.unit = i; AttachmentControls.change(); }

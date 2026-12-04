@@ -16,15 +16,36 @@ impl Pending {
     }
 }
 
+fn issue_kind(id: &str) -> &str {
+    match id {
+        "notebook_name" => arx_i18n::tr!("Notebook name"),
+        "unreadable_document" => arx_i18n::tr!("Unreadable document"),
+        "unsupported_entry" => arx_i18n::tr!("Unsupported entry"),
+        "conflict" => arx_i18n::tr!("Import conflict"),
+        "unsupported_block" => arx_i18n::tr!("Unsupported block"),
+        "unsupported_mark" => arx_i18n::tr!("Unsupported mark"),
+        "unsupported_inline" => arx_i18n::tr!("Unsupported inline element"),
+        "unresolved_block" => arx_i18n::tr!("Missing linked block"),
+        "unresolved_asset" => arx_i18n::tr!("Missing attachment"),
+        "unsupported_link" => arx_i18n::tr!("Unsupported link"),
+        other => other,
+    }
+}
+
 fn display_preview(ui: &MainWindow, archive: &Archive) {
     let report = &archive.plan.report;
+    let language = arx_i18n::current();
+    let tenths = ((u128::from(report.asset_bytes) * 10 + 524288) / 1048576) as u64;
+    let mut mib = icu_decimal::input::Decimal::from(tenths);
+    mib.multiply_pow10(-1);
+    mib.pad_end(-1);
     ui.set_import_status(
-        format!(
-            "{} документов · {} вложений · {:.1} МиБ · замечаний: {}",
-            report.notes,
-            report.assets,
-            report.asset_bytes as f64 / 1048576.,
-            report.issues.len()
+        arx_i18n::tr!(
+            "Documents: {} · attachments: {} · {} MiB · warnings: {}",
+            language.number(&(report.notes as u64).into()),
+            language.number(&(report.assets as u64).into()),
+            language.number(&mib),
+            language.number(&(report.issues.len() as u64).into())
         )
         .into(),
     );
@@ -34,11 +55,11 @@ fn display_preview(ui: &MainWindow, archive: &Archive) {
         .iter()
         .map(|n| ImportEntry {
             path: n.path.as_str().into(),
-            kind: "Документ".into(),
+            kind: arx_i18n::tr!("Document").into(),
         })
         .chain(report.issues.iter().map(|i| ImportEntry {
             path: i.source.as_str().into(),
-            kind: i.kind.into(),
+            kind: issue_kind(i.kind).into(),
         }))
         .collect();
     ui.set_import_files(model(files));
@@ -64,13 +85,23 @@ fn finish(
             .chain(&archive.plan.report.issues)
             .map(|i| ImportEntry {
                 path: i.source.as_str().into(),
-                kind: format!("{} · {}", i.kind, i.detail).into(),
+                kind: format!(
+                    "{} · {}",
+                    issue_kind(i.kind),
+                    match i.kind {
+                        "notebook_name"
+                        | "unreadable_document"
+                        | "unsupported_entry"
+                        | "conflict" => arx_i18n::translate(&i.detail),
+                        _ => &i.detail,
+                    }
+                )
+                .into(),
             })
             .collect(),
     ));
     ui.set_import_status(
-        format!(
-            "Добавлено: {} · Уже были: {} · Конфликты: {count}",
+        arx_i18n::tr!("Added: {} · Already present: {} · Conflicts: {count}"; count,
             report.created, report.already_imported
         )
         .into(),
@@ -83,6 +114,15 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     let pending = Rc::new(Pending {
         generation: Cell::new(0),
         archive: Default::default(),
+    });
+    let weak = ui.as_weak();
+    let preview = pending.clone();
+    ui.global::<LanguageControls>().on_refresh_import(move || {
+        if let Some(ui) = weak.upgrade()
+            && let Some(archive) = preview.archive.borrow().as_ref()
+        {
+            display_preview(&ui, archive);
+        }
     });
     let win = ui.as_weak();
     let p = pending.clone();
@@ -131,7 +171,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             return;
         }
         let Some(parser) = parser else {
-            ui.set_import_status("Импорт SiYuan отключён".into());
+            ui.set_import_status(arx_i18n::tr!("SiYuan import disabled").into());
             return;
         };
         p.reset();
@@ -157,7 +197,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 }
             };
             let name = file.name;
-            ui.set_import_status("Проверяем содержимое архива…".into());
+            ui.set_import_status(arx_i18n::tr!("Checking archive contents…").into());
             let complete = move |result: arx_siyuan::Result<Archive>| {
                 let Some(ui) = win.upgrade() else { return };
                 if p.generation.get() != token {
@@ -187,14 +227,14 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             return;
         }
         let Some(mut archive) = pending.archive.borrow_mut().take() else {
-            ui.set_import_status("Сначала выберите ZIP".into());
+            ui.set_import_status(arx_i18n::tr!("Choose a ZIP first").into());
             return;
         };
         let destination = dest.to_string();
         let is_shared = ui.get_vaults().iter().any(|v| v.id == dest && v.shared);
         if !dest.is_empty() && !ui.get_vaults().iter().any(|v| v.id == dest && v.writable) {
             pending.archive.replace(Some(archive));
-            ui.set_import_status("Хранилище недоступно для записи".into());
+            ui.set_import_status(arx_i18n::tr!("Vault is not writable").into());
             return;
         }
         let id = if dest.is_empty() {
@@ -220,7 +260,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             .expect("Documents owns Store")
             .clone();
         ui.set_import_busy(true);
-        ui.set_import_status("Импортируем в выбранное хранилище…".into());
+        ui.set_import_status(arx_i18n::tr!("Importing into the selected vault…").into());
         let state = session.clone();
         let win = ui.as_weak();
         let pending = pending.clone();
@@ -232,7 +272,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         .documents
                         .shared
                         .clone()
-                        .ok_or("Пространство недоступно")?;
+                        .ok_or(arx_i18n::tr!("Space unavailable"))?;
                     #[cfg(not(target_arch = "wasm32"))]
                     let report = connections.import(&id, &mut archive)?;
                     #[cfg(target_arch = "wasm32")]
@@ -246,7 +286,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         .documents
                         .local
                         .get_mut(&id)
-                        .ok_or("Хранилище недоступно")?
+                        .ok_or(arx_i18n::tr!("Vault unavailable"))?
                         .import(&store, &archive.plan)?;
                     Ok((id, report))
                 };
@@ -280,7 +320,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
         #[cfg(not(target_arch = "wasm32"))]
         if slint::spawn_local(work).is_err() {
             ui.set_import_busy(false);
-            ui.set_import_status("Не удалось запустить импорт".into());
+            ui.set_import_status(arx_i18n::tr!("Could not start import").into());
         }
         #[cfg(target_arch = "wasm32")]
         wasm_bindgen_futures::spawn_local(work);
@@ -307,7 +347,9 @@ fn inspect(
             let result = match recv.try_recv() {
                 Ok(r) => r,
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
-                Err(_) => Err(std::io::Error::other("Проверка архива прервана").into()),
+                Err(_) => {
+                    Err(std::io::Error::other(arx_i18n::tr!("Archive check interrupted")).into())
+                }
             };
             keep.stop();
             if let Some(f) = done.take() {
@@ -384,10 +426,12 @@ fn export_local(source: &std::path::Path, dest: &std::path::Path, hash: &str) ->
         if format!("{:x}", digest.finalize()) == hash {
             Ok(())
         } else {
-            Err("Содержимое копии вложения изменилось".into())
+            Err(arx_i18n::tr!("Attachment copy changed").into())
         }
     };
-    let parent = dest.parent().ok_or("Недопустимый путь вложения")?;
+    let parent = dest
+        .parent()
+        .ok_or(arx_i18n::tr!("Invalid attachment path"))?;
     fs::create_dir_all(parent)?;
     if dest.try_exists()? {
         return verify(dest);
@@ -406,7 +450,7 @@ fn export_local(source: &std::path::Path, dest: &std::path::Path, hash: &str) ->
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open_asset(store: &Store, id: &str, hash: &str, name: &str, ui: &MainWindow) -> Result<()> {
     if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("Недопустимый идентификатор вложения".into());
+        return Err(arx_i18n::tr!("Invalid attachment identifier").into());
     }
     let source = store.dir.join("vaults/assets").join(id).join(hash);
     let name = download_name(name);
@@ -430,7 +474,7 @@ pub fn open_asset(store: &Store, id: &str, hash: &str, name: &str, ui: &MainWind
                 if let Some(ui) = window.upgrade() {
                     ui.set_activity(
                         match result {
-                            Ok(path) => format!("Файл на устройстве: {}", path.display()),
+                            Ok(path) => arx_i18n::tr!("File on this device: {}", path.display()),
                             Err(error) => error.to_string(),
                         }
                         .into(),
@@ -445,14 +489,14 @@ pub fn open_asset(store: &Store, id: &str, hash: &str, name: &str, ui: &MainWind
 pub(crate) async fn cache(id: &str) -> Result<web_sys::Cache> {
     use wasm_bindgen::JsCast;
     let caches = web_sys::window()
-        .ok_or("Нет окна")?
+        .ok_or(arx_i18n::tr!("No window"))?
         .caches()
-        .map_err(|_| "Кэш браузера недоступен")?;
+        .map_err(|_| arx_i18n::tr!("Browser cache unavailable"))?;
     wasm_bindgen_futures::JsFuture::from(caches.open(&format!("arxhub.local.assets.{id}")))
         .await
-        .map_err(|_| "Кэш вложений недоступен")?
+        .map_err(|_| arx_i18n::tr!("Attachment cache unavailable"))?
         .dyn_into()
-        .map_err(|_| "Кэш вложений недоступен".into())
+        .map_err(|_| arx_i18n::tr!("Attachment cache unavailable").into())
 }
 #[cfg(target_arch = "wasm32")]
 async fn stage_assets(_: &Store, id: &str, archive: &mut Archive) -> Result<()> {
@@ -465,25 +509,26 @@ async fn stage_assets(_: &Store, id: &str, archive: &mut Archive) -> Result<()> 
         let key = format!("/.arxhub-local-assets/{}", asset.sha256);
         if !JsFuture::from(cache.match_with_str(&key))
             .await
-            .map_err(|_| "Ошибка чтения кэша")?
+            .map_err(|_| arx_i18n::tr!("Cache read failed"))?
             .is_undefined()
         {
             continue;
         }
         use std::io::Read;
         let mut input = archive.open_asset(&asset)?;
-        let pipe = web_sys::TransformStream::new().map_err(|_| "Не удалось создать поток")?;
+        let pipe = web_sys::TransformStream::new()
+            .map_err(|_| arx_i18n::tr!("Could not create stream"))?;
         let writer = pipe
             .writable()
             .get_writer()
-            .map_err(|_| "Не удалось открыть поток")?;
+            .map_err(|_| arx_i18n::tr!("Could not open stream"))?;
         let response = web_sys::Response::new_with_opt_readable_stream(Some(&pipe.readable()))
-            .map_err(|_| "Не удалось открыть вложение")?;
+            .map_err(|_| arx_i18n::tr!("Could not open attachment"))?;
         let put = async {
             JsFuture::from(cache.put_with_str(&key, &response))
                 .await
                 .map_err(|_| -> Box<dyn std::error::Error> {
-                    "Не удалось сохранить вложение. Проверьте свободное место.".into()
+                    arx_i18n::tr!("Could not save attachment. Check free space.").into()
                 })?;
             Ok(())
         };
@@ -497,11 +542,11 @@ async fn stage_assets(_: &Store, id: &str, archive: &mut Archive) -> Result<()> 
                 let bytes = js_sys::Uint8Array::from(&chunk[..n]);
                 JsFuture::from(writer.write_with_chunk(&bytes))
                     .await
-                    .map_err(|_| "Запись вложения прервана")?;
+                    .map_err(|_| arx_i18n::tr!("Write interrupted"))?;
             }
             JsFuture::from(writer.close())
                 .await
-                .map_err(|_| "Запись вложения прервана")?;
+                .map_err(|_| arx_i18n::tr!("Write interrupted"))?;
             Ok::<_, Box<dyn std::error::Error>>(())
         };
         if let Err(e) = futures_util::future::try_join(put, send).await {
@@ -525,23 +570,28 @@ pub fn open_asset(_: &Store, id: &str, hash: &str, name: &str, ui: &MainWindow) 
             let key = format!("/.arxhub-local-assets/{hash}");
             let response = JsFuture::from(c.match_with_str(&key))
                 .await
-                .map_err(|_| "Ошибка кэша")?
+                .map_err(|_| arx_i18n::tr!("Cache error"))?
                 .dyn_into::<web_sys::Response>()
-                .map_err(|_| "Вложение недоступно")?;
-            let blob = JsFuture::from(response.blob().map_err(|_| "Ошибка вложения")?)
-                .await
-                .map_err(|_| "Ошибка вложения")?
-                .dyn_into::<web_sys::Blob>()
-                .map_err(|_| "Ошибка вложения")?;
-            let win = web_sys::window().ok_or("Нет окна")?;
+                .map_err(|_| arx_i18n::tr!("Attachment unavailable"))?;
+            let blob = JsFuture::from(
+                response
+                    .blob()
+                    .map_err(|_| arx_i18n::tr!("Attachment error"))?,
+            )
+            .await
+            .map_err(|_| arx_i18n::tr!("Attachment error"))?
+            .dyn_into::<web_sys::Blob>()
+            .map_err(|_| arx_i18n::tr!("Attachment error"))?;
+            let win = web_sys::window().ok_or(arx_i18n::tr!("No window"))?;
             let a = win
                 .document()
-                .ok_or("Нет документа")?
+                .ok_or(arx_i18n::tr!("No document"))?
                 .create_element("a")
-                .map_err(|_| "Нет ссылки")?
+                .map_err(|_| arx_i18n::tr!("No link"))?
                 .dyn_into::<web_sys::HtmlAnchorElement>()
-                .map_err(|_| "Нет ссылки")?;
-            let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(|_| "Нет ссылки")?;
+                .map_err(|_| arx_i18n::tr!("No link"))?;
+            let url = web_sys::Url::create_object_url_with_blob(&blob)
+                .map_err(|_| arx_i18n::tr!("No link"))?;
             a.set_href(&url);
             a.set_download(&name);
             a.click();

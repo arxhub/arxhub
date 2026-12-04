@@ -133,7 +133,7 @@ component DocumentRow inherits SelectionSurface {
                 y: prefix.first-line-center - self.height / 2;
                 width: parent.width;
                 height: root.touch ? Metrics.touch : Metrics.control;
-                accessible-label: @tr("Выполнено");
+                accessible-label: @tr("Completed");
                 checked: root.item.task == 2;
                 toggled => { root.activated(); root.edited(root.item.id, "toggle-task", ""); }
             }
@@ -325,7 +325,7 @@ export component DocumentView inherits UiScroll {
         if root.file != "" && root.blocks.length == 0: BlockActions {
             file: root.file;
             touch: root.touch;
-            label: @tr("Добавить блок");
+            label: @tr("Add block");
         }
         for leader[first] in root.blocks: band := VerticalLayout {
             if leader.column-group == "": regular := DocumentRow {

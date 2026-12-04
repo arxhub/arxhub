@@ -6,7 +6,7 @@ import { AttachmentControls, AttachmentSection } from "attachment-settings.slint
 export global DataControls {
     out property <SettingsNavItem> navigation: {
         glyph: @image-url("../icons/folders.svg"),
-        description: self.has-attachments ? @tr("Хранилища и вложения") : @tr("Хранилища"),
+        description: self.has-attachments ? @tr("Vaults and attachments") : @tr("Vaults"),
     };
     in property <bool> has-attachments;
     in property <[VaultChoice]> vaults;
@@ -17,8 +17,8 @@ export global DataControls {
 export component DataSection inherits SettingsSection {
     private property <string> active: root.page == "" && !root.touch ? "vaults" : root.page;
     private property <[{ id: string, title: string, hint: string }]> pages: [
-        { id: "vaults", title: @tr("Хранилища"), hint: @tr("Файлы и состояние обмена") },
-        { id: "attachments", title: @tr("Вложения"), hint: AttachmentControls.navigation.description },
+        { id: "vaults", title: @tr("Vaults"), hint: @tr("Files and sync status") },
+        { id: "attachments", title: @tr("Attachments"), hint: AttachmentControls.navigation.description },
     ];
     if !root.touch && root.vault-id == "": HorizontalLayout {
         height: Metrics.strip;
@@ -53,22 +53,22 @@ export component DataSection inherits SettingsSection {
             for vault in DataControls.vaults: SettingsBodyRow {
                 touch: root.touch; label: vault.label;
                 glyph: vault.shared ? @image-url("../icons/cloud.svg") : @image-url("../icons/folder.svg");
-                description: vault.shared ? (vault.delivery == "" ? @tr("Требуется подключение") : vault.delivery) : @tr("На этом устройстве");
+                description: vault.shared ? (vault.delivery == "" ? @tr("Connection required") : vault.delivery) : @tr("On this device");
                 activated => { root.vault-id = vault.id; }
             }
-            UiButton { touch: root.touch; text: @tr("Создать хранилище"); clicked => { DataControls.open-documents("create", ""); } }
-            if DataControls.can-connect: UiButton { touch: root.touch; text: @tr("Подключить общее"); clicked => { DataControls.open-documents("connect", ""); } }
+            UiButton { touch: root.touch; text: @tr("Create vault"); clicked => { DataControls.open-documents("create", ""); } }
+            if DataControls.can-connect: UiButton { touch: root.touch; text: @tr("Connect shared"); clicked => { DataControls.open-documents("connect", ""); } }
         }
         for vault in DataControls.vaults: Rectangle {
             visible: root.vault-id == vault.id;
             if root.vault-id == vault.id: SettingsBody {
                 touch: root.touch;
                 Text { text: vault.label; font-size: Metrics.heading; color: Theme.text; wrap: word-wrap; }
-                UiStatus { text: vault.shared ? @tr("Общее хранилище") : @tr("На этом устройстве"); }
+                UiStatus { text: vault.shared ? @tr("Shared vault") : @tr("On this device"); }
                 if vault.shared: UiStatus { text: vault.delivery; wrap: word-wrap; }
                 UiButton {
                     touch: root.touch;
-                    text: vault.shared && !vault.ready ? @tr("Подключить профиль") : @tr("Открыть в Документах");
+                    text: vault.shared && !vault.ready ? @tr("Connect profile") : @tr("Open in Documents");
                     clicked => { DataControls.open-documents(vault.shared && !vault.ready ? "connect" : "open", vault.id); }
                 }
             }

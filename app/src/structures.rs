@@ -179,6 +179,7 @@ impl<'a> Structure<'a> {
         let Ok(layout) = arx_collaboration::NoteTableLayout::from_rows(raw_rows) else {
             return Ok(row);
         };
+        row.table_full_width = table.raw["attrs"]["fullWidth"].as_bool().unwrap_or(false);
         row.table_columns = layout.width as i32;
         let mut rows = Vec::new();
         let mut path = table.path.clone();
@@ -220,10 +221,15 @@ impl<'a> Structure<'a> {
                     rowspan: area.rows as i32,
                     colspan: area.columns as i32,
                     text: if paragraphs.is_empty() {
-                        readable(&cell.raw).into()
+                        readable(&cell.raw)
                     } else {
-                        Default::default()
-                    },
+                        paragraphs
+                            .iter()
+                            .map(|p| p.text.as_str())
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    }
+                    .into(),
                     header,
                     align: raw["attrs"]["align"].as_str().unwrap_or("").into(),
                     paragraphs: model(paragraphs),

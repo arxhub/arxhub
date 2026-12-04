@@ -93,8 +93,6 @@ export component UiInlineInput inherits Rectangle {
         : root.single-line ? Metrics.control : max(Metrics.control, input.preferred-height + Geometry.unit * 2);
     preferred-height: root.min-height;
     vertical-stretch: 0;
-    border-color: Theme.focus;
-    border-width: root.has-focus && root.show-focus-ring ? Geometry.focus-ring : 0px;
     forward-focus: input;
     accessible-role: text-input;
     accessible-value: input.text;
@@ -109,10 +107,10 @@ export component UiInlineInput inherits Rectangle {
                 title: title;
                 activated => { root.selection-action(i); }
             }
-            MenuItem { title: @tr("Вырезать"); activated => { if !root.clipboard-action("cut") { input.cut(); } } }
-            MenuItem { title: @tr("Копировать"); activated => { if !root.clipboard-action("copy") { input.copy(); } } }
-            MenuItem { title: @tr("Вставить"); activated => { if !root.clipboard-action("paste") { input.paste(); } } }
-            MenuItem { title: @tr("Выделить всё"); activated => { input.select-all(); } }
+            MenuItem { title: @tr("Cut"); activated => { if !root.clipboard-action("cut") { input.cut(); } } }
+            MenuItem { title: @tr("Copy"); activated => { if !root.clipboard-action("copy") { input.copy(); } } }
+            MenuItem { title: @tr("Paste"); activated => { if !root.clipboard-action("paste") { input.paste(); } } }
+            MenuItem { title: @tr("Select all"); activated => { input.select-all(); } }
         }
 
         Rectangle {
@@ -161,6 +159,15 @@ export component UiInlineInput inherits Rectangle {
 
     // Range adornments share the input's box and must paint above its native text.
     Rectangle { z: 1; @children }
+    if root.has-focus && root.show-focus-ring: Rectangle {
+        z: 2;
+        // Leave the caret visible at column zero in inputs with flush text.
+        x: min(0px, root.input-inset - Geometry.focus-ring);
+        width: root.width - 2 * self.x;
+        height: root.height;
+        border-width: Geometry.focus-ring;
+        border-color: Theme.focus;
+    }
 
     changed model-text => {
         if input.text != root.model-text { input.text = root.model-text; }

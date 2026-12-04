@@ -51,16 +51,18 @@ fn apply(
     let path = session.change_replica(space, |replica| {
         let current = replica
             .open_note_block(note, block)?
-            .ok_or("Блок уже удалён")?;
+            .ok_or(arx_i18n::tr!("Block already deleted"))?;
         if !accepts(&current.kind) || current.raw["attrs"]["path"] != *old_path {
-            return Err("Вложение изменилось во время выбора файла".into());
+            return Err(arx_i18n::tr!("Attachment changed while choosing a file").into());
         }
         let mut candidate = None;
         let address = if let Some(pointer) = asset.pointer {
             let path = format!("Вложения/{}/{}.arxlfs", asset.hash, asset.name);
             if let Some(existing) = replica.objects()?.into_iter().find(|o| o.path == path) {
                 if arx_space::lfs_format::parse_pointer(&replica.file(&existing.id)?)? != pointer {
-                    return Err("Одноимённое вложение уже изменилось".into());
+                    return Err(
+                        arx_i18n::tr!("An attachment with this name has already changed").into(),
+                    );
                 }
                 existing.id
             } else {
@@ -108,7 +110,7 @@ fn validate_name(name: &str) -> Result<()> {
         || name.contains(['/', '\\'])
         || name.chars().any(char::is_control)
     {
-        return Err("Некорректное имя файла".into());
+        return Err(arx_i18n::tr!("Invalid file name").into());
     }
     Ok(())
 }
@@ -191,12 +193,12 @@ async fn stage(
             crate::attachments::CacheLocation::new(upload.space, &upload.identity, pointer)?;
         let cache = crate::attachments::shared_cache().await?;
         let response = web_sys::Response::new_with_opt_blob(Some(&selected))
-            .map_err(|_| "Ошибка чтения файла")?;
+            .map_err(|_| arx_i18n::tr!("File read failed"))?;
         JsFuture::from(
             cache.put_with_str(&format!("/.arxhub-attachment/{}", location.key), &response),
         )
         .await
-        .map_err(|_| "Не удалось сохранить локальную копию вложения")?;
+        .map_err(|_| arx_i18n::tr!("Could not save a local copy of the attachment"))?;
         let mut result = shared_file(name, pointer);
         if !selected.type_().is_empty() {
             result.mime = selected.type_();
@@ -208,19 +210,19 @@ async fn stage(
     for start in (0..size).step_by(1024 * 1024) {
         let slice = selected
             .slice_with_f64_and_f64(start as f64, (start + 1024 * 1024).min(size) as f64)
-            .map_err(|_| "Ошибка чтения файла")?;
+            .map_err(|_| arx_i18n::tr!("File read failed"))?;
         let data = JsFuture::from(slice.array_buffer())
             .await
-            .map_err(|_| "Ошибка чтения файла")?;
+            .map_err(|_| arx_i18n::tr!("File read failed"))?;
         sha.update(js_sys::Uint8Array::new(&data).to_vec());
     }
     let hash = format!("{:x}", sha.finalize());
     let cache = crate::vault_import::cache(space).await?;
-    let response =
-        web_sys::Response::new_with_opt_blob(Some(&selected)).map_err(|_| "Ошибка чтения файла")?;
+    let response = web_sys::Response::new_with_opt_blob(Some(&selected))
+        .map_err(|_| arx_i18n::tr!("File read failed"))?;
     JsFuture::from(cache.put_with_str(&format!("/.arxhub-local-assets/{hash}"), &response))
         .await
-        .map_err(|_| "Не удалось записать вложение в кэш браузера")?;
+        .map_err(|_| arx_i18n::tr!("Could not write attachment to the browser cache"))?;
     Ok(AttachedFile {
         mime: if selected.type_().is_empty() {
             arx_siyuan::attachment_mime(&name).into()
@@ -265,16 +267,17 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                             .documents
                             .shared
                             .as_ref()
-                            .ok_or("Хранилище недоступно")?
+                            .ok_or(arx_i18n::tr!("Vault unavailable"))?
                             .attachment_upload(space)?,
                     )
                 };
                 let block = editors::block_id(note, &encoded)?;
                 let node = state.with_replica(space, |r| {
-                    Ok(r.open_note_block(note, &block)?.ok_or("Блок недоступен")?)
+                    Ok(r.open_note_block(note, &block)?
+                        .ok_or(arx_i18n::tr!("Block unavailable"))?)
                 })?;
                 if !accepts(&node.kind) {
-                    return Err("Блок не принимает вложения".into());
+                    return Err(arx_i18n::tr!("This block does not accept attachments").into());
                 }
                 Ok((
                     block,
@@ -349,7 +352,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         async {
                             let file = JsFuture::from(picked)
                                 .await
-                                .map_err(|_| "Не удалось выбрать файл")?;
+                                .map_err(|_| arx_i18n::tr!("Could not choose a file"))?;
                             if file.is_null() {
                                 return Ok(None);
                             }
@@ -357,7 +360,8 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                                 stage(
                                     &space,
                                     upload,
-                                    file.dyn_into().map_err(|_| "Файл недоступен")?,
+                                    file.dyn_into()
+                                        .map_err(|_| arx_i18n::tr!("File unavailable"))?,
                                 )
                                 .await?,
                             ))

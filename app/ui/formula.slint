@@ -34,7 +34,7 @@ export component FormulaView inherits Rectangle {
     }
     fallback := Text {
         visible: !editor.has-focus && !picture.visible;
-        text: root.latex == "" ? @tr("Формула LaTeX") : root.latex;
+        text: root.latex == "" ? @tr("LaTeX formula") : root.latex;
         width: parent.width;
         height: parent.height;
         horizontal-alignment: center;
@@ -45,10 +45,11 @@ export component FormulaView inherits Rectangle {
         color: root.latex == "" ? Theme.muted : Theme.text;
     }
     editor := NoteInput {
+        framed: true;
         width: parent.width;
         height: parent.height;
         opacity: self.has-focus ? 1 : 0;
-        accessible-label: @tr("Формула LaTeX");
+        accessible-label: @tr("LaTeX formula");
         file: root.file; live-file:root.live-file; live-block:root.live-block;
         block-id: root.block.id;
         code: true;

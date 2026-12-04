@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+arx-i18n.workspace = true
 arx-codemirror-languages = { path = "../vendor/codemirror-languages" }
 arx-core.workspace = true
 arx-lezer = { path = "lezer" }

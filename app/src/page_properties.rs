@@ -17,7 +17,7 @@ pub(super) fn project(block: &NoteBlock) -> Result<BlockRow> {
     let tags = array(attrs, "tags")?
         .iter()
         .map(|tag| {
-            let tag = tag.as_str().ok_or("Недопустимый тег страницы")?;
+            let tag = tag.as_str().ok_or(arx_i18n::tr!("Invalid page tag"))?;
             Ok(field(tag, "", tag))
         })
         .collect::<Result<Vec<_>>>()?;
@@ -27,10 +27,12 @@ pub(super) fn project(block: &NoteBlock) -> Result<BlockRow> {
         .map(|(i, f)| {
             Ok(field(
                 &i.to_string(),
-                f["key"].as_str().ok_or("Недопустимое имя свойства")?,
+                f["key"]
+                    .as_str()
+                    .ok_or(arx_i18n::tr!("Invalid property name"))?,
                 f["value"]
                     .as_str()
-                    .ok_or("Недопустимое значение свойства")?,
+                    .ok_or(arx_i18n::tr!("Invalid property value"))?,
             ))
         })
         .collect::<Result<Vec<_>>>()?;
@@ -79,7 +81,7 @@ fn edit(
     let b = blocks
         .first()
         .filter(|b| b.kind == "properties")
-        .ok_or("Свойства страницы недоступны")?;
+        .ok_or(arx_i18n::tr!("Page properties unavailable"))?;
     let attrs = &b.raw["attrs"];
     let (attr, updated) = match key {
         "favorite" => ("favorite", json!(value == "true")),
@@ -102,24 +104,24 @@ fn edit(
                 fields.push(json!({"key":"","value":""}));
             } else {
                 let i = usize::try_from(index)?;
-                let item = fields.get_mut(i).ok_or("Свойство было удалено")?;
+                let item = fields.get_mut(i).ok_or(arx_i18n::tr!("Property deleted"))?;
                 if key == "field-remove" {
                     if item["key"].as_str() != Some(expected)
                         || item["value"].as_str() != Some(value)
                     {
-                        return Err("Свойство изменилось, откройте его снова".into());
+                        return Err(arx_i18n::tr!("Property changed. Open it again").into());
                     }
                     fields.remove(i);
                 } else {
                     if item[key].as_str() != Some(expected) {
-                        return Err("Свойство изменилось, откройте его снова".into());
+                        return Err(arx_i18n::tr!("Property changed. Open it again").into());
                     }
                     item[key] = json!(value);
                 }
             }
             ("fields", Value::Array(fields))
         }
-        _ => return Err("Неизвестная команда свойств страницы".into()),
+        _ => return Err(arx_i18n::tr!("Unknown page property command").into()),
     };
     r.execute_block(
         note,
@@ -137,6 +139,6 @@ fn array(attrs: &Value, key: &str) -> Result<Vec<Value>> {
         Some(value) => value
             .as_array()
             .cloned()
-            .ok_or_else(|| "Недопустимые свойства страницы".into()),
+            .ok_or_else(|| arx_i18n::tr!("Invalid page properties").into()),
     }
 }

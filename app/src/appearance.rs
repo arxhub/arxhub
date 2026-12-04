@@ -21,7 +21,9 @@ pub fn plugin() -> ServicePlugin {
         };
         ctx.contribute(
             settings::APPEARANCE,
-            settings::Section::new(10, "Оформление", move |ui| wire(ui, &preferences)),
+            settings::Section::new(10, arx_i18n::msgid!("Appearance"), move |ui| {
+                wire(ui, &preferences)
+            }),
         )
     })
     .requires::<Store>()
@@ -105,7 +107,7 @@ impl Preferences {
             .browser()?
             .get_item("arxhub.slint-demo.theme")
             .map(|id| ThemeChoice::from_id(id.as_deref().unwrap_or_default()))
-            .map_err(|_| io::Error::other("Не удалось прочитать тему"))
+            .map_err(|_| io::Error::other(arx_i18n::tr!("Could not read the theme")))
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -113,6 +115,6 @@ impl Preferences {
         self.store
             .browser()?
             .set_item("arxhub.slint-demo.theme", theme.id())
-            .map_err(|_| io::Error::other("Не удалось сохранить тему"))
+            .map_err(|_| io::Error::other(arx_i18n::tr!("Could not save the theme")))
     }
 }

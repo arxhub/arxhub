@@ -37,7 +37,7 @@ pub fn load(store: &Store) -> Result<BTreeSet<String>> {
 pub fn remember(store: &Store, id: &str) -> Result<()> {
     use std::{fs, io};
     let name = format!("{PREFIX}{id}");
-    address(&name).ok_or("Некорректный адрес пространства")?;
+    address(&name).ok_or(arx_i18n::tr!("Invalid space address"))?;
     fs::create_dir_all(&store.dir)?;
     match fs::File::options()
         .write(true)
@@ -56,7 +56,7 @@ pub fn remember(store: &Store, id: &str) -> Result<()> {
 #[cfg(target_arch = "wasm32")]
 pub fn load(store: &Store) -> Result<BTreeSet<String>> {
     let storage = store.browser()?;
-    let error = "Не удалось прочитать список общих пространств";
+    let error = arx_i18n::tr!("Could not read the list of shared spaces");
     let mut ids = BTreeSet::new();
     for index in 0..storage.length().map_err(|_| error)? {
         if let Some(id) = storage
@@ -74,9 +74,9 @@ pub fn load(store: &Store) -> Result<BTreeSet<String>> {
 #[cfg(target_arch = "wasm32")]
 pub fn remember(store: &Store, id: &str) -> Result<()> {
     let name = format!("{PREFIX}{id}");
-    address(&name).ok_or("Некорректный адрес пространства")?;
+    address(&name).ok_or(arx_i18n::tr!("Invalid space address"))?;
     store
         .browser()?
         .set_item(&name, "")
-        .map_err(|_| "Не удалось сохранить список общих пространств".into())
+        .map_err(|_| arx_i18n::tr!("Could not save the list of shared spaces").into())
 }

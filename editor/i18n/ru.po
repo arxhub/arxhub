@@ -1,0 +1,62 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Block not found"
+msgstr "Блок не найден"
+
+msgid "Block type already registered"
+msgstr "Тип блока уже зарегистрирован"
+
+msgid "Cell cannot be edited"
+msgstr "Ячейка недоступна для правки"
+
+msgid "Could not open sheet"
+msgstr "Не удалось открыть лист"
+
+msgid "Could not read .arx file"
+msgstr "Не удалось прочитать файл .arx"
+
+msgid "Could not read .arxs file"
+msgstr "Не удалось прочитать файл .arxs"
+
+msgid "Invalid cell address"
+msgstr "Недопустимый адрес ячейки"
+
+msgid "Invalid cell value"
+msgstr "Неверное значение ячейки"
+
+msgid "Invalid range"
+msgstr "Недопустимый диапазон"
+
+msgid "Object not found in linked file"
+msgstr "Объект не найден в связанном файле"
+
+msgid "Paragraph cannot be edited"
+msgstr "Абзац недоступен для правки"
+
+msgid "Range exceeds sheet dimensions"
+msgstr "Диапазон выходит за пределы листа"
+
+msgid "Range not specified"
+msgstr "Не задан диапазон"
+
+msgid "Sheet not found"
+msgstr "Лист не найден"
+
+msgid "Sheet not specified"
+msgstr "Не задан лист"
+
+msgid "Spreadsheet file not found"
+msgstr "Файл таблицы не найден"
+
+msgid "Spreadsheet file not specified"
+msgstr "Не задан файл таблицы"
+
+msgid "Spreadsheet unavailable"
+msgstr "Таблица недоступна"
+
+msgid "Unsupported .arx format"
+msgstr "Неподдерживаемый формат .arx"

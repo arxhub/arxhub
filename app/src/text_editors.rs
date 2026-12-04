@@ -36,14 +36,14 @@ fn code(_: &Replica, block: SharedBlock<'_>) -> Result<(String, Vec<FieldRow>)> 
     Ok((
         lang.into(),
         vec![FieldRow {
-            fields: model(vec![field("text", "Код", text)]),
+            fields: model(vec![field("text", arx_i18n::tr!("Code"), text)]),
         }],
     ))
 }
 
 fn edit_code(replica: &mut Replica, block: SharedBlock<'_>, key: &str, value: &str) -> Result<()> {
     if key != "text" {
-        return Err("Поле блока кода недоступно".into());
+        return Err(arx_i18n::tr!("Code block field unavailable").into());
     }
     replica.replace_source(
         TextSource::CodeBlock {
@@ -69,7 +69,7 @@ fn edit_range(
     insert: &str,
 ) -> Result<()> {
     if !replica.splice_source_if_current(TextSource::File(id), source, range, insert)? {
-        return Err("Файл изменился. Повторите правку в обновлённом тексте".into());
+        return Err(arx_i18n::tr!("File changed. Retry the edit in the updated text").into());
     }
     Ok(())
 }
@@ -396,7 +396,7 @@ pub fn edit_line(
                 None
             }
         })
-        .ok_or("Строка Markdown недоступна")?;
+        .ok_or(arx_i18n::tr!("Markdown line unavailable"))?;
     let value = value
         .replace("\r\n", "\n")
         .replace('\r', "\n")

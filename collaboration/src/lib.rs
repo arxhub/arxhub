@@ -163,6 +163,28 @@ impl Replica {
         self.doc.get_heads()
     }
 
+    /// Collect the managed files touched by an edit, including cross-document moves.
+    pub fn track_object_edits<T>(
+        &mut self,
+        changed: &mut std::collections::BTreeSet<String>,
+        edit: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        use automerge::{PatchAction, Prop};
+        self.doc.update_diff_cursor();
+        let result = edit(self);
+        for patch in self.doc.diff_incremental() {
+            if let Some((_, Prop::Map(id))) = patch.path.into_iter().next() {
+                changed.insert(id);
+            } else if let PatchAction::PutMap { key, .. } | PatchAction::DeleteMap { key } =
+                patch.action
+            {
+                changed.insert(key);
+            }
+        }
+        self.doc.reset_diff_cursor();
+        result
+    }
+
     pub fn changes_since(&mut self, heads: &[ChangeHash]) -> Vec<Vec<u8>> {
         self.doc
             .get_changes(heads)

@@ -10,7 +10,7 @@ const output = await mkdtemp(join(tmpdir(), 'arx-shared-image-'))
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
 const pageFor = async (profilePath, role) => {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, acceptDownloads: true })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, acceptDownloads: true })
   page.on('pageerror', (e) => errors.push(e.message))
   const profile = await readFile(profilePath, 'utf8')
   const relay = JSON.parse(profile).relay

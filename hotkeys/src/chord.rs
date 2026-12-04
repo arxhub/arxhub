@@ -53,10 +53,10 @@ pub fn normalize_chord(spec: &str) -> Result<String, String> {
             "mod" | "cmd" | "ctrl" | "control" | "meta" | "command" => 0,
             "alt" | "option" => 1,
             "shift" => 2,
-            _ => return Err(format!("Неизвестный модификатор «{name}»")),
+            _ => return Err(arx_i18n::tr!("Unknown modifier “{name}”"; name)),
         };
         if held[index] {
-            return Err(format!("Повторный модификатор «{name}»"));
+            return Err(arx_i18n::tr!("Repeated modifier “{name}”"; name));
         }
         held[index] = true;
         rest = rest[at + 1..].trim_start();
@@ -78,7 +78,7 @@ pub fn normalize_chord(spec: &str) -> Result<String, String> {
     {
         format!("F{n}")
     } else {
-        return Err(format!("Неизвестная клавиша «{rest}»"));
+        return Err(arx_i18n::tr!("Unknown key “{rest}”"; rest));
     };
     let mut result = String::new();
     for (down, label) in held.into_iter().zip(["Mod+", "Alt+", "Shift+"]) {

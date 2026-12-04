@@ -1,4 +1,4 @@
-import { Geometry, Metrics, Theme, ThemeChoice, UiStatus } from "@uikit";
+import { Geometry, Metrics, Theme, ThemeChoice, UiButton, UiField, UiStatus } from "@uikit";
 import { PluginControls } from "plugins/document-settings.slint";
 import { BlockRow, FieldRow, BlockField, InlineRun, SyntaxRole } from "block-model.slint";
 import { LocalDocument } from "local-document.slint";
@@ -131,6 +131,7 @@ export component MainWindow inherits Window {
     private property <bool> connecting-vault;
     private property <string> vault-dialog;
     private property <bool> mobile-properties;
+    private property <bool> language-open: EditorControls.language-target.file != "";
     private property <bool> editor-menu-open: EditorControls.phone-menu.file != "";
     private property <string> vault-dialog-context;
     private property <VaultChoice> context-vault;
@@ -144,7 +145,7 @@ export component MainWindow inherits Window {
         && root.virtual-keyboard-size.height > root.safe-area-insets.bottom
         ? root.virtual-keyboard-size.height : 0px;
     private property <bool> keyboard-open: root.keyboard-bottom > 0px;
-    out property <bool> hotkey-modal: root.showing-settings || root.vault-overlay-open || root.shared-open || root.mobile-properties || root.editor-menu-open || root.mobile-tabs || root.settings-more;
+    out property <bool> hotkey-modal: root.language-open || root.showing-settings || root.vault-overlay-open || root.shared-open || root.mobile-properties || root.editor-menu-open || root.mobile-tabs || root.settings-more;
     out property <bool> document-input-active: root.active-view == SectionView.documents && !root.vault-overlay-open && !root.shared-open && !root.mobile-properties
         && !(root.mobile && root.mobile-tree) && SlashPicker.file == "" && NoteNavigator.file == "";
     private property <bool> show-format: root.document-input-active && FormatControls.selection.file != ""
@@ -163,6 +164,10 @@ export component MainWindow inherits Window {
         overflow-selected: root.overflow-selected,
     };
 
+    in property <bool> custom-window-frame;
+    private property <bool> show-window-controls: root.custom-window-frame && !root.full-screen;
+    no-frame: root.custom-window-frame;
+    resize-border-width: root.show-window-controls && !root.maximized ? Geometry.unit : 0px;
     title: "ArxHub";
     min-width: 296px;
     min-height: 320px;
@@ -205,6 +210,7 @@ export component MainWindow inherits Window {
     copy-href(value) => { clipboard.text = value; clipboard.select-all(); clipboard.copy(); }
     clipboard := TextInput { visible: false; read-only: true; width: 0px; height: 0px; }
     public function back() -> bool {
+        if root.language-open { EditorControls.language-target = {}; return true; }
         if NoteNavigator.file != "" { NoteNavigator.dismiss(); return true; }
         if SlashPicker.file != "" { SlashPicker.dismiss(); return true; }
         if root.editor-menu-open { EditorControls.dismiss-menu(); return true; }
@@ -270,6 +276,10 @@ export component MainWindow inherits Window {
         else { vault-popup.close(); }
     }
 
+    changed language-open => {
+        if root.language-open { language-popup.show(); } else { language-popup.close(); }
+    }
+
     changed editor-menu-open => {
         if root.editor-menu-open { editor-menu.show(); } else { editor-menu.close(); }
     }
@@ -303,8 +313,13 @@ export component MainWindow inherits Window {
         }
         back => { return root.back(); }
 
-        if root.desktop-documents: DesktopTitleBar {
-            y: 0px;
+        if root.desktop-documents || root.show-window-controls: DesktopTitleBar {
+            width: parent.width;
+            window-controls: root.show-window-controls;
+            documents: root.desktop-documents;
+            maximized <=> root.maximized;
+            minimize => { root.minimized = true; }
+            close-window => { root.close(); }
             file: root.desktop-file;
             tree-collapsed: root.tree-collapsed;
             toggle-tree => { root.tree-collapsed = !root.tree-collapsed; }
@@ -329,7 +344,7 @@ export component MainWindow inherits Window {
             details-width: self.framed && root.inspecting && root.desktop-file.id != ""
                 ? min(Geometry.xs * 7, max(0px, self.navigation-available - Metrics.strip - Geometry.hairline)) : 0px;
             background: self.framed ? Theme.frame : transparent;
-            y: root.desktop-documents ? Metrics.strip : 0px;
+            y: root.desktop-documents || root.show-window-controls ? Metrics.strip : 0px;
             height: parent.height - self.y - (root.desktop-documents ? activity-line.height : 0px);
             mobile: root.mobile;
             keyboard-open: root.keyboard-open;
@@ -453,7 +468,7 @@ export component MainWindow inherits Window {
             height: Metrics.strip;
             glyph-only: true;
             glyph: @image-url("icons/info.svg");
-            label: @tr("Сведения о файле");
+            label: @tr("File details");
             current: root.inspecting && self.enabled;
             enabled: root.desktop-file.id != "";
             tooltip: true;
@@ -487,6 +502,53 @@ export component MainWindow inherits Window {
         touch: root.mobile;
     }
 
+    language-popup := PopupWindow {
+        close-policy: no-auto-close;
+        width: min(root.width - 2 * Geometry.xs, 320px);
+        height: language-form.min-height;
+        x: (root.width - self.width) / 2;
+        y: (document-keys.height - self.height) / 2;
+        forward-focus: language-input;
+        FocusScope {
+          key-pressed(event) => {
+              if event.text == Key.Escape { EditorControls.language-target = {}; return accept; }
+              return reject;
+          }
+          Rectangle {
+            background: Theme.canvas;
+            border-width: Geometry.hairline;
+            border-color: Theme.border;
+            border-radius: Geometry.unit;
+            language-form := VerticalLayout {
+                padding: Geometry.xs;
+                spacing: 2 * Geometry.unit;
+                Text { text: @tr("Code language"); color: Theme.text; font-size: Metrics.body; }
+                language-input := UiField {
+                    touch: root.mobile;
+                    accessible-label: @tr("Code language");
+                    placeholder-text: @tr("Plain text");
+                    text <=> EditorControls.language-value;
+                    accepted => { apply-language.clicked(); }
+                }
+                HorizontalLayout {
+                    spacing: 2 * Geometry.unit;
+                    UiButton { touch: root.mobile; text: @tr("Cancel"); clicked => { EditorControls.language-target = {}; } }
+                    apply-language := UiButton {
+                        touch: root.mobile;
+                        text: @tr("Apply");
+                        clicked => {
+                            let target = EditorControls.language-target;
+                            if EditorControls.apply-language(target.file,target.block,language-input.text) {
+                                EditorControls.language-target = {};
+                            }
+                        }
+                    }
+                }
+            }
+          }
+        }
+    }
+
     editor-menu := PopupWindow {
         close-policy: no-auto-close;
         x: document-keys.x;
@@ -505,7 +567,7 @@ export component MainWindow inherits Window {
                     touch: true;
                     inset: 16px;
                     label-alignment: left;
-                    label: self.insert-after ? @tr("Вставить блок…") : action.label;
+                    label: self.insert-after ? @tr("Insert block…") : action.label;
                     current: action.id == EditorControls.phone-menu.current;
                     selectable: EditorControls.phone-menu.markdown;
                     activated => {
@@ -534,7 +596,17 @@ export component MainWindow inherits Window {
             width: parent.width;
             height: parent.height;
             back => { return root.back(); }
+            if root.show-window-controls: DesktopTitleBar {
+                width: parent.width;
+                window-controls: true;
+                documents: false;
+                maximized <=> root.maximized;
+                minimize => { root.minimized = true; }
+                close-window => { root.close(); }
+            }
             VaultDialogs {
+                y: root.show-window-controls ? Metrics.strip : 0px;
+                height: parent.height - self.y;
                 touch: root.mobile;
                 dialog: root.vault-dialog;
                 vaults: root.vaults;
@@ -598,7 +670,17 @@ export component MainWindow inherits Window {
             height: parent.height;
             back => { return root.back(); }
 
+            if root.show-window-controls: DesktopTitleBar {
+                width: parent.width;
+                window-controls: true;
+                documents: false;
+                maximized <=> root.maximized;
+                minimize => { root.minimized = true; }
+                close-window => { root.close(); }
+            }
             settings-frame := ShellFrame {
+                y: root.show-window-controls ? Metrics.strip : 0px;
+                height: parent.height - self.y;
                 background: Theme.canvas;
                 mobile: root.mobile;
                 keyboard-open: root.keyboard-open;

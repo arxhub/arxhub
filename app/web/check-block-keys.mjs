@@ -5,7 +5,7 @@ const url = process.argv[2] ?? 'http://127.0.0.1:4176/'
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 
 try {
-  const page = await browser.newPage({
+  const page = await browser.newPage({locale: 'ru-RU',
     viewport: { width: 1060, height: 740 },
     permissions: ['clipboard-read', 'clipboard-write'],
   })

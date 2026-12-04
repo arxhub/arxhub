@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { editImportedNote, editReferenceParagraph } from './edit.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -44,7 +45,7 @@ async function paragraphLines(page) {
 try {
   const zip = join(temp, 'reference.zip')
   execFileSync('python3', ['-m', 'zipfile', '-c', zip, 'data'], {cwd: fileURLToPath(new URL('.', import.meta.url))})
-  const context = await browser.newContext({viewport: {width: 1440, height: 900}, colorScheme: 'light', deviceScaleFactor: 1})
+  const context = await browser.newContext({locale: 'ru-RU', viewport: {width: 1440, height: 900}, colorScheme: 'light', deviceScaleFactor: 1})
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -133,13 +134,16 @@ try {
     assert.ok(Math.abs(center - editing[i]) <= 1, `Line ${i + 1} moved on focus: ${reading} → ${editing}`)
     if (i) assert.ok(Math.abs(center - reading[i - 1] - 24) <= 2, `Unexpected line spacing: ${reading}`)
   }
-  await page.keyboard.press('End')
-  await page.keyboard.insertText(' Завтра уточним маршрут.')
+  const expectedDocument = await editReferenceParagraph(page)
   await page.mouse.move(10, 890)
   await expect.poll(async () => (await page.screenshot({clip: saveArea})).equals(cleanAction)).toBe(false)
+  const tabDot = () => pixelAt(page, 473, 60)
+  await expect.poll(tabDot).toEqual([8, 101, 121])
+  assert.deepEqual(await pixelAt(page, 316, 60), [255, 255, 255])
   if (dirtyOutput) await page.screenshot({path: dirtyOutput})
   await page.mouse.click(1080, 20)
   await expect.poll(async () => (await page.screenshot({clip: saveArea})).equals(cleanAction)).toBe(true)
+  await expect.poll(tabDot).toEqual([222, 247, 249])
   const menuRows = [61, 95, 179] // Header and both vault roots in the reference tree.
   async function expectMenuAt(activeY) {
     for (const y of menuRows) {
@@ -157,6 +161,7 @@ try {
   await page.mouse.move(130, 255) // A file has no vault menu.
   await expectMenuAt(null)
   await page.mouse.click(1158, 60)
+  await page.mouse.move(1, 1) // Read the tab strip without the hover tooltip.
   await page.mouse.move(10, 890)
   await expect.poll(() => pixelAt(page, 970, 550)).toEqual([246, 246, 246])
   for (const y of [40, 550, 891]) {
@@ -181,18 +186,70 @@ try {
   await ready(page)
   await page.mouse.click(644, 60)
   await expect.poll(() => pixelAt(page, 395, 550)).toEqual([231, 230, 226]) // Expanded rail at a narrow desktop width.
-  await expect.poll(() => pixelAt(page, 460, 550)).toEqual([246, 246, 246])
+  await expect.poll(() => pixelAt(page, 590, 695)).toEqual([246, 246, 246])
   await page.mouse.click(644, 60)
-  await expect.poll(() => pixelAt(page, 460, 550)).toEqual([255, 255, 255])
+  await expect.poll(() => pixelAt(page, 590, 695)).toEqual([255, 255, 255])
   await page.setViewportSize({width: 1174, height: 900})
   await ready(page)
   await page.mouse.click(1158, 60)
+  await page.mouse.move(1, 1) // Read the tab strip without the hover tooltip.
   await expect.poll(() => pixelAt(page, 909, 550)).toEqual([231, 230, 226])
   await expect.poll(() => pixelAt(page, 660, 76)).toEqual([255, 255, 255])
   await page.mouse.click(889, 60) // Split from the tab strip inside the contracted frame.
+  await page.mouse.move(1, 1)
   await expect.poll(() => pixelAt(page, 660, 76)).toEqual([222, 247, 249])
   await expect.poll(() => pixelAt(page, 909, 550)).toEqual([231, 230, 226])
+  await page.reload()
+  await ready(page)
+  try {
+    await editImportedNote(page, expectedDocument, output.replace(/\.png$/i, '-language.png'))
+    await page.mouse.click(456, 193)
+    await focused(page)
+    // The far end of the paragraph's top edge stays canvas-coloured while editing.
+    const paragraphEdge = () => pixelAt(page, 1010, 177)
+    await expect.poll(paragraphEdge).toEqual([255, 255, 255])
+    await page.keyboard.press('Home')
+    for (const _ of 'В ') await page.keyboard.press('ArrowRight')
+    for (const _ of 'субботу') await page.keyboard.press('Shift+ArrowRight')
+    await ready(page)
+    const selected = await page.evaluate(() => {
+      const data = new DataTransfer()
+      document.activeElement.dispatchEvent(new ClipboardEvent('copy', {clipboardData: data, bubbles: true, cancelable: true}))
+      return data.getData('text/plain')
+    })
+    assert.equal(selected, 'субботу')
+    await expect.poll(paragraphEdge).toEqual([255, 255, 255])
+    await page.screenshot({path: output.replace(/\.png$/i, '-selection.png')})
+    await page.keyboard.press('ArrowLeft')
+    await ready(page)
+    // The river and trail inside the decoded map, after the two new blocks.
+    await expect.poll(() => pixelAt(page, 460, 510)).toEqual([172, 212, 211])
+    assert.deepEqual(await pixelAt(page, 580, 448), [39, 76, 73])
+    await page.screenshot({path: output.replace(/\.png$/i, '') + '-edited.png'})
+    // The short table ends at x=667; stretching fills the note column.
+    const header = () => pixelAt(page, 972, 685)
+    assert.deepEqual(await header(), [255, 255, 255])
+    await page.mouse.click(383, 694)
+    await ready(page)
+    await page.mouse.click(472, 654) // Растянуть на всю ширину
+    await expect.poll(header).toEqual([246, 246, 246])
+    await page.mouse.click(1080, 20)
+    await ready(page)
+    await page.reload()
+    await ready(page)
+    await page.mouse.click(130, 235)
+    await ready(page)
+    await page.mouse.click(170, 263)
+    await expect.poll(header).toEqual([246, 246, 246])
+    await page.mouse.move(10,890)
+    await page.screenshot({path: output.replace(/\.png$/i, '-wide.png')})
+
+  } catch (error) {
+    await page.screenshot({path: output.replace(/\.png$/i, '') + '-failure.png'})
+    throw error
+  }
   assert.deepEqual(errors, [])
+  console.log('SiYuan note: paragraph and link, checked task, code language change and Undo, map and table survived close and reload')
 } finally {
   await browser.close()
   await rm(temp, {recursive: true, force: true})

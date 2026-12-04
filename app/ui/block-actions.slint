@@ -12,7 +12,7 @@ export component BlockActions inherits UiActionRow {
     private property <[BlockActionEntry]> actions;
     width: root.touch ? Metrics.touch : Metrics.control;
     height: self.width;
-    label: @tr("Действия блока");
+    label: @tr("Block actions");
     glyph-only: true;
     glyph: root.touch || root.block == "" ? @image-url("icons/ellipsis.svg") : @image-url("icons/grip-vertical.svg");
     selectable: false;

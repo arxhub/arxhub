@@ -1,0 +1,113 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Import conflict"
+msgstr "Конфликт импорта"
+
+msgid "Missing attachment"
+msgstr "Вложение не найдено"
+
+msgid "Missing linked block"
+msgstr "Связанный блок не найден"
+
+msgid "Notebook name"
+msgstr "Имя блокнота"
+
+msgid "SiYuan document is missing a valid source ID"
+msgstr "У документа SiYuan нет корректного исходного идентификатора"
+
+msgid "Unreadable document"
+msgstr "Не удалось прочитать документ"
+
+msgid "Unsupported block"
+msgstr "Неподдерживаемый блок"
+
+msgid "Unsupported entry"
+msgstr "Неподдерживаемая запись"
+
+msgid "Unsupported inline element"
+msgstr "Неподдерживаемый встроенный элемент"
+
+msgid "Unsupported link"
+msgstr "Неподдерживаемая ссылка"
+
+msgid "Unsupported mark"
+msgstr "Неподдерживаемое форматирование"
+
+msgid "ZIP contains no plaintext .sy documents"
+msgstr "В ZIP нет открытых документов .sy"
+
+msgid "archive member name is not UTF-8"
+msgstr "Имя файла в архиве записано не в UTF-8"
+
+msgid "asset does not belong to this archive"
+msgstr "Вложение не принадлежит этому архиву"
+
+msgid "asset expands beyond its declared length"
+msgstr "Размер вложения после распаковки превышает заявленный"
+
+msgid "asset length or digest changed after planning"
+msgstr "Размер или контрольная сумма вложения изменились после проверки"
+
+msgid "asset metadata changed"
+msgstr "Метаданные вложения изменились"
+
+msgid "asset size overflow"
+msgstr "Суммарный размер вложений слишком велик"
+
+msgid "destination path already used"
+msgstr "Путь назначения уже занят"
+
+msgid "duplicate ZIP names or a prefixed archive"
+msgstr "В ZIP есть повторяющиеся имена либо данные перед архивом"
+
+msgid "invalid ZIP64 directory offset"
+msgstr "Неверное смещение каталога ZIP64"
+
+msgid "invalid or encrypted SiYuan document"
+msgstr "Повреждённый или зашифрованный документ SiYuan"
+
+msgid "member ended before its declared length"
+msgstr "Файл в архиве короче заявленной длины"
+
+msgid "member expands beyond its declared length"
+msgstr "Размер файла после распаковки превышает заявленный"
+
+msgid "missing ZIP directory record"
+msgstr "В архиве отсутствует каталог ZIP"
+
+msgid "missing ZIP64 directory record"
+msgstr "В архиве отсутствует каталог ZIP64"
+
+msgid "missing ZIP64 locator"
+msgstr "В архиве отсутствует указатель ZIP64"
+
+msgid "multiple exported blocks use the same source ID: {id}"
+msgstr "Несколько блоков используют один исходный идентификатор: {id}"
+
+msgid "not a plaintext SiYuan document"
+msgstr "Не является открытым документом SiYuan"
+
+msgid "only .sy documents and assets/ files were imported"
+msgstr "Импортированы только документы .sy и файлы из assets/"
+
+msgid "overlapping members in the SiYuan export"
+msgstr "Записи архива SiYuan перекрываются"
+
+msgid "source identity already imported with different or ambiguous content"
+msgstr "Документ с таким исходным идентификатором уже импортирован с другим или неоднозначным содержимым"
+
+msgid "too many entries in the SiYuan export"
+msgstr "В архиве SiYuan слишком много записей"
+
+msgid "unsafe or duplicate archive member: {name:?}"
+msgstr "Недопустимый или повторяющийся путь в архиве: {name:?}"
+
+msgid "using notebook directory name"
+msgstr "Использовано имя папки блокнота"
+
+msgid "{name} exceeds the import limit of {max} bytes"
+msgstr "{name} превышает ограничение импорта в {max} байт"

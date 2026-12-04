@@ -28,6 +28,7 @@ mod slash;
 
 pub const DEMO: &str = "demo";
 pub struct Documents {
+    pub demo_edited: bool,
     pub local: BTreeMap<String, LocalVault>,
     pub shared: Option<SharedSpaces>,
     toggled: BTreeSet<String>,
@@ -43,6 +44,7 @@ pub struct Documents {
 impl Documents {
     pub fn load(store: &Store, formats: &FormatRegistry) -> Result<Self> {
         Ok(Self {
+            demo_edited: false,
             local: LocalVault::load_all(store, formats)?,
             shared: None,
             toggled: Default::default(),
@@ -73,7 +75,7 @@ pub(crate) fn attachment_object(
                     || object.path == path
                     || legacy.as_ref().is_some_and(|p| object.path.starts_with(p)))
         })
-        .ok_or_else(|| "Файл вложения недоступен".into())
+        .ok_or_else(|| arx_i18n::tr!("Attachment file unavailable").into())
 }
 
 fn qualified(space: &str, id: &str) -> String {
@@ -171,7 +173,7 @@ impl Session {
         self.documents
             .shared
             .as_ref()
-            .ok_or("Нет подключения")?
+            .ok_or(arx_i18n::tr!("Not connected"))?
             .with_replica(space, read)
     }
 
@@ -181,18 +183,21 @@ impl Session {
         edit: impl FnOnce(&mut Replica) -> Result<T>,
     ) -> Result<T> {
         if space == DEMO {
+            self.documents.demo_edited = true;
             return edit(&mut self.workspace.replica);
         }
         if let Some(vault) = self.documents.local.get_mut(space) {
             let before = vault.replica.heads();
-            let result = edit(&mut vault.replica);
+            let result = vault
+                .replica
+                .track_object_edits(&mut vault.dirty_objects, edit);
             vault.dirty |= vault.replica.heads() != before;
             return result;
         }
         self.documents
             .shared
             .as_ref()
-            .ok_or("Нет подключения")?
+            .ok_or(arx_i18n::tr!("Not connected"))?
             .edit_replica(space, edit)
     }
 
@@ -224,11 +229,17 @@ impl Session {
             .unwrap_or(&object.path)
             .to_owned();
         Ok(FileEntry {
+            ambiguous: false,
             id: key.into(),
             view: self.viewer(&object.format),
             path: object.path.as_str().into(),
             vault_name: Default::default(),
-            label: object.path.into(),
+            label: object
+                .path
+                .rsplit('/')
+                .next()
+                .unwrap_or(&object.path)
+                .into(),
             title: title.into(),
         })
     }
@@ -236,7 +247,7 @@ impl Session {
     pub(super) fn refresh_tree(&self, ui: &MainWindow) -> Result<()> {
         let mut roots = vec![(
             DEMO.to_owned(),
-            "Рабочая папка".to_owned(),
+            arx_i18n::tr!("Working folder").to_owned(),
             false,
             false,
             true,
@@ -433,23 +444,22 @@ impl Session {
         let mut counts = BTreeMap::new();
         for group in self.panels.groups() {
             for id in group.tabs() {
+                if entries.contains_key(id) {
+                    continue;
+                }
                 let entry = self.entry(id)?;
-                *counts
-                    .entry(
-                        entry
-                            .label
-                            .as_str()
-                            .rsplit('/')
-                            .next()
-                            .unwrap_or("")
-                            .to_owned(),
-                    )
-                    .or_insert(0) += 1;
+                *counts.entry(entry.label.clone()).or_insert(0) += 1;
                 entries.insert(id, entry);
             }
         }
+        let mut folders = BTreeMap::new();
+        for entry in entries.values() {
+            let folder = entry.path.rsplit_once('/').map_or("", |(dir, _)| dir);
+            *folders
+                .entry((entry.label.clone(), folder.to_owned()))
+                .or_insert(0) += 1;
+        }
         for (id, entry) in &mut entries {
-            let leaf = entry.label.as_str().rsplit('/').next().unwrap_or("");
             let (space, _) = address(id);
             let name = ui
                 .get_vaults()
@@ -458,15 +468,18 @@ impl Session {
                 .map(|r| r.label)
                 .unwrap_or_default();
             entry.vault_name = name.clone();
-            if counts[leaf] > 1 {
-                let context = entry
-                    .label
-                    .as_str()
-                    .rsplit_once('/')
-                    .map(|(folder, _)| format!("{name} / {folder}"))
-                    .unwrap_or_else(|| name.to_string());
+            if counts[&entry.label] > 1 {
+                let folder = entry.path.rsplit_once('/').map_or("", |(dir, _)| dir);
+                let context = if folder.is_empty() {
+                    name.to_string()
+                } else if folders[&(entry.label.clone(), folder.to_owned())] > 1 {
+                    format!("{name} / {folder}")
+                } else {
+                    folder.to_owned()
+                };
+                entry.ambiguous = true;
                 entry.title = format!("{} · {context}", entry.title).into();
-                entry.label = format!("{name} · {}", entry.label).into();
+                entry.label = format!("{} · {context}", entry.label).into();
             }
         }
         let mut panels = vec![];
@@ -688,7 +701,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
     }));
     ui.on_create_vault(handle(|s, ui, name| {
         s.create_vault(ui, name)?;
-        ui.set_routine_status("Хранилище создано".into());
+        ui.set_routine_status(arx_i18n::tr!("Vault created").into());
         Ok(())
     }));
     ui.on_open_file(handle(|s, ui, key| {
@@ -696,7 +709,10 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
         if let Some(path) = id.strip_prefix("asset:")
             && let Some(v) = s.documents.local.get(space)
         {
-            let hash = v.assets.get(path).ok_or("Вложение недоступно")?;
+            let hash = v
+                .assets
+                .get(path)
+                .ok_or(arx_i18n::tr!("Attachment unavailable"))?;
             return crate::vault_import::open_asset(
                 s.app.services().get::<Store>()?,
                 space,
@@ -741,19 +757,20 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
             let result = (|| -> Result<()> {
                 let (space, id) = address(&file);
                 if !focus(&mut s, &ui, &file) {
-                    return Err("Панель файла уже закрыта".into());
+                    return Err(arx_i18n::tr!("File panel already closed").into());
                 }
                 if workbook && s.viewer("arxs") != FileView::Workbook {
-                    return Err("Плагин таблиц выключен".into());
+                    return Err(arx_i18n::tr!("Spreadsheet plugin disabled").into());
                 }
                 let views = shared::views(s.app.services());
                 if !workbook && (field == "toggle-section" || field == "open-asset") {
                     let (owner, block_id): (String, String) = serde_json::from_str(&block)?;
                     if owner != id {
-                        return Err("Блок принадлежит другой заметке".into());
+                        return Err(arx_i18n::tr!("Block belongs to another note").into());
                     }
                     let node = s.with_replica(space, |r| {
-                        Ok(r.open_note_block(id, &block_id)?.ok_or("Блок недоступен")?)
+                        Ok(r.open_note_block(id, &block_id)?
+                            .ok_or(arx_i18n::tr!("Block unavailable"))?)
                     })?;
                     if field == "toggle-section" && node.kind == "section" {
                         let folded = s
@@ -777,13 +794,13 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
                                 .documents
                                 .shared
                                 .as_ref()
-                                .ok_or("Подключите общее хранилище")?;
+                                .ok_or(arx_i18n::tr!("Connect a shared vault"))?;
                             let pointer =
                                 s.with_replica(space, |r| Ok(attachment_object(r, path)?.id))?;
                             return shared.download(space, &pointer, &ui);
                         }
                         let hash = compose_assets::hash(&s, space, path)
-                            .ok_or("Вложение недоступно в этом хранилище")?;
+                            .ok_or(arx_i18n::tr!("Attachment unavailable in this vault"))?;
                         return crate::vault_import::open_asset(
                             s.app.services().get::<Store>()?,
                             space,
@@ -792,7 +809,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
                             &ui,
                         );
                     }
-                    return Err("Команда недоступна".into());
+                    return Err(arx_i18n::tr!("Command unavailable").into());
                 }
                 if !workbook && field == "resolve-conflict" {
                     use arx_collaboration::{BlockCommand, ConflictChoice};
@@ -801,7 +818,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
                         "local" => ConflictChoice::Local,
                         "remote" => ConflictChoice::Remote,
                         "both" => ConflictChoice::Both,
-                        _ => return Err("Неизвестный вариант разрешения".into()),
+                        _ => return Err(arx_i18n::tr!("Unknown resolution option").into()),
                     };
                     s.change_replica(space, |r| {
                         r.execute_block(
@@ -825,7 +842,7 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
                     }
                     let (owner, _): (String, String) = serde_json::from_str(&block)?;
                     if owner != id {
-                        return Err("Блок принадлежит другой заметке".into());
+                        return Err(arx_i18n::tr!("Block belongs to another note").into());
                     }
                     shared::edit_block(
                         rep,
@@ -982,15 +999,19 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
 impl Session {
     fn follow_link(&mut self, ui: &MainWindow, space: &str, encoded: &str) -> Result<()> {
         let parts: serde_json::Value = serde_json::from_str(encoded)?;
-        let owner = parts[0].as_str().ok_or("Некорректная ссылка")?;
-        let source = parts[1].as_str().ok_or("Нет адреса блока")?;
+        let owner = parts[0].as_str().ok_or(arx_i18n::tr!("Invalid link"))?;
+        let source = parts[1]
+            .as_str()
+            .ok_or(arx_i18n::tr!("Missing block address"))?;
         let index = parts[2].as_u64().unwrap_or(0) as usize;
         let href = self.with_replica(space, |r| {
-            let b = r.open_note_block(owner, source)?.ok_or("Блок недоступен")?;
+            let b = r
+                .open_note_block(owner, source)?
+                .ok_or(arx_i18n::tr!("Block unavailable"))?;
             Ok(crate::structures::document_links(&b.raw)
                 .map(|(_, href)| href)
                 .nth(index)
-                .ok_or("Ссылка недоступна")?
+                .ok_or(arx_i18n::tr!("Link unavailable"))?
                 .to_owned())
         })?;
         let path = percent_encoding::percent_decode_str(href.split('#').next().unwrap_or(""))
@@ -1027,7 +1048,7 @@ impl Session {
         self.with_replica(space, |r| {
             r.object(id)?;
             if !block.is_empty() && r.open_note_block(id, block)?.is_none() {
-                return Err("Исходный блок удалён".into());
+                return Err(arx_i18n::tr!("Source block deleted").into());
             }
             Ok(())
         })?;

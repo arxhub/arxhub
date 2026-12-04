@@ -25,6 +25,7 @@ public final class ArchivePicker extends Fragment {
     private static final int PICK_FILE = 1;
     private static final int SAVE_FILE = 2;
     private String saveSource;
+    private String saveError;
 
     private static ArchivePicker attach(Activity activity) {
         ArchivePicker picker = (ArchivePicker) activity.getFragmentManager().findFragmentByTag(TAG);
@@ -37,12 +38,16 @@ public final class ArchivePicker extends Fragment {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state != null) saveSource = state.getString("save-source");
+        if (state != null) {
+            saveSource = state.getString("save-source");
+            saveError = state.getString("save-error");
+        }
     }
 
     @Override public void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("save-source", saveSource);
+        state.putString("save-error", saveError);
     }
 
     public static String[] blockClipboard(Activity activity, boolean write, String text, String rich) {
@@ -58,7 +63,7 @@ public final class ArchivePicker extends Fragment {
         return new String[]{plain == null ? "" : plain.toString(), item.getHtmlText() == null ? "" : item.getHtmlText()};
     }
 
-    public static void save(Activity activity, String source, String name, String mime) {
+    public static void save(Activity activity, String source, String name, String mime, String openError, String saveError) {
         activity.runOnUiThread(() -> {
             ArchivePicker picker = attach(activity);
             if (picker.saveSource != null) return;
@@ -68,10 +73,11 @@ public final class ArchivePicker extends Fragment {
                 create.setType(mime);
                 create.putExtra(Intent.EXTRA_TITLE, name);
                 picker.saveSource = source;
+                picker.saveError = saveError;
                 picker.startActivityForResult(create, SAVE_FILE);
             } catch (RuntimeException error) {
                 picker.saveSource = null;
-                Toast.makeText(activity, "Не удалось открыть сохранение файла", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, openError, Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -89,7 +95,7 @@ public final class ArchivePicker extends Fragment {
                 });
                 picker.startActivityForResult(select, PICK_FILE);
             } catch (RuntimeException error) {
-                result.set(new String[] {"error", "Системный выбор файла недоступен"});
+                result.set(new String[] {"error", "System file picker unavailable"});
             }
         });
     }
@@ -102,6 +108,7 @@ public final class ArchivePicker extends Fragment {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == SAVE_FILE) {
             String source = saveSource;
+            String failure = saveError;
             saveSource = null;
             Activity activity = getActivity();
             if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null || source == null || activity == null) return;
@@ -112,7 +119,7 @@ public final class ArchivePicker extends Fragment {
                     if (out == null) throw new IOException("Destination is unavailable");
                     copy(input, out);
                 } catch (IOException | RuntimeException error) {
-                    activity.runOnUiThread(() -> Toast.makeText(activity, "Не удалось сохранить вложение", Toast.LENGTH_LONG).show());
+                    activity.runOnUiThread(() -> Toast.makeText(activity, failure, Toast.LENGTH_LONG).show());
                 }
             }, "arx-save-attachment").start();
             return;
@@ -124,7 +131,7 @@ public final class ArchivePicker extends Fragment {
         }
         Activity activity = getActivity();
         if (activity == null) {
-            result.set(new String[] {"error", "Не удалось получить выбранный файл"});
+            result.set(new String[] {"error", "Could not access the selected file"});
             return;
         }
         Uri uri = data.getData();
@@ -157,7 +164,7 @@ public final class ArchivePicker extends Fragment {
             result.set(new String[] {"ok", name, output.getAbsolutePath()});
         } catch (IOException | RuntimeException error) {
             if (output != null) output.delete();
-            result.set(new String[] {"error", "Не удалось прочитать выбранный файл"});
+            result.set(new String[] {"error", "Could not read the selected file"});
         }
     }
 }

@@ -32,7 +32,7 @@ const source = String.raw`v=\frac{s}{t}\quad (t>0)`
 const errors = []
 let page
 try {
-  page = await browser.newPage({ viewport: { width: 1060, height: 740 }, deviceScaleFactor: 1 })
+  page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, deviceScaleFactor: 1 })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(
     (seed) => {
@@ -96,7 +96,7 @@ try {
   await ready(page)
   await save()
   await expect.poll(async () => (await inline()).marks).toEqual([{ type: 'inline_math' }])
-  const phone = await browser.newPage({
+  const phone = await browser.newPage({locale: 'ru-RU',
     ...devices['Pixel 7'],
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,

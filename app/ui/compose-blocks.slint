@@ -32,7 +32,7 @@ export component SectionBlock inherits BlockSurface {
         SectionButton {
             width: root.touch ? Metrics.touch : Metrics.control;
             glyph-only: true;
-            label: root.block.collapsed ? @tr("Раскрыть раздел") : @tr("Свернуть раздел");
+            label: root.block.collapsed ? @tr("Expand section") : @tr("Collapse section");
             glyph: root.block.collapsed ? @image-url("icons/chevron-right.svg") : @image-url("icons/chevron-down.svg");
             selectable: false;
             activated => { root.activated(); root.edited("toggle-section",""); }
@@ -67,7 +67,7 @@ export component ChoiceBlock inherits BlockSurface {
                 else { root.edited("value", self.current-index > 0 ? root.block.rows[1].fields[self.current-index - 1].key : ""); }
             }
         }
-        if root.configuring: UiButton { text: @tr("Готово"); touch: root.touch; clicked => { root.configuring = false; } }
+        if root.configuring: UiButton { text: @tr("Done"); touch: root.touch; clicked => { root.configuring = false; } }
     }
     if root.configuring: VerticalLayout {
         spacing: Geometry.unit;
@@ -78,17 +78,17 @@ export component ChoiceBlock inherits BlockSurface {
                 touch: root.touch;
                 edited(value) => { root.edited("rename:" + entry.key, value); }
             }
-            UiButton { text: @tr("Удалить"); touch: root.touch; clicked => { root.edited("remove-option", entry.key); } }
+            UiButton { text: @tr("Delete"); touch: root.touch; clicked => { root.edited("remove-option", entry.key); } }
         }
         HorizontalLayout {
             spacing: Geometry.unit;
             new-option := UiField {
-                placeholder-text: @tr("Новый вариант");
+                placeholder-text: @tr("New option");
                 touch: root.touch;
                 accepted(value) => { if value != "" { root.edited("add-option", value); self.text = ""; } }
             }
             UiButton {
-                text: @tr("Добавить"); enabled: new-option.text != ""; touch: root.touch;
+                text: @tr("Add"); enabled: new-option.text != ""; touch: root.touch;
                 clicked => { root.edited("add-option", new-option.text); new-option.text = ""; }
             }
         }
@@ -151,18 +151,18 @@ export component AssetBlock inherits BlockSurface {
         UiField {
             touch: root.touch;
             model-text: root.caption;
-            placeholder-text: @tr("Подпись");
+            placeholder-text: @tr("Caption");
             edited(value) => { root.edited("caption",value); }
         }
         if root.picture: UiField {
             touch: root.touch;
             model-text: root.block.rows[0].fields[2].value;
-            placeholder-text: @tr("Описание изображения");
+            placeholder-text: @tr("Image description");
             edited(value) => { root.edited("alt",value); }
         }
         if root.picture: HorizontalLayout {
             spacing: Geometry.unit * 2;
-            UiStatus { text: @tr("Ширина"); }
+            UiStatus { text: @tr("Width"); }
             slider := UiSlider {
                 touch: root.touch;
                 minimum: 10; maximum: 100; step: 5;
@@ -172,14 +172,14 @@ export component AssetBlock inherits BlockSurface {
             UiStatus { text: round(slider.value) + " %"; }
         }
         if !root.embedded: HorizontalLayout { alignment: end; UiButton {
-            text: @tr("Готово"); touch: root.touch;
+            text: @tr("Done"); touch: root.touch;
             clicked => { EditorControls.asset-options = {file:"",block:""}; }
         } }
     }
     if !root.embedded && root.path == "": SectionButton {
         label: EditorControls.shared-file(root.file)
-            ? (root.picture ? @tr("Добавить изображение в общее хранилище…") : @tr("Добавить файл в общее хранилище…"))
-            : (root.picture ? @tr("Выбрать изображение…") : @tr("Выбрать файл…"));
+            ? (root.picture ? @tr("Add an image to the shared vault…") : @tr("Add a file to the shared vault…"))
+            : (root.picture ? @tr("Choose image…") : @tr("Choose file…"));
         glyph: @image-url("icons/folders.svg");
         touch: root.touch;
         label-alignment: left;
@@ -190,7 +190,7 @@ export component AssetBlock inherits BlockSurface {
 
 
 export component ConflictBlock inherits BlockSurface {
-    Text { text: @tr("Две версии блока"); font-size: Metrics.body; font-weight: 600; color: Theme.text; }
+    Text { text: @tr("Two versions of this block"); font-size: Metrics.body; font-weight: 600; color: Theme.text; }
     for side in root.block.rows[0].fields: VerticalLayout {
         spacing: Geometry.unit;
         UiStatus { text: side.label; }
@@ -198,7 +198,7 @@ export component ConflictBlock inherits BlockSurface {
     }
     FlexboxLayout {
         spacing: Geometry.unit;
-        for option in [{id:"local",label:@tr("Оставить свою")},{id:"remote",label:@tr("Оставить другую")},{id:"both",label:@tr("Оставить обе")}]: UiButton {
+        for option in [{id:"local",label:@tr("Keep mine")},{id:"remote",label:@tr("Keep theirs")},{id:"both",label:@tr("Keep both")}]: UiButton {
             text: option.label; touch: root.touch;
             clicked => { root.activated(); root.edited("resolve-conflict",option.id); }
         }

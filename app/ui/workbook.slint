@@ -83,7 +83,7 @@ export component WorkbookView inherits VerticalLayout {
                     horizontal-stretch: 1;
                     min-height: root.touch ? Metrics.touch : Metrics.control;
                     visible: root.active.key != "";
-                    accessible-label: @tr("Значение ячейки {}", root.active.label);
+                    accessible-label: @tr("Value of cell {}", root.active.label);
                     model-text: root.active.value;
                     activated => { root.cell-selected(); }
                     edited(value) => { root.edit-cell(root.active.key, value); }
@@ -134,7 +134,7 @@ export component WorkbookView inherits VerticalLayout {
                         SectionButton {
                             label: field.value;
                             touch: root.touch;
-                            a11y-label: @tr("Ячейка {}", field.label);
+                            a11y-label: @tr("Cell {}", field.label);
                             label-alignment: field.value.is-float() ? right : left;
                             current: cell.active;
                             quiet-current: true;

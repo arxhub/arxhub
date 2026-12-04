@@ -100,7 +100,7 @@ impl Bridge {
         };
         let completed = match value(0)?.as_str() {
             "cancel" => Ok(None),
-            "error" => Err(value(1)?.into()),
+            "error" => Err(arx_i18n::translate(&value(1)?).to_owned().into()),
             "ok" => {
                 let name = value(1)?;
                 let path = value(2)?;
@@ -112,7 +112,7 @@ impl Bridge {
                     reader: Box::new(opened?),
                 }))
             }
-            _ => Err("Неверный результат выбора ZIP".into()),
+            _ => Err(arx_i18n::tr!("Invalid ZIP picker result").into()),
         };
         Ok(Some(completed))
     }
@@ -123,7 +123,7 @@ fn bridge() -> Result<Rc<Bridge>> {
         let mut context = context.borrow_mut();
         match context
             .as_ref()
-            .ok_or("Android не инициализировал выбор файла")?
+            .ok_or(arx_i18n::tr!("Android file picker was not initialized"))?
         {
             Context::Ready(bridge) => Ok(bridge.clone()),
             Context::Launch(app) => {
@@ -137,23 +137,31 @@ fn bridge() -> Result<Rc<Bridge>> {
 
 pub fn save_android(source: &std::path::Path, name: &str) -> Result<()> {
     if !source.is_file() {
-        return Err("Локальная копия вложения недоступна".into());
+        return Err(arx_i18n::tr!("Local attachment copy unavailable").into());
     }
     let bridge = bridge()?;
     let mut env = bridge.vm.attach_current_thread()?;
     let picker = unsafe { JClass::from_raw(bridge.picker.as_obj().as_raw()) };
-    let path = env.new_string(source.to_str().ok_or("Недопустимый путь к вложению")?)?;
+    let path = env.new_string(
+        source
+            .to_str()
+            .ok_or(arx_i18n::tr!("Invalid path to attachment"))?,
+    )?;
     let mime = env.new_string(arx_siyuan::attachment_mime(name))?;
     let name = env.new_string(name)?;
+    let open_error = env.new_string(arx_i18n::tr!("Could not open file for saving"))?;
+    let save_error = env.new_string(arx_i18n::tr!("Could not save attachment"))?;
     env.call_static_method(
         &picker,
         "save",
-        "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+        "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
         &[
             JValue::Object(bridge.activity.as_obj()),
             JValue::Object(&path),
             JValue::Object(&name),
             JValue::Object(&mime),
+            JValue::Object(&open_error),
+            JValue::Object(&save_error),
         ],
     )?;
     Ok(())
@@ -199,4 +207,23 @@ pub fn block_clipboard(data: Option<(String, String)>) -> Result<(String, String
         Ok(env.get_string(&text)?.into())
     };
     Ok((value(0)?, value(1)?))
+}
+
+pub fn system_locales() -> Result<Vec<String>> {
+    let bridge = bridge()?;
+    let mut env = bridge.vm.attach_current_thread()?;
+    let list = env
+        .call_static_method(
+            "android/os/LocaleList",
+            "getDefault",
+            "()Landroid/os/LocaleList;",
+            &[],
+        )?
+        .l()?;
+    let tags = JString::from(
+        env.call_method(list, "toLanguageTags", "()Ljava/lang/String;", &[])?
+            .l()?,
+    );
+    let tags: String = env.get_string(&tags)?.into();
+    Ok(tags.split(',').map(str::to_owned).collect())
 }

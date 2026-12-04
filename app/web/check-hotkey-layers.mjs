@@ -9,7 +9,7 @@ const selection = page => page.evaluate(() => {
   return data.getData('text')
 })
 try {
-  const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read','clipboard-write'] })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read','clipboard-write'] })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => localStorage.setItem('arxhub.device.hotkeys', JSON.stringify({
@@ -116,7 +116,7 @@ try {
   await expect.poll(read).toBe('За')
   expect(errors).toEqual([])
 
-  const mac = await browser.newPage({viewport:{width:1060,height:740}})
+  const mac = await browser.newPage({locale: 'ru-RU', viewport:{width:1060,height:740}})
   await mac.addInitScript(() => {
     Object.defineProperty(navigator,'platform',{get:()=> 'MacIntel'})
     localStorage.setItem('arxhub.device.hotkeys', JSON.stringify({'dialog-text.select-word-left':'F8'}))

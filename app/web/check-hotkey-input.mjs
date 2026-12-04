@@ -13,7 +13,7 @@ const note = { version: 1, doc: { type: 'doc', content: [paragraph(first), { typ
 const workbook = await readFile(new URL('../../editor/fixtures/План.arxs', import.meta.url), 'utf8')
 const fixture = JSON.stringify({ note: JSON.stringify(note), workbook, sheets_enabled: true })
 try {
-  const context = await browser.newContext({ viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  const context = await browser.newContext({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript((seed) => {
@@ -143,7 +143,7 @@ try {
     ['KeyF', false, false, false],
   ])
   // Cmd dispatch can be verified in a Chromium profile with Apple key conventions.
-  const mac = await browser.newContext({ viewport: { width: 1060, height: 740 } })
+  const mac = await browser.newContext({locale: 'ru-RU', viewport: { width: 1060, height: 740 } })
   const macPage = await mac.newPage()
   await macPage.addInitScript((seed) => {
     Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })

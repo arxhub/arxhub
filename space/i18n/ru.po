@@ -1,0 +1,65 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Browser window unavailable"
+msgstr "Окно браузера недоступно"
+
+msgid "Could not create file"
+msgstr "Не удалось создать файл"
+
+msgid "Could not create file stream"
+msgstr "Не удалось создать поток файла"
+
+msgid "Could not finish writing attachment"
+msgstr "Не удалось завершить запись вложения"
+
+msgid "Could not lock the local copy"
+msgstr "Не удалось заблокировать локальную копию"
+
+msgid "Could not open attachment stream"
+msgstr "Не удалось открыть поток вложения"
+
+msgid "Could not open file stream"
+msgstr "Не удалось открыть поток файла"
+
+msgid "Could not prepare request"
+msgstr "Не удалось подготовить запрос"
+
+msgid "Could not read response"
+msgstr "Не удалось прочитать ответ"
+
+msgid "Could not save file in the browser"
+msgstr "Не удалось сохранить файл в браузере"
+
+msgid "Could not write part of the attachment"
+msgstr "Не удалось записать часть вложения"
+
+msgid "Empty relay response"
+msgstr "Пустой ответ реле"
+
+msgid "Import will not overwrite the existing attachment {}"
+msgstr "Импорт не заменяет существующее вложение {}"
+
+msgid "Invalid attachment body"
+msgstr "Неверное тело вложения"
+
+msgid "Invalid relay address"
+msgstr "Некорректный адрес реле"
+
+msgid "Invalid relay response"
+msgstr "Некорректный ответ реле"
+
+msgid "Invalid response"
+msgstr "Некорректный ответ"
+
+msgid "Local copy is already open"
+msgstr "Локальная копия уже открыта"
+
+msgid "Relay unavailable"
+msgstr "Реле недоступно"
+
+msgid "This browser cannot lock the local copy"
+msgstr "Этот браузер не поддерживает блокировку локальной копии"

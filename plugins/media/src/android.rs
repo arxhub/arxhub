@@ -31,7 +31,10 @@ pub struct Player {
 
 impl Player {
     pub fn open(path: &Path) -> Result<Self> {
-        let path = path.to_str().ok_or("Недоступен путь вложения")?.to_owned();
+        let path = path
+            .to_str()
+            .ok_or(arx_i18n::tr!("Attachment path unavailable"))?
+            .to_owned();
         let state = Arc::new(Mutex::new(State::default()));
         let copy = state.clone();
         let (commands, receive) = mpsc::channel();
@@ -182,7 +185,7 @@ fn convert(image: &Image) -> Result<Frame> {
     let width = u32::try_from(crop.right - crop.left)?;
     let height = u32::try_from(crop.bottom - crop.top)?;
     if width == 0 || height == 0 {
-        return Err("Пустой видеокадр".into());
+        return Err(arx_i18n::tr!("Empty video frame").into());
     }
     let scale = (640. / f64::from(width))
         .min(480. / f64::from(height))
@@ -202,7 +205,7 @@ fn convert(image: &Image) -> Result<Frame> {
             *plane
                 .0
                 .get(y * plane.1 + x * plane.2)
-                .ok_or("Недопустимый шаг видеокадра")?,
+                .ok_or(arx_i18n::tr!("Invalid video frame stride"))?,
         ))
     };
     let clip = |c: i32| ((c + 128) >> 8).clamp(0, 255) as u8;

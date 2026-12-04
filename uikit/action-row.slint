@@ -133,7 +133,7 @@ export component UiActionRow inherits Rectangle {
             border-width: Geometry.hairline;
             border-radius: Geometry.unit;
             width: min(280px, caption.preferred-width + Geometry.xs-half);
-            height: Metrics.control;
+            height: max(Metrics.control, caption.preferred-height + Geometry.unit * 2);
             caption := Text {
                 x: (Geometry.unit * 2);
                 width: parent.width - Geometry.xs-half;
@@ -141,7 +141,7 @@ export component UiActionRow inherits Rectangle {
                 color: Theme.text;
                 font-size: Metrics.ui;
                 vertical-alignment: center;
-                overflow: elide;
+                wrap: char-wrap;
             }
         }
     }

@@ -53,12 +53,12 @@ pub(crate) fn plugin() -> ServicePlugin {
     ServicePlugin::new("compose-blocks", |ctx| {
         let handlers = ComposeBlockHandlers { draw, edit };
         for (kind, insert) in [
-            ("live_block", BlockAction::insert(25, "Связанный блок", || json!({"type":"live_block"}))),
-            ("math_block", BlockAction::insert(24, "Формула LaTeX", || json!({"type":"math_block"}))),
-            ("section", BlockAction::insert(19, "Сворачиваемый раздел", || json!({"type":"section","attrs":{"title":"Раздел"},"content":[{"type":"paragraph"}]}))),
-            ("select", BlockAction::insert(20, "Выпадающий список", || json!({"type":"select","attrs":{"label":"Статус","value":null,"options":[{"id":"todo","label":"Запланировано"},{"id":"done","label":"Готово"}]}}))),
-            ("image_block", BlockAction::insert(21, "Изображение", || json!({"type":"image_block","attrs":{"path":null,"name":"","caption":"","alt":"","width":100}}))),
-            ("attachment", BlockAction::insert(22, "Вложение", || json!({"type":"attachment","attrs":{"path":null,"name":"","caption":""}}))),
+            ("live_block", BlockAction::insert(25, arx_i18n::msgid!("Linked block"), || json!({"type":"live_block"}))),
+            ("math_block", BlockAction::insert(24, arx_i18n::msgid!("LaTeX formula"), || json!({"type":"math_block"}))),
+            ("section", BlockAction::insert(19, arx_i18n::msgid!("Collapsible section"), || json!({"type":"section","attrs":{"title":arx_i18n::tr!("Section")},"content":[{"type":"paragraph"}]}))),
+            ("select", BlockAction::insert(20, arx_i18n::msgid!("Dropdown list"), || json!({"type":"select","attrs":{"label":arx_i18n::tr!("Status"),"value":null,"options":[{"id":"todo","label":arx_i18n::tr!("Planned")},{"id":"done","label":arx_i18n::tr!("Done")}]}}))),
+            ("image_block", BlockAction::insert(21, arx_i18n::msgid!("Image"), || json!({"type":"image_block","attrs":{"path":null,"name":"","caption":"","alt":"","width":100}}))),
+            ("attachment", BlockAction::insert(22, arx_i18n::msgid!("Attachment"), || json!({"type":"attachment","attrs":{"path":null,"name":"","caption":""}}))),
         ] { register(ctx, kind, insert, handlers)?; }
         ctx.contribute("conflict", handlers)?;
         Ok(())
@@ -84,19 +84,19 @@ fn draw(_replica: &Replica, block: ComposeBlockContext<'_>) -> Result<(String, V
         "conflict" => {
             let sides = block.item.raw["content"]
                 .as_array()
-                .ok_or("Недоступны варианты конфликта")?;
+                .ok_or(arx_i18n::tr!("Conflict versions unavailable"))?;
             if sides.len() != 2 {
-                return Err("Повреждён блок конфликта".into());
+                return Err(arx_i18n::tr!("Corrupt conflict block").into());
             }
             let mut fields = Vec::new();
             for (id, label) in [
-                ("local", "На этом устройстве"),
-                ("remote", "На другом устройстве"),
+                ("local", arx_i18n::tr!("On this device")),
+                ("remote", arx_i18n::tr!("On another device")),
             ] {
                 let side = sides
                     .iter()
                     .find(|s| s["type"] == "conflict_side" && s["attrs"]["side"] == id)
-                    .ok_or("Вариант конфликта недоступен")?;
+                    .ok_or(arx_i18n::tr!("Conflict version unavailable"))?;
                 let summary = side["content"]
                     .as_array()
                     .into_iter()
@@ -108,7 +108,7 @@ fn draw(_replica: &Replica, block: ComposeBlockContext<'_>) -> Result<(String, V
                     id,
                     label,
                     if summary.is_empty() {
-                        "Блок удалён"
+                        arx_i18n::tr!("Block deleted")
                     } else {
                         &summary
                     },
@@ -117,10 +117,18 @@ fn draw(_replica: &Replica, block: ComposeBlockContext<'_>) -> Result<(String, V
             fields
         }
         "math_block" if block.item.editable_text => {
-            vec![field("text", "Формула LaTeX", &block.item.text)]
+            vec![field(
+                "text",
+                arx_i18n::tr!("LaTeX formula"),
+                &block.item.text,
+            )]
         }
-        "math_block" => return Err("Не удалось прочитать формулу".into()),
-        "section" => vec![field("title", "Название раздела", text("title"))],
+        "math_block" => return Err(arx_i18n::tr!("Could not read formula").into()),
+        "section" => vec![field(
+            "title",
+            arx_i18n::tr!("Section title"),
+            text("title"),
+        )],
         "select" => {
             let options = attrs["options"]
                 .as_array()
@@ -135,7 +143,11 @@ fn draw(_replica: &Replica, block: ComposeBlockContext<'_>) -> Result<(String, V
                 String::new(),
                 vec![
                     FieldRow {
-                        fields: model(vec![field("label", "Название списка", text("label"))]),
+                        fields: model(vec![field(
+                            "label",
+                            arx_i18n::tr!("List title"),
+                            text("label"),
+                        )]),
                     },
                     FieldRow {
                         fields: model(options),
@@ -144,12 +156,12 @@ fn draw(_replica: &Replica, block: ComposeBlockContext<'_>) -> Result<(String, V
             ));
         }
         _ => vec![
-            field("path", "Путь в хранилище", text("path")),
-            field("caption", "Подпись", text("caption")),
-            field("alt", "Описание", text("alt")),
+            field("path", arx_i18n::tr!("Vault path"), text("path")),
+            field("caption", arx_i18n::tr!("Caption"), text("caption")),
+            field("alt", arx_i18n::tr!("Description"), text("alt")),
             field(
                 "width",
-                "Ширина",
+                arx_i18n::tr!("Width"),
                 &attrs["width"]
                     .as_u64()
                     .unwrap_or(100)
@@ -182,13 +194,13 @@ fn edit(
     {
         let options = attrs["options"]
             .as_array()
-            .ok_or("Список вариантов повреждён")?;
+            .ok_or(arx_i18n::tr!("Invalid list of options"))?;
         let mut options = options.clone();
         let mut seen = std::collections::BTreeSet::new();
         for entry in &mut options {
-            let (id, label) = option(entry).ok_or("Недопустимый вариант списка")?;
+            let (id, label) = option(entry).ok_or(arx_i18n::tr!("Invalid list option"))?;
             if id.is_empty() || !seen.insert(id.to_owned()) {
-                return Err("Повторяющийся или пустой код варианта".into());
+                return Err(arx_i18n::tr!("Duplicate or empty option code").into());
             }
             if entry.is_string() {
                 *entry = json!({"id": id, "label": label});
@@ -197,7 +209,7 @@ fn edit(
         match key {
             "add-option" => {
                 if value.trim().is_empty() {
-                    return Err("Введите название варианта".into());
+                    return Err(arx_i18n::tr!("Enter an option name").into());
                 }
                 let id = (1..)
                     .map(|n| format!("option-{n}"))
@@ -214,7 +226,7 @@ fn edit(
                 let index = options
                     .iter()
                     .position(|o| option(o).is_some_and(|(id, _)| id == value))
-                    .ok_or("Вариант уже удалён")?;
+                    .ok_or(arx_i18n::tr!("Option already deleted"))?;
                 options.remove(index);
                 if attrs["value"] == value {
                     patch.insert("value".into(), Value::Null);
@@ -225,7 +237,7 @@ fn edit(
                 let entry = options
                     .iter_mut()
                     .find(|o| option(o).is_some_and(|(other, _)| other == id))
-                    .ok_or("Вариант уже удалён")?;
+                    .ok_or(arx_i18n::tr!("Option already deleted"))?;
                 entry["label"] = json!(value);
             }
         }
@@ -241,7 +253,7 @@ fn edit(
                     .parse::<u8>()
                     .ok()
                     .filter(|w| (10..=100).contains(w))
-                    .ok_or("Ширина изображения от 10 до 100 %")?;
+                    .ok_or(arx_i18n::tr!("Image width must be between 10 and 100%"))?;
                 json!(width)
             }
             ("select", "value") if value.is_empty() => Value::Null,
@@ -255,7 +267,7 @@ fn edit(
             {
                 json!(value)
             }
-            _ => return Err("Значение недоступно для этого блока".into()),
+            _ => return Err(arx_i18n::tr!("Value unavailable for this block").into()),
         };
         patch.insert(key.into(), value);
     }

@@ -17,7 +17,7 @@ export async function openSettings(page, touch = false) {
 }
 
 export async function selectSettings(page, section, touch = false) {
-  const index = ['appearance', 'data', 'plugins', 'hotkeys', 'about'].indexOf(section === 'attachments' ? 'data' : section)
+  const index = ['appearance', 'data', 'plugins', 'hotkeys', 'about', 'language'].indexOf(section === 'attachments' ? 'data' : section)
   if (index < 0) throw new Error(`Unknown settings section: ${section}`)
   await settingsClick(page, touch, [120, 76 + index * 60], [150, 100 + index * 72])
   await ready(page)

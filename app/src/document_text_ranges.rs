@@ -166,7 +166,7 @@ fn apply(
     let (space, note) = address(file);
     let location = |offset| {
         position(parts.iter().cloned(), i32::try_from(offset).unwrap_or(-1))
-            .ok_or("Недопустимый диапазон абзацев")
+            .ok_or(arx_i18n::tr!("Invalid paragraph range"))
     };
     let first = location(range.start)?;
     let last = location(range.end)?;
@@ -176,18 +176,20 @@ fn apply(
     let end = last.value[..last.offset as usize].chars().count();
     let (block, text, offset) = s.change_replica(space, |replica| {
         let live = replica.note_blocks(note)?;
-        let first = parts.first().ok_or("Пустая группа абзацев")?;
+        let first = parts
+            .first()
+            .ok_or(arx_i18n::tr!("Empty paragraph group"))?;
         let first_id = block_id(note, &first.id)?;
         let start_index = live
             .iter()
             .position(|row| row.id == first_id)
-            .ok_or("Абзац недоступен")?;
+            .ok_or(arx_i18n::tr!("Paragraph unavailable"))?;
         for (offset, part) in parts.iter().enumerate() {
             let id = block_id(note, &part.id)?;
             if !live.get(start_index + offset).is_some_and(|block| {
                 block.kind == "paragraph" && block.id == id && part.text == block.text
             }) {
-                return Err("Текст заметки изменился. Повторите правку".into());
+                return Err(arx_i18n::tr!("Note text changed. Retry the edit").into());
             }
         }
         let result = match action {
@@ -235,11 +237,11 @@ fn apply(
             }
         };
         let Some(BlockSelection::Text { block, end, .. }) = result.selection else {
-            return Err("Каретка недоступна".into());
+            return Err(arx_i18n::tr!("Caret unavailable").into());
         };
         let target = replica
             .open_note_block(note, &block)?
-            .ok_or("Абзац недоступен")?;
+            .ok_or(arx_i18n::tr!("Paragraph unavailable"))?;
         let offset = byte(&target.text, end)?;
         Ok((block, target.text, offset))
     })?;
@@ -331,7 +333,7 @@ pub(in crate::documents) fn history(
         let point = |id: &str, position| -> Result<_> {
             let block = replica
                 .open_note_block(note, id)?
-                .ok_or("Абзац недоступен")?;
+                .ok_or(arx_i18n::tr!("Paragraph unavailable"))?;
             Ok((
                 serde_json::to_string(&(note, id))?.into(),
                 byte(&block.text, position)?,
@@ -491,7 +493,7 @@ fn byte(value: &str, index: usize) -> Result<i32> {
         .chain([value.len()])
         .nth(index)
         .and_then(|index| i32::try_from(index).ok())
-        .ok_or_else(|| "Недопустимое выделение".into())
+        .ok_or_else(|| arx_i18n::tr!("Invalid selection").into())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

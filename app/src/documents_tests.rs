@@ -49,7 +49,7 @@ fn both_frames_edit_markdown_and_code_blocks_in_their_own_vault() -> Result<()> 
         assert_eq!(actions.iter().filter(|entry| entry.insertion).count(), 1);
         assert!(
             ui.global::<SlashPicker>()
-                .invoke_candidates("код".into())
+                .invoke_candidates("code".into())
                 .iter()
                 .any(|entry| entry.id == "insert-code")
         );
@@ -62,27 +62,130 @@ fn both_frames_edit_markdown_and_code_blocks_in_their_own_vault() -> Result<()> 
             "text".into(),
             "fn main() {}".into(),
         );
+        controls.invoke_run_block_action(note.clone(), code.id.clone(), "code-language".into());
+        assert_eq!(controls.get_language_target().block, code.id);
+        assert!(controls.invoke_apply_language(note.clone(), code.id.clone(), "rust".into()));
+        let lang = || {
+            controls
+                .invoke_block_actions(note.clone(), code.id.clone())
+                .iter()
+                .find(|a| a.id == "code-language")
+                .unwrap()
+                .label
+        };
+        assert_eq!(lang(), "Code language · Rust");
+        ui.invoke_undo_file(note.clone());
+        assert_eq!(lang(), "Code language · Plain text");
+        controls.invoke_redo_file(note.clone());
         controls.invoke_run_block_action(note.clone(), code.id.clone(), "move-up".into());
         assert_eq!(panel().blocks.row_data(0).unwrap().id, code.id);
         assert_eq!(
             field_at(&panel().blocks.row_data(0).unwrap().rows, 0, 0).value,
             "fn main() {}"
         );
+        controls.invoke_run_block_action(note.clone(), code.id.clone(), "insert-table".into());
+        let table = || panel().blocks.iter().find(|b| b.kind == "table").unwrap();
+        assert!(!table().table_full_width);
+        controls.invoke_run_block_action(note.clone(), table().id, "table-stretch".into());
+        assert!(table().table_full_width);
+        controls.invoke_run_block_action(note.clone(), table().id, "table-fit".into());
+        assert!(!table().table_full_width);
+        ui.invoke_undo_file(note.clone());
+        assert!(table().table_full_width);
         ui.invoke_open_file(file.clone());
         assert!(panel().visual);
         assert_eq!(content().source, markdown);
         session.borrow_mut().save()?;
+        session.borrow().sync_status(&ui)?;
+        assert_eq!(controls.get_dirty_files().row_count(), 0);
         let restored = Session::open(store)?;
         let replica = &restored.documents.local[&space].replica;
         assert_eq!(
             replica.file(file.split_once('/').unwrap().1)?,
             markdown.as_bytes()
         );
+        let blocks = replica.note_blocks(note.split_once('/').unwrap().1)?;
+        assert_eq!(blocks[0].raw["attrs"]["language"], "rust");
+        assert_eq!(
+            blocks.iter().find(|b| b.kind == "table").unwrap().raw["attrs"]["fullWidth"],
+            true
+        );
         assert_eq!(
             replica.note_blocks(note.split_once('/').unwrap().1)?[0].text,
             "fn main() {}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn tab_names_and_unsaved_files_follow_open_documents() -> Result<()> {
+    headless()?;
+    let temp = tempfile::tempdir()?;
+    let store = Store {
+        dir: temp.path().into(),
+    };
+    let session = Rc::new(RefCell::new(Session::open(store.clone())?));
+    let ui = MainWindow::new()?;
+    wire(&ui, session.clone())?;
+    let controls = ui.global::<EditorControls>();
+    let panel = || ui.get_vault_panels().row_data(0).unwrap();
+    let space = session.borrow_mut().create_vault(&ui, "Архив")?;
+    let create = |space: &str, path: &str| {
+        assert!(controls.invoke_create_file(space.into(), path.into()));
+        panel().current
+    };
+    let first = create(&space, "Север/План.md");
+    assert_eq!(first.label, "План.md");
+    assert_eq!(first.path, "Север/План.md");
+    let other = create(&space, "Север/Отчёт.md");
+    assert_eq!(other.label, "Отчёт.md");
+    let second = create(&space, "Юг/План.md");
+    assert_eq!(second.label, "План.md · Юг");
+    let another = session.borrow_mut().create_vault(&ui, "Личное")?;
+    let third = create(&another, "Север/План.md");
+    assert_eq!(third.label, "План.md · Личное / Север");
+    let first_tab = panel().tabs.iter().find(|t| t.id == first.id).unwrap();
+    assert_eq!(first_tab.label, "План.md · Архив / Север");
+    session.borrow_mut().save()?;
+    session.borrow().sync_status(&ui)?;
+    ui.invoke_open_file(first.id.clone());
+    assert!(controls.invoke_edit_markdown_line(first.id.clone(), "".into(), 0, "север".into()));
+    ui.invoke_open_file(second.id.clone());
+    assert!(controls.invoke_edit_markdown_line(second.id.clone(), "".into(), 0, "юг".into()));
+    let dirty = controls.get_dirty_files();
+    assert_eq!(dirty.row_count(), 2);
+    assert!(dirty.iter().any(|id| id == first.id));
+    assert!(dirty.iter().any(|id| id == second.id));
+    session.borrow_mut().save()?;
+    session.borrow().sync_status(&ui)?;
+    assert_eq!(controls.get_dirty_files().row_count(), 0);
+    let stale = Rc::new(RefCell::new(Session::open(store)?));
+    let second_window = MainWindow::new()?;
+    wire(&second_window, stale.clone())?;
+    second_window.invoke_open_file(first.id.clone());
+    let other_editor = second_window.global::<EditorControls>();
+    assert!(other_editor.invoke_edit_markdown_line(
+        first.id.clone(),
+        "север".into(),
+        0,
+        "черновик".into()
+    ));
+    assert!(controls.invoke_edit_markdown_line(
+        second.id.clone(),
+        "юг".into(),
+        0,
+        "записано".into()
+    ));
+    session.borrow_mut().save()?;
+    assert!(stale.borrow_mut().save().is_err());
+    stale.borrow().sync_status(&second_window)?;
+    assert!(
+        other_editor
+            .get_dirty_files()
+            .iter()
+            .any(|key| key == first.id)
+    );
     Ok(())
 }
 
@@ -342,7 +445,7 @@ fn slash_columns_focus_the_first_child_and_the_handle_unwraps_the_group() -> Res
     let panel = || ui.get_vault_panels().row_data(0).unwrap();
     let file = panel().current.id;
     let first = panel().blocks.row_data(0).unwrap().id;
-    let query = "/две колонки";
+    let query = "/two columns";
     ui.invoke_edit_vault_block(file.clone(), first.clone(), "text".into(), query.into());
     let slash = ui.global::<SlashPicker>();
     let action = slash.invoke_candidates(query.into()).row_data(0).unwrap();

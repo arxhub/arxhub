@@ -24,13 +24,13 @@ export component FormatBar inherits Rectangle {
     private property <length> button: root.touch ? Metrics.touch : Metrics.control;
     private property <length> pad: Geometry.unit;
     private property <[{ id:string, label:string, icon:image, active:bool }]> tools: [
-        {id:"strong", active:FormatControls.selection.style.bold, label:@tr("Полужирный"), icon:@image-url("icons/bold.svg")},
-        {id:"em", active:FormatControls.selection.style.italic, label:@tr("Курсив"), icon:@image-url("icons/italic.svg")},
-        {id:"underline", active:FormatControls.selection.style.underline, label:@tr("Подчеркнуть"), icon:@image-url("icons/underline.svg")},
-        {id:"strike", active:FormatControls.selection.style.strike, label:@tr("Зачеркнуть"), icon:@image-url("icons/strikethrough.svg")},
-        {id:"code", active:FormatControls.selection.style.code, label:@tr("Код"), icon:@image-url("icons/code.svg")},
-        {id:"highlight", active:FormatControls.selection.style.highlight, label:@tr("Выделить цветом"), icon:@image-url("icons/highlighter.svg")},
-        {id:"link", active:FormatControls.selection.style.link, label:@tr("Ссылка…"), icon:@image-url("icons/link-2.svg")},
+        {id:"strong", active:FormatControls.selection.style.bold, label:@tr("Bold"), icon:@image-url("icons/bold.svg")},
+        {id:"em", active:FormatControls.selection.style.italic, label:@tr("Italic"), icon:@image-url("icons/italic.svg")},
+        {id:"underline", active:FormatControls.selection.style.underline, label:@tr("Underline"), icon:@image-url("icons/underline.svg")},
+        {id:"strike", active:FormatControls.selection.style.strike, label:@tr("Strikethrough"), icon:@image-url("icons/strikethrough.svg")},
+        {id:"code", active:FormatControls.selection.style.code, label:@tr("Code"), icon:@image-url("icons/code.svg")},
+        {id:"highlight", active:FormatControls.selection.style.highlight, label:@tr("Highlight"), icon:@image-url("icons/highlighter.svg")},
+        {id:"link", active:FormatControls.selection.style.link, label:@tr("Link…"), icon:@image-url("icons/link-2.svg")},
     ];
     private property <length> tools-width: root.tools.length * root.button;
     preferred-width: root.tools-width + 2 * root.pad;

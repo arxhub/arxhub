@@ -3,7 +3,7 @@ use crate::{
 };
 use arx_core::runtime::ServicePlugin;
 use arx_hotkeys::{Binding, Registry, format_chord};
-use slint::{ComponentHandle, SharedString};
+use slint::{ComponentHandle, Model, SharedString};
 
 const DEVICE_KEY: &str = "arxhub.device.hotkeys";
 
@@ -24,7 +24,7 @@ pub(crate) fn plugin() -> ServicePlugin {
         let registry = ctx.get::<Registry>()?.clone();
         let startup_error = load(&store, &registry)
             .err()
-            .map(|error| format!("Не удалось прочитать сочетания устройства · {error}"));
+            .map(|error| arx_i18n::tr!("Could not read device shortcuts · {error}"; error));
         let map = Keymap {
             store,
             registry,
@@ -33,7 +33,9 @@ pub(crate) fn plugin() -> ServicePlugin {
         };
         ctx.contribute(
             settings::HOTKEYS,
-            settings::Section::new(40, "Горячие клавиши", move |ui| map.wire(ui)),
+            settings::Section::new(40, arx_i18n::msgid!("Keyboard shortcuts"), move |ui| {
+                map.wire(ui)
+            }),
         )
     })
     .requires::<Store>()
@@ -75,6 +77,22 @@ struct Keymap {
     startup_error: std::rc::Rc<std::cell::RefCell<Option<String>>>,
 }
 
+fn command_title(title: &str) -> String {
+    for verb in [
+        arx_i18n::msgid!("Move cursor"),
+        arx_i18n::msgid!("Extend selection"),
+    ] {
+        if let Some(direction) = title.strip_prefix(verb).and_then(|s| s.strip_prefix(' ')) {
+            return format!(
+                "{} {}",
+                arx_i18n::translate(verb),
+                arx_i18n::translate(direction)
+            );
+        }
+    }
+    arx_i18n::translate(title).to_owned()
+}
+
 impl Keymap {
     fn wire(&self, ui: &MainWindow) {
         let controls = ui.global::<HotkeyControls>();
@@ -109,7 +127,7 @@ impl Keymap {
 
     fn label(&self, chord: &str) -> String {
         if chord.is_empty() {
-            "Не назначено".into()
+            arx_i18n::tr!("Unassigned").into()
         } else {
             format_chord(chord, self.mac)
         }
@@ -119,25 +137,38 @@ impl Keymap {
         let c = ui.global::<HotkeyControls>();
         let query = c.get_query().trim().to_lowercase();
         let mut entries = self.registry.list();
+        for binding in &mut entries {
+            binding.title = command_title(&binding.title);
+        }
+        let layer_title = |id: &str| arx_i18n::translate(&self.registry.layer_title(id)).to_owned();
+        let selected = usize::try_from(c.get_layer())
+            .ok()
+            .and_then(|i| c.get_layer_ids().row_data(i))
+            .unwrap_or_default();
         let mut layers: Vec<_> = entries
             .iter()
-            .map(|b| (self.registry.layer_title(&b.layer), b.layer.clone()))
+            .map(|b| (layer_title(&b.layer), b.layer.clone()))
             .collect();
         layers.sort();
         layers.dedup();
         c.set_layers(model(
-            std::iter::once("Все области".into())
+            std::iter::once(arx_i18n::tr!("All scopes").into())
                 .chain(layers.iter().map(|(title, _)| title.as_str().into()))
                 .collect(),
         ));
-        let index = c.get_layer();
-        let selected = usize::try_from(index - 1).ok().and_then(|i| layers.get(i));
-        if index != 0 && selected.is_none() {
-            c.set_layer(0);
-        }
+        c.set_layer_ids(model(
+            std::iter::once(SharedString::default())
+                .chain(layers.iter().map(|(_, id)| id.as_str().into()))
+                .collect(),
+        ));
+        let index = layers
+            .iter()
+            .position(|(_, id)| id == selected.as_str())
+            .map_or(0, |i| (i + 1) as i32);
+        c.set_layer(index);
         entries.sort_by_cached_key(|b| {
             (
-                self.registry.layer_title(&b.layer),
+                layer_title(&b.layer),
                 b.layer.clone(),
                 b.title.to_lowercase(),
                 b.id.clone(),
@@ -146,10 +177,10 @@ impl Keymap {
         let mut rows = Vec::new();
         let mut previous = String::new();
         for b in entries {
-            if selected.is_some_and(|(_, id)| id != &b.layer) {
+            if index != 0 && selected.as_str() != b.layer {
                 continue;
             }
-            let layer = self.registry.layer_title(&b.layer);
+            let layer = layer_title(&b.layer);
             let shortcut = self.label(&b.chord);
             let matches = [&b.title, &layer, &b.id, &b.chord, &shortcut]
                 .iter()
@@ -192,8 +223,8 @@ impl Keymap {
         };
         let c = ui.global::<HotkeyControls>();
         c.set_edit_id(binding.id.into());
-        c.set_edit_title(binding.title.into());
-        c.set_edit_layer(self.registry.layer_title(&binding.layer).into());
+        c.set_edit_title(command_title(&binding.title).into());
+        c.set_edit_layer(arx_i18n::translate(&self.registry.layer_title(&binding.layer)).into());
         c.set_current(self.label(&binding.chord).into());
         c.set_assigned(!binding.chord.is_empty());
         c.set_customized(self.registry.overridden(id));
@@ -223,7 +254,9 @@ impl Keymap {
             .list()
             .into_iter()
             .find(|b| b.id != binding.id && b.layer == binding.layer && b.chord == chord);
-        c.set_conflict(owner.map_or_else(SharedString::default, |b| b.title.into()));
+        c.set_conflict(
+            owner.map_or_else(SharedString::default, |b| command_title(&b.title).into()),
+        );
         c.set_proposed(self.label(&chord).into());
         c.set_candidate(chord.into());
         c.set_status("".into());
@@ -239,7 +272,7 @@ impl Keymap {
             .set_device_value(DEVICE_KEY, &self.registry.overrides_json())
         {
             let _ = self.registry.load_overrides(&previous);
-            c.set_status(format!("Не удалось сохранить сочетание · {error}").into());
+            c.set_status(arx_i18n::tr!("Could not save shortcut · {error}"; error).into());
         } else {
             self.startup_error.borrow_mut().take();
             c.set_revision(c.get_revision().wrapping_add(1));
@@ -288,7 +321,6 @@ impl Keymap {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use slint::Model;
 
     #[test]
     fn settings_record_replace_cancel_reset_and_restore_on_device() -> Result<()> {
@@ -305,23 +337,23 @@ mod tests {
         ui.set_active_view(SectionView::Settings);
         ui.set_settings_selected(settings::HOTKEYS.into());
         let c = ui.global::<HotkeyControls>();
-        assert!(c.get_status().contains("Не удалось прочитать"));
+        assert!(c.get_status().contains("Could not read"));
         let document_layer = c
             .get_layers()
             .iter()
-            .position(|label| label == "Заметка")
+            .position(|label| label == "Note")
             .unwrap();
         c.set_layer(document_layer as i32);
         c.invoke_refresh();
         assert!(c.get_rows().row_count() > 1);
-        assert!(c.get_rows().iter().all(|row| row.layer == "Заметка"));
-        c.set_query("НАЙТИ В ЗАМЕТКЕ".into());
+        assert!(c.get_rows().iter().all(|row| row.layer == "Note"));
+        c.set_query("FIND IN NOTE".into());
         c.invoke_refresh();
         assert_eq!(c.get_rows().row_count(), 1);
         assert_eq!(c.get_rows().row_data(0).unwrap().id, "document.find");
         c.invoke_edit("document.find".into());
         assert_eq!(capture(&ui, "F3", false), Some(true));
-        assert_eq!(c.get_conflict(), "Следующее совпадение");
+        assert_eq!(c.get_conflict(), "Next match");
         assert_eq!(capture(&ui, "Tab", false), Some(false));
         assert_eq!(capture(&ui, "Mod+G", false), Some(true));
         assert_eq!(c.get_candidate(), "F3");
@@ -364,7 +396,7 @@ mod tests {
         c.invoke_edit("document.next".into());
         c.invoke_reset();
         assert_eq!(c.get_candidate(), "F3");
-        assert_eq!(c.get_conflict(), "Найти в заметке");
+        assert_eq!(c.get_conflict(), "Find in note");
         c.invoke_cancel();
         c.invoke_edit("document.find".into());
         c.invoke_reset();
@@ -396,7 +428,7 @@ mod tests {
         c.invoke_record("Mod+Alt+G".into());
         std::fs::create_dir_all(store.dir.join("device").join(DEVICE_KEY))?;
         c.invoke_apply();
-        assert!(c.get_status().contains("Не удалось сохранить"));
+        assert!(c.get_status().contains("Could not save"));
         assert_eq!(c.get_candidate(), "Mod+Alt+G");
         assert_eq!(app.services().get::<Registry>()?.overrides_json(), "{}");
         Ok(())

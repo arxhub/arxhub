@@ -649,7 +649,7 @@ fn browser_text_clipboard(ui: &MainWindow, action: &str) -> bool {
         }
         match data {
             Ok(data) => arxPasteData(data),
-            Err(e) => ui.set_activity(format!("Системный буфер обмена: {e:?}").into()),
+            Err(e) => ui.set_activity(arx_i18n::tr!("System clipboard: {e:?}"; e).into()),
         }
     });
     true

@@ -6,6 +6,7 @@ import { EditorControls } from "editor-controls.slint";
 import { CellTarget, TableControls, TableBand } from "table-controls.slint";
 import { BlockRow } from "block-model.slint";
 import { ParagraphView } from "paragraph.slint";
+import { InlineWordMeasure } from "inline-runs.slint";
 import { SectionButton } from "shell.slint";
 
 export component NoteTableView inherits Rectangle {
@@ -23,13 +24,13 @@ export component NoteTableView inherits Rectangle {
     private property <string> context-file: root.live-file != "" ? root.live-file : root.file;
     private property <bool> active: root.context-file != "" && TableControls.file == root.context-file && TableControls.tip.table == root.block.id;
     private property <[{ id:string, label:string }]> actions:
-        [{id:"row-before",label:@tr("Вставить строку выше")},{id:"row-after",label:@tr("Вставить строку ниже")},
-         {id:"column-before",label:@tr("Вставить столбец слева")},{id:"column-after",label:@tr("Вставить столбец справа")},
-         {id:"row-up",label:@tr("Переместить строку вверх")},{id:"row-down",label:@tr("Переместить строку вниз")},
-         {id:"column-left",label:@tr("Переместить столбец влево")},{id:"column-right",label:@tr("Переместить столбец вправо")},
-         {id:"range",label:@tr("Выбрать до другой ячейки")},{id:"merge",label:@tr("Объединить выделенные ячейки")},
-         {id:"split",label:@tr("Разделить ячейку")},{id:"delete-row",label:@tr("Удалить строку")},{id:"delete-column",label:@tr("Удалить столбец")},
-         {id:"copy",label:@tr("Скопировать диапазон")}];
+        [{id:"row-before",label:@tr("Insert row above")},{id:"row-after",label:@tr("Insert row below")},
+         {id:"column-before",label:@tr("Insert column to the left")},{id:"column-after",label:@tr("Insert column to the right")},
+         {id:"row-up",label:@tr("Move row up")},{id:"row-down",label:@tr("Move row down")},
+         {id:"column-left",label:@tr("Move column left")},{id:"column-right",label:@tr("Move column right")},
+         {id:"range",label:@tr("Extend selection to another cell")},{id:"merge",label:@tr("Merge selected cells")},
+         {id:"split",label:@tr("Split cell")},{id:"delete-row",label:@tr("Delete row")},{id:"delete-column",label:@tr("Delete column")},
+         {id:"copy",label:@tr("Copy range")}];
     pure function intersects(cell:CellTarget) -> bool {
         let a=TableControls.anchor; let b=TableControls.tip;
         return cell.row < max(a.row+a.rows,b.row+b.rows) && cell.row+cell.rows > min(a.row,b.row)
@@ -48,8 +49,10 @@ export component NoteTableView inherits Rectangle {
         root.activated();
     }
 
+    private property <[length]> ends: TableControls.column-ends(root.layout-key,root.block.table-rows,root.columns,2 * Geometry.xl,root.width - Geometry.hairline,Geometry.unit,root.block.table-full-width,TableControls.serial);
+    private property <length> table-width: root.ends.length > 0 ? root.ends[root.ends.length - 1] + Geometry.hairline : 0px;
     min-width: 0px;
-    min-height: root.columns > 0 ? grid.min-height + (root.columns * (2 * Geometry.xl) > root.width ? Geometry.xs-half : 0px) : fallback.min-height;
+    min-height: root.columns > 0 ? grid.min-height + (root.table-width > root.width ? Geometry.xs-half : 0px) : fallback.min-height;
     preferred-height: self.min-height;
 
     scroll := UiScroll {
@@ -58,38 +61,60 @@ export component NoteTableView inherits Rectangle {
         height: parent.height;
         horizontal-scrollbar-policy: as-needed;
         vertical-scrollbar-policy: always-off;
-        content-width: max(self.visible-width, root.columns * (2 * Geometry.xl));
+        content-width: max(self.visible-width, root.table-width);
         content-height: grid.min-height;
 
         Rectangle {
             x: 0px;
             y: 0px;
-            width: scroll.content-width;
+            width: root.table-width;
             height: grid.min-height;
             background: Theme.grid-line;
         }
         grid := Rectangle {
-            width: scroll.content-width;
+            x: 0px;
+            y: 0px;
+            width: root.table-width;
             height: self.min-height;
             private property <[TableBand]> bands: TableControls.layout(root.layout-key,root.block.table-rows,root.touch ? Metrics.touch : Metrics.control,Geometry.hairline,TableControls.serial);
             min-height: self.bands.length == 0 ? 0px : self.bands[self.bands.length - 1].top + self.bands[self.bands.length - 1].height + Geometry.hairline;
-            private property <length> unit-w: (self.width - Geometry.hairline) / max(1,root.columns);
             for table-row[r] in root.block.table-rows: Rectangle {
                 y: grid.bands[r].top;
                 height: grid.bands[r].height;
                 width: grid.width;
                 for cell in table-row.cells: box := Rectangle {
-                    x: Geometry.hairline + cell.column * grid.unit-w;
-                    width: cell.colspan * grid.unit-w - Geometry.hairline;
+                    x: Geometry.hairline + (cell.column > 0 ? root.ends[cell.column - 1] : 0px);
+                    width: root.ends[cell.column + cell.colspan - 1] - self.x;
                     height: grid.bands[r + cell.rowspan - 1].top + grid.bands[r + cell.rowspan - 1].height - grid.bands[r].top;
                     private property <CellTarget> target: { table:root.block.id,id:cell.id,row:r,column:cell.column,rows:cell.rowspan,columns:cell.colspan };
                     private property <bool> current: root.active && root.intersects(self.target);
                     background: self.current ? Theme.selected : cell.header ? Theme.chrome : Theme.canvas;
-                    private property <{p:Point,w:length,h:length,id:string}> bounds: {p:self.absolute-position,w:self.width,h:self.height,id:cell.id};
+                    private property <{p:Point,w:length,h:length,id:string,layout:string}> bounds: {layout:root.layout-key,p:self.absolute-position,w:self.width,h:self.height,id:cell.id};
                     private property <length> needed: cell-content.min-height;
+                    natural := Text {
+                        visible: false;
+                        text: cell.text;
+                        font-size: Metrics.body;
+                        font-weight: cell.header ? 600 : 400;
+                    }
+                    formatted := VerticalLayout {
+                        visible: false;
+                        for item in cell.paragraphs: VerticalLayout {
+                            for line in EditorControls.inline-lines(item.runs): HorizontalLayout {
+                                for word in line.words: InlineWordMeasure {
+                                    word: word;
+                                    font-size: Metrics.body;
+                                    strong: cell.header;
+                                    width: ceil(self.preferred-width / 1px) * 1px;
+                                }
+                            }
+                        }
+                    }
+                    private property <length> ideal: max(natural.preferred-width, formatted.preferred-width) + 4 * Geometry.unit + Geometry.hairline;
+                    changed ideal => { self.register(); }
                     function register() {
                         TableControls.bounds(root.context-file,self.target,self.absolute-position.x,self.absolute-position.y,self.width,self.height,root.touch ? Metrics.touch : Metrics.control);
-                        TableControls.measure(root.layout-key,cell.id,self.width,self.needed);
+                        TableControls.measure(root.layout-key,cell.id,self.width,self.needed,self.ideal);
                     }
                     init => {self.register();}
                     changed needed => {self.register();}
@@ -101,7 +126,7 @@ export component NoteTableView inherits Rectangle {
                             table-owner: root.block.id;
                             block: {
                                 id: item.id, kind: "paragraph",
-                                rows: [{fields: [{key: "text", label: @tr("Ячейка"), value: item.text}]}],
+                                rows: [{fields: [{key: "text", label: @tr("Cell"), value: item.text}]}],
                                 runs: item.runs,
                             };
                             text-alignment: cell.align == "right" ? right : cell.align == "center" ? center : left;
@@ -157,7 +182,7 @@ export component NoteTableView inherits Rectangle {
                             }
                         }
                         SectionButton {
-                            glyph:@image-url("icons/ellipsis.svg");label:@tr("Действия ячейки");glyph-only:true;touch:root.touch;selectable:false;
+                            glyph:@image-url("icons/ellipsis.svg");label:@tr("Cell actions");glyph-only:true;touch:root.touch;selectable:false;
                             activated => {cell-menu.show({x:0px,y:self.height});}
                         }
                     }

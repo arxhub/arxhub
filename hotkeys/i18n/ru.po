@@ -1,0 +1,41 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Command ID, scope and name are required"
+msgstr "Нужны идентификатор команды, область и название"
+
+msgid "Command owner missing"
+msgstr "Не указан владелец команд"
+
+msgid "Command “{}” is already registered"
+msgstr "Команда «{}» уже зарегистрирована"
+
+msgid "Empty command ID"
+msgstr "Пустой идентификатор команды"
+
+msgid "Owner, ID and scope name are required"
+msgstr "Нужны владелец, идентификатор области и название"
+
+msgid "Repeated modifier “{name}”"
+msgstr "Повторный модификатор «{name}»"
+
+msgid "Scope “{}” is already registered"
+msgstr "Область «{}» уже зарегистрирована"
+
+msgid "Unknown command “{id}”"
+msgstr "Неизвестная команда «{id}»"
+
+msgid "Unknown key “{rest}”"
+msgstr "Неизвестная клавиша «{rest}»"
+
+msgid "Unknown modifier “{name}”"
+msgstr "Неизвестный модификатор «{name}»"
+
+msgid "Unknown scope “{layer}”"
+msgstr "Неизвестная область «{layer}»"
+
+msgid "“{chord}” is already assigned to “{other}” in “{layer}” (command “{id}”)"
+msgstr "«{chord}» уже назначено «{other}» в области «{layer}» (команда «{id}»)"

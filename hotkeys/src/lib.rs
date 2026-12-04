@@ -125,9 +125,10 @@ fn insert(
         .get(chord)
         .or_else(|| indexed(existing?, layer, chord))
     {
-        return Err(format!(
-            "«{chord}» уже назначено «{other}» в области «{layer}» (команда «{id}»)"
-        ));
+        return Err(
+            arx_i18n::tr!("“{chord}” is already assigned to “{other}” in “{layer}” (command “{id}”)"; chord, other, layer, id
+            ),
+        );
     }
     bindings.insert(chord.to_owned(), id.to_owned());
     Ok(())
@@ -158,17 +159,20 @@ impl Registry {
         let mut entries = BTreeMap::new();
         let result = (|| {
             if owner.trim().is_empty() {
-                return Err("Не указан владелец команд".into());
+                return Err(arx_i18n::tr!("Command owner missing").into());
             }
             for mut binding in bindings.0 {
                 if binding.id.trim().is_empty()
                     || binding.layer.trim().is_empty()
                     || binding.title.trim().is_empty()
                 {
-                    return Err("Нужны идентификатор команды, область и название".into());
+                    return Err(arx_i18n::tr!("Command ID, scope and name are required").into());
                 }
                 if entries.contains_key(&binding.id) || state.entries.contains_key(&binding.id) {
-                    return Err(format!("Команда «{}» уже зарегистрирована", binding.id));
+                    return Err(arx_i18n::tr!(
+                        "Command “{}” is already registered",
+                        binding.id
+                    ));
                 }
                 if !binding.chord.is_empty() {
                     binding.chord = validate_assignment(&binding.chord)?;
@@ -249,12 +253,12 @@ impl Registry {
     pub fn register_layer(&self, owner: &str, layer: Layer) -> Result<(), String> {
         let mut s = self.0.borrow_mut();
         if owner.trim().is_empty() || layer.id.trim().is_empty() || layer.title.trim().is_empty() {
-            let msg = "Нужны владелец, идентификатор области и название".to_owned();
+            let msg = arx_i18n::tr!("Owner, ID and scope name are required").to_owned();
             s.diagnostics.push((owner.to_owned(), msg.clone()));
             return Err(msg);
         }
         if s.layers.contains_key(&layer.id) {
-            let msg = format!("Область «{}» уже зарегистрирована", layer.id);
+            let msg = arx_i18n::tr!("Scope “{}” is already registered", layer.id);
             s.diagnostics.push((owner.to_owned(), msg.clone()));
             return Err(msg);
         }
@@ -275,7 +279,7 @@ impl Registry {
     pub fn activate(&self, layer: &str) -> Result<ActiveLayer, String> {
         let mut s = self.0.borrow_mut();
         if !s.layers.contains_key(layer) {
-            return Err(format!("Неизвестная область «{layer}»"));
+            return Err(arx_i18n::tr!("Unknown scope “{layer}”"; layer));
         }
         s.next_token += 1;
         let token = s.next_token;
@@ -367,7 +371,7 @@ impl Registry {
         let entry = s
             .entries
             .get(id)
-            .ok_or_else(|| format!("Неизвестная команда «{id}»"))?;
+            .ok_or_else(|| arx_i18n::tr!("Unknown command “{id}”"; id))?;
         let normalized = chord.map(validate_assignment).transpose()?;
         let mut overrides = s.overrides.clone();
         if replace
@@ -389,7 +393,7 @@ impl Registry {
     pub fn reset(&self, id: &str) -> Result<(), String> {
         let mut s = self.0.borrow_mut();
         if !s.entries.contains_key(id) {
-            return Err(format!("Неизвестная команда «{id}»"));
+            return Err(arx_i18n::tr!("Unknown command “{id}”"; id));
         }
         let mut overrides = s.overrides.clone();
         overrides.remove(id);
@@ -402,7 +406,7 @@ impl Registry {
         let mut overrides: Overrides = serde_json::from_str(json).map_err(|e| e.to_string())?;
         for (id, value) in &mut overrides {
             if id.trim().is_empty() {
-                return Err("Пустой идентификатор команды".into());
+                return Err(arx_i18n::tr!("Empty command ID").into());
             }
             if let Some(chord) = value {
                 *chord = validate_assignment(chord)?;

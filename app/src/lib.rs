@@ -1,6 +1,7 @@
 mod appearance;
 mod compose_blocks;
 mod equations;
+mod language;
 pub use compose_blocks::register as register_compose_block;
 mod attachments;
 mod block_actions;
@@ -42,7 +43,11 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn boot(store: Store, sheets: bool, extra: &[fn() -> ServicePlugin]) -> Result<Runtime> {
     let mut plugins = workspace_plugins(store, sheets);
-    plugins.extend([appearance::plugin(), attachments::settings_plugin()]);
+    plugins.extend([
+        language::plugin(),
+        appearance::plugin(),
+        attachments::settings_plugin(),
+    ]);
     plugins.extend(extra.iter().map(|make| make()));
     Ok(Runtime::launch(
         plugins,
@@ -52,6 +57,7 @@ fn boot(store: Store, sheets: bool, extra: &[fn() -> ServicePlugin]) -> Result<R
             "editor",
             "settings",
             "appearance",
+            "localization",
             "hotkeys",
         ],
     )?)
@@ -69,12 +75,15 @@ fn workspace_plugins(store: Store, sheets: bool) -> Vec<ServicePlugin> {
         ServicePlugin::new("documents", move |c| {
             c.contribute(
                 "documents",
-                shell::Section::new(10, "Документы", SectionView::Documents),
+                shell::Section::new(10, arx_i18n::msgid!("Documents"), SectionView::Documents),
             )?;
-            c.contribute(settings::DATA, settings::Section::new(20, "Данные", |_| {}))?;
+            c.contribute(
+                settings::DATA,
+                settings::Section::new(20, arx_i18n::msgid!("Data"), |_| {}),
+            )?;
             c.contribute(
                 settings::PLUGINS,
-                settings::Section::new(30, "Плагины", |_| {}),
+                settings::Section::new(30, arx_i18n::msgid!("Plugins"), |_| {}),
             )?;
             c.publish(store)
         })
@@ -91,7 +100,7 @@ fn workspace_plugins(store: Store, sheets: bool) -> Vec<ServicePlugin> {
         ServicePlugin::new("about", |ctx| {
             ctx.contribute(
                 settings::ABOUT,
-                settings::Section::new(100, "О приложении", |ui| {
+                settings::Section::new(100, arx_i18n::msgid!("About"), |ui| {
                     ui.global::<AboutControls>()
                         .set_version(env!("CARGO_PKG_VERSION").into());
                 }),
@@ -309,7 +318,7 @@ impl Session {
                     .iter()
                     .map(|row| ShellSection {
                         id: row.id.into(),
-                        label: row.label.as_str().into(),
+                        label: arx_i18n::translate(&row.label).into(),
                         view: row.view,
                     })
                     .collect(),
@@ -355,6 +364,7 @@ impl Session {
                 }
             }
             self.saved = data;
+            self.documents.demo_edited = false;
         }
         let store = self.app.services().get::<Store>()?;
         for vault in self.documents.local.values_mut() {
@@ -364,8 +374,37 @@ impl Session {
     }
 
     fn sync_status(&self, ui: &MainWindow) -> Result<()> {
-        let dirty = self.documents.local.values().any(|v| v.dirty)
-            || self.saved != Self::snapshot(&self.workspace)?;
+        let vault_dirty = self.documents.local.values().any(|v| v.dirty);
+        let mut dirty_files: Vec<slint::SharedString> = self
+            .documents
+            .local
+            .iter()
+            .flat_map(|(space, vault)| {
+                vault
+                    .dirty_objects
+                    .iter()
+                    .map(move |id| format!("{space}/{id}").into())
+            })
+            .collect();
+        let mut dirty = vault_dirty;
+        if !vault_dirty || self.documents.demo_edited {
+            let current = Self::snapshot(&self.workspace)?;
+            dirty |= current != self.saved;
+            if current.note != self.saved.note {
+                dirty_files.push(self.workspace.note_id.as_str().into());
+            }
+            if current.workbook != self.saved.workbook {
+                dirty_files.push(self.workspace.workbook_id.as_str().into());
+            }
+        }
+        let editor = ui.global::<EditorControls>();
+        if !editor
+            .get_dirty_files()
+            .iter()
+            .eq(dirty_files.iter().cloned())
+        {
+            editor.set_dirty_files(model(dirty_files));
+        }
         ui.set_can_undo(
             self.workspace
                 .replica
@@ -387,7 +426,7 @@ impl Session {
             let status = message.message;
 
             ui.set_routine_status(if dirty {
-                format!("{status} · Есть локальные изменения").into()
+                arx_i18n::tr!("{status} · Local changes"; status).into()
             } else {
                 status.into()
             });
@@ -401,15 +440,15 @@ impl Session {
         ui.set_activity("".into());
         ui.set_routine_status(
             if dirty {
-                "Есть изменения"
+                arx_i18n::tr!("Unsaved changes")
             } else if ui.get_active_vault() == documents::DEMO
                 && matches!(self.authority, Authority::Legacy(None))
             {
-                "Открыт пример"
+                arx_i18n::tr!("Example open")
             } else if ui.get_mobile() {
-                "Сохранено"
+                arx_i18n::tr!("Saved")
             } else {
-                "Сохранено на устройстве"
+                arx_i18n::tr!("Saved on this device")
             }
             .into(),
         );
@@ -421,7 +460,7 @@ fn finish_save(ui: &MainWindow, result: Result<()>) {
     ui.set_save_error(
         result
             .err()
-            .map(|error| format!("Не удалось сохранить: {error}"))
+            .map(|error| arx_i18n::tr!("Could not save: {error}"; error))
             .unwrap_or_default()
             .into(),
     );
@@ -474,6 +513,8 @@ fn wire_navigation(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()>
 
 fn run(store: Store, mobile: bool, extra_plugins: &'static [fn() -> ServicePlugin]) -> Result<()> {
     let ui = MainWindow::new()?;
+    ui.set_custom_window_frame(cfg!(any(target_os = "linux", target_os = "windows")));
+    language::initialize(&ui, &store)?;
     let session = Rc::new(RefCell::new(Session::open_with_plugins(
         store,
         extra_plugins,
@@ -483,6 +524,29 @@ fn run(store: Store, mobile: bool, extra_plugins: &'static [fn() -> ServicePlugi
     wire_navigation(&ui, session.clone())?;
     session.borrow().sync_status(&ui)?;
     settings::wire(&ui, session.borrow().app.services())?;
+    ui.global::<LanguageControls>().on_retranslate({
+        let state = session.clone();
+        let weak = ui.as_weak();
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let state = state.borrow();
+            let refresh = || -> Result<()> {
+                settings::labels(&ui, state.app.services())?;
+                state.sync_sections(&ui)?;
+                state.refresh_tree(&ui)?;
+                state.refresh_documents(&ui)?;
+                state.sync_status(&ui)?;
+                ui.global::<SettingsControls>().invoke_refresh();
+                ui.global::<HotkeyControls>().invoke_refresh();
+                ui.global::<LanguageControls>().invoke_refresh_import();
+                ui.invoke_shared_refresh();
+                Ok(())
+            };
+            if let Err(e) = refresh() {
+                ui.set_activity(e.to_string().into());
+            }
+        }
+    });
     ui.global::<PluginControls>().on_toggle_sheets({
         let state = session.clone();
         let shared_views = shared_views.clone();
@@ -516,7 +580,7 @@ fn run(store: Store, mobile: bool, extra_plugins: &'static [fn() -> ServicePlugi
         move || {
             let Some(ui) = window.upgrade() else { return };
             let mut state = state.borrow_mut();
-            finish_save(&ui, state.save().and_then(|()| state.sync_status(&ui)));
+            finish_save(&ui, state.save().and(state.sync_status(&ui)));
         }
     });
     #[cfg(target_arch = "wasm32")]
@@ -536,7 +600,7 @@ fn run(store: Store, mobile: bool, extra_plugins: &'static [fn() -> ServicePlugi
                 .map_err(|error| -> Box<dyn std::error::Error> { Box::new(error) })
                 .and_then(|result| result);
                 if let Some(ui) = window.upgrade() {
-                    finish_save(&ui, result.and_then(|()| state.borrow().sync_status(&ui)));
+                    finish_save(&ui, result.and(state.borrow().sync_status(&ui)));
                 }
             });
         });
@@ -636,6 +700,45 @@ mod tests {
 
     pub(super) fn headless() -> Result<()> {
         slint::platform::set_platform(Box::new(Headless))?;
+        Ok(())
+    }
+
+    #[test]
+    fn desktop_title_buttons_follow_the_window_state_and_close_request() -> Result<()> {
+        use slint::{
+            CloseRequestResponse, LogicalPosition, LogicalSize,
+            platform::{PointerEventButton, WindowEvent},
+        };
+        headless()?;
+        let ui = MainWindow::new()?;
+        ui.set_custom_window_frame(true);
+        ui.show()?;
+        let window = ui.window();
+        window.set_size(LogicalSize::new(1060., 740.));
+        let click = |x| {
+            let position = LogicalPosition::new(x, 20.);
+            let button = PointerEventButton::Left;
+            window.dispatch_event(WindowEvent::PointerPressed { position, button });
+            window.dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        click(1000.);
+        assert!(window.is_maximized());
+        click(1000.);
+        assert!(!window.is_maximized());
+        click(960.);
+        assert!(window.is_minimized());
+        window.set_minimized(false);
+        let requested = Rc::new(std::cell::Cell::new(false));
+        window.on_close_requested({
+            let requested = requested.clone();
+            move || {
+                requested.set(true);
+                CloseRequestResponse::KeepWindowShown
+            }
+        });
+        click(1040.);
+        assert!(requested.get());
+        assert!(window.is_visible());
         Ok(())
     }
 

@@ -87,32 +87,32 @@ export component NavigationOverlay inherits Rectangle {
                 padding: Geometry.xs-half;
                 spacing: Geometry.unit;
                 HorizontalLayout {
-                    if NoteNavigator.mode == "pick": Text { text: @tr("Исходный блок"); color: Theme.text; font-size: Metrics.heading; vertical-alignment: center; }
+                    if NoteNavigator.mode == "pick": Text { text: @tr("Source block"); color: Theme.text; font-size: Metrics.heading; vertical-alignment: center; }
                     if NoteNavigator.mode != "pick": HorizontalLayout {
                         for mode in ["outline", "find", "backlinks"]: SectionButton {
-                            label: mode == "outline" ? @tr("Оглавление") : mode == "find" ? @tr("Поиск") : root.touch ? @tr("Ссылки") : @tr("Ссылки сюда");
-                            a11y-label: mode == "backlinks" ? @tr("Ссылки сюда") : self.label;
+                            label: mode == "outline" ? @tr("Contents") : mode == "find" ? @tr("Search") : root.touch ? @tr("Links") : @tr("Backlinks");
+                            a11y-label: mode == "backlinks" ? @tr("Backlinks") : self.label;
                             touch: root.touch; label-alignment: center; current: NoteNavigator.mode == mode;
                             activated => { NoteNavigator.open(NoteNavigator.file, mode, NoteNavigator.origin); }
                         }
                     }
                     SectionButton {
                         width: root.touch ? Metrics.touch : Metrics.control;
-                        label: @tr("Закрыть"); glyph-only: true; glyph: @image-url("icons/x.svg"); selectable: false;
+                        label: @tr("Close"); glyph-only: true; glyph: @image-url("icons/x.svg"); selectable: false;
                         activated => { NoteNavigator.dismiss(); }
                     }
                 }
                 if NoteNavigator.mode == "find" || NoteNavigator.mode == "pick": UiField {
                     touch: root.touch; model-text: NoteNavigator.query;
-                    placeholder-text: NoteNavigator.mode == "find" ? @tr("Найти в заметке") : @tr("Название файла или текст блока");
+                    placeholder-text: NoteNavigator.mode == "find" ? @tr("Find in note") : @tr("File name or block text");
                     init => { self.focus(); }
                     edited(value) => { NoteNavigator.search(value); }
                     accepted => { NoteNavigator.choose(NoteNavigator.active); }
                 }
                 if NoteNavigator.hits.length == 0: UiStatus {
-                    text: NoteNavigator.mode == "outline" ? @tr("В заметке нет заголовков") :
-                        NoteNavigator.mode == "backlinks" ? @tr("Входящих ссылок нет") :
-                        NoteNavigator.query != "" ? @tr("Совпадений нет") : "";
+                    text: NoteNavigator.mode == "outline" ? @tr("This note has no headings") :
+                        NoteNavigator.mode == "backlinks" ? @tr("No backlinks") :
+                        NoteNavigator.query != "" ? @tr("No matches") : "";
                 }
                 results := UiScroll {
                     vertical-stretch: 1;

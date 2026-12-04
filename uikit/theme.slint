@@ -10,10 +10,10 @@ export global Theme {
     out property <ThemeChoice> choice: ThemeChoice.system;
 
     public pure function title(choice: ThemeChoice) -> string {
-        if choice == ThemeChoice.light { return @tr("Светлая"); }
-        if choice == ThemeChoice.dark { return @tr("Тёмная"); }
-        if choice == ThemeChoice.slate { return @tr("Сланец"); }
-        return @tr("Системная");
+        if choice == ThemeChoice.light { return @tr("Light"); }
+        if choice == ThemeChoice.dark { return @tr("Dark"); }
+        if choice == ThemeChoice.slate { return @tr("Slate"); }
+        return @tr("System");
     }
 
     // Fluent resolves the platform palette when no color-scheme is forced.

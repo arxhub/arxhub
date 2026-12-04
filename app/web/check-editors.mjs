@@ -11,7 +11,7 @@ await mkdir(output, { recursive: true })
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errors = []
-const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
+const desktop = await browser.newContext({locale: 'ru-RU', viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
 const page = await desktop.newPage()
 const track = (page) => page.on('pageerror', (error) => errors.push(error.message))
 const screenshot = (page, name) => page.screenshot({ path: join(output, name + '.png') })
@@ -128,7 +128,7 @@ try {
     .toBe(code.join('\n'))
   assert.ok((await savedNote()).some(block => block.type === 'spreadsheet_embed'))
 
-  const phone = await browser.newContext({
+  const phone = await browser.newContext({locale: 'ru-RU',
     ...devices['Pixel 7'],
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,

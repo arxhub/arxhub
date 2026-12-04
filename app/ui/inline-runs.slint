@@ -2,6 +2,16 @@ import { Geometry, Metrics, Theme } from "@uikit";
 import { InlineRun, SyntaxInk } from "block-model.slint";
 import { EditorControls } from "editor-controls.slint";
 
+// A trailing space contributes to the width of the same fragment in the painted line.
+export component InlineWordMeasure inherits Text {
+    in property <InlineRun> word;
+    in property <bool> strong;
+    text: word.text.ends-with(" ") ? word.text + "\u{2060}" : word.text;
+    font-family: word.code ? Metrics.code-font : "";
+    font-italic: word.italic;
+    font-weight: word.bold || root.strong ? 600 : 400;
+}
+
 export component InlineRuns inherits VerticalLayout {
     in property <[InlineRun]> runs;
     in property <length> font-size: Metrics.body;
@@ -30,22 +40,20 @@ export component InlineRuns inherits VerticalLayout {
                 source: parent.equation;
             }
             background: word.highlight ? Theme.highlight : transparent;
-            measure := Text {
+            measure := InlineWordMeasure {
                 visible: false;
-                text: label.text;
-                font-size: label.font-size;
-                font-family: label.font-family;
-                font-italic: label.font-italic;
-                font-weight: label.font-weight;
+                word: word;
+                strong: root.heading;
+                font-size: root.font-size;
             }
             label := Text {
                 visible: !parent.typeset;
                 width: parent.width;
-                text: word.text.ends-with(" ") ? word.text + "\u{2060}" : word.text;
-                font-size: root.font-size;
-                font-family: word.code ? Metrics.code-font : "";
-                font-weight: word.bold || root.heading ? 600 : 400;
-                font-italic: word.italic;
+                text: measure.text;
+                font-size: measure.font-size;
+                font-family: measure.font-family;
+                font-weight: measure.font-weight;
+                font-italic: measure.font-italic;
                 color: word.link ? Theme.selected-text : SyntaxInk.color-for(word.syntax, word.muted);
                 line-height-factor: root.line-height-factor;
                 wrap: char-wrap;

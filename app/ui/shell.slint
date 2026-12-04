@@ -13,6 +13,24 @@ export struct ShellNavigation {
 
 export component SectionButton inherits UiActionRow { }
 
+import { FileEntry } from "vault-model.slint";
+import { EditorControls } from "editor-controls.slint";
+export component FileTabButton inherits SectionButton {
+    in property <FileEntry> entry;
+    private property <bool> dirty: EditorControls.contains-file(EditorControls.dirty-files, root.entry.id);
+    label: root.entry.label;
+    a11y-label: root.entry.vault-name + " / " + root.entry.path + (root.dirty ? @tr(" · Unsaved changes") : "");
+    inset: 2 * Geometry.unit;
+    if root.dirty: Rectangle {
+        x: Geometry.unit / 2;
+        y: (parent.height - self.height) / 2;
+        width: Geometry.unit;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.selected-text;
+    }
+}
+
 export global DesktopNavigation {
     in-out property <length> preferred-width;
     callback save-width(int);
@@ -100,7 +118,7 @@ component MobileFrame inherits Rectangle {
             activated => { root.select(section.id); }
         }
         if root.navigation.overflow.length > 0: MobileDestination {
-            label: @tr("Ещё");
+            label: @tr("More");
             glyph: @image-url("icons/ellipsis.svg");
             current: root.navigation.overflow-selected;
             raised: root.more;

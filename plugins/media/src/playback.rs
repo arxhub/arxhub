@@ -72,7 +72,10 @@ impl Player {
             .map_or(0., |t| t.seconds_f64() as f32)
     }
     pub fn poll(&mut self) -> Result<Option<Frame>> {
-        let bus = self.element.bus().ok_or("Недоступен медиаплеер")?;
+        let bus = self
+            .element
+            .bus()
+            .ok_or(arx_i18n::tr!("Media player unavailable"))?;
         while let Some(message) = bus.pop() {
             match message.view() {
                 gst::MessageView::Error(e) => return Err(e.error().to_string().into()),
@@ -86,9 +89,15 @@ impl Player {
         let Some(sample) = self.video.try_pull_sample(gst::ClockTime::ZERO) else {
             return Ok(None);
         };
-        let info = VideoInfo::from_caps(sample.caps().ok_or("Нет формата кадра")?)?;
+        let info = VideoInfo::from_caps(
+            sample
+                .caps()
+                .ok_or(arx_i18n::tr!("Frame format unavailable"))?,
+        )?;
         let frame = VideoFrameRef::from_buffer_ref_readable(
-            sample.buffer().ok_or("Нет данных кадра")?,
+            sample
+                .buffer()
+                .ok_or(arx_i18n::tr!("Frame data unavailable"))?,
             &info,
         )?;
         let bytes = frame.plane_data(0)?;
@@ -99,11 +108,11 @@ impl Player {
         for row in bytes.chunks(stride).take(height as usize) {
             rgba.extend_from_slice(
                 row.get(..width as usize * 4)
-                    .ok_or("Повреждённый видеокадр")?,
+                    .ok_or(arx_i18n::tr!("Corrupt video frame"))?,
             );
         }
         if rgba.len() != width as usize * height as usize * 4 {
-            return Err("Неполный видеокадр".into());
+            return Err(arx_i18n::tr!("Incomplete video frame").into());
         }
         Ok(Some(Frame {
             width,

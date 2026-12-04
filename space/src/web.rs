@@ -27,22 +27,26 @@ async fn fetch_with_timeout(
     init.set_signal(Some(&web_sys::AbortSignal::timeout_with_u32(timeout)));
     init.set_body(&JsValue::from_str(&body));
     let request = web_sys::Request::new_with_str_and_init(url, &init)
-        .map_err(|_| "Некорректный адрес реле")?;
+        .map_err(|_| arx_i18n::tr!("Invalid relay address"))?;
     request
         .headers()
         .set("Content-Type", "application/json")
-        .map_err(|_| "Не удалось подготовить запрос")?;
-    let window = web_sys::window().ok_or("Окно браузера недоступно")?;
+        .map_err(|_| arx_i18n::tr!("Could not prepare request"))?;
+    let window = web_sys::window().ok_or(arx_i18n::tr!("Browser window unavailable"))?;
     let response = JsFuture::from(window.fetch_with_request(&request))
         .await
-        .map_err(|_| "Реле недоступно")?
+        .map_err(|_| arx_i18n::tr!("Relay unavailable"))?
         .dyn_into::<web_sys::Response>()
-        .map_err(|_| "Некорректный ответ реле")?;
-    let body = JsFuture::from(response.text().map_err(|_| "Пустой ответ реле")?)
-        .await
-        .map_err(|_| "Не удалось прочитать ответ")?
-        .as_string()
-        .ok_or("Некорректный ответ")?;
+        .map_err(|_| arx_i18n::tr!("Invalid relay response"))?;
+    let body = JsFuture::from(
+        response
+            .text()
+            .map_err(|_| arx_i18n::tr!("Empty relay response"))?,
+    )
+    .await
+    .map_err(|_| arx_i18n::tr!("Could not read response"))?
+    .as_string()
+    .ok_or(arx_i18n::tr!("Invalid response"))?;
     if !response.ok() {
         return Err(serde_json::from_str::<arx_relay::Error>(&body)
             .map(|error| error.to_string())
@@ -69,14 +73,19 @@ pub async fn download_blob(
     let scope = format!("{:x}", Sha256::digest(scope));
 
     // The browser consumes verified chunks as they arrive, applying stream backpressure.
-    let pipe = web_sys::TransformStream::new().map_err(|_| "Не удалось создать поток файла")?;
+    let pipe = web_sys::TransformStream::new()
+        .map_err(|_| arx_i18n::tr!("Could not create file stream"))?;
     let writer = pipe
         .writable()
         .get_writer()
-        .map_err(|_| "Не удалось открыть поток файла")?;
+        .map_err(|_| arx_i18n::tr!("Could not open file stream"))?;
     let response = web_sys::Response::new_with_opt_readable_stream(Some(&pipe.readable()))
-        .map_err(|_| "Не удалось открыть поток вложения")?;
-    let blob = JsFuture::from(response.blob().map_err(|_| "Не удалось создать файл")?);
+        .map_err(|_| arx_i18n::tr!("Could not open attachment stream"))?;
+    let blob = JsFuture::from(
+        response
+            .blob()
+            .map_err(|_| arx_i18n::tr!("Could not create file"))?,
+    );
     let transfer = async {
         while let Some(request) = stream.next_request().map_err(|error| error.to_string())? {
             let chunk_url = stream
@@ -117,11 +126,11 @@ pub async fn download_blob(
     }
     JsFuture::from(writer.close())
         .await
-        .map_err(|_| "Не удалось завершить запись вложения")?;
+        .map_err(|_| arx_i18n::tr!("Could not finish writing attachment"))?;
     blob.await
-        .map_err(|_| "Не удалось сохранить файл в браузере")?
+        .map_err(|_| arx_i18n::tr!("Could not save file in the browser"))?
         .dyn_into::<web_sys::Blob>()
-        .map_err(|_| "Неверное тело вложения".into())
+        .map_err(|_| arx_i18n::tr!("Invalid attachment body").into())
 }
 
 async fn write_chunk(
@@ -132,5 +141,5 @@ async fn write_chunk(
     wasm_bindgen_futures::JsFuture::from(writer.write_with_chunk(chunk.as_ref()))
         .await
         .map(|_| ())
-        .map_err(|_| "Не удалось записать часть вложения".into())
+        .map_err(|_| arx_i18n::tr!("Could not write part of the attachment").into())
 }

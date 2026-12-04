@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+arx-i18n.workspace = true
 arx-compose = { path = "../../compose" }
 serde_json.workspace = true
 

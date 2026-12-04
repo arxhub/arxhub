@@ -8,7 +8,7 @@ import { ready } from './check-controls.mjs'
 const [url = 'http://127.0.0.1:4176/', screenshots] = process.argv.slice(2)
 if (screenshots) await mkdir(screenshots, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-let page = await browser.newPage({ viewport: { width: 1060, height: 740 } })
+let page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 } })
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 try {
@@ -62,7 +62,7 @@ try {
   await page.mouse.click(408,176)
   await expect.poll(() => page.evaluate(() => window.mediaTest.starts.at(-1))).toBeGreaterThan(2)
   await page.close()
-  page = await browser.newPage({ viewport: { width: 1060, height: 740 } })
+  page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 } })
   page.on('pageerror', e => errors.push(e.message))
   const video = await readFile(new URL('../../plugins/media/fixtures/color-bars.webm', import.meta.url))
   const videoHash = createHash('sha256').update(video).digest('hex')

@@ -7,7 +7,7 @@ import { focused, pixelAt, ready } from './check-controls.mjs'
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const dir = process.argv[3] ?? (await mkdtemp(join(tmpdir(), 'arx-compose-check-')))
-const page = await browser.newPage({ viewport: { width: 1060, height: 740 }, deviceScaleFactor: 1, acceptDownloads: true })
+const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, deviceScaleFactor: 1, acceptDownloads: true })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 const paragraph = (id, text) => ({ type: 'paragraph', attrs: { arxId: id }, content: [{ type: 'text', text }] })

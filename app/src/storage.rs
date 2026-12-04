@@ -15,14 +15,17 @@ impl Store {
         #[cfg(target_arch = "wasm32")]
         self.browser()?
             .get_item(key)
-            .map_err(|_| io::Error::other(format!("Не удалось прочитать настройку {key}")))
+            .map_err(|_| io::Error::other(arx_i18n::tr!("Could not read setting {key}"; key)))
     }
 
     pub fn sheets_enabled(&self, fallback: bool) -> io::Result<bool> {
         let value = self.device_value(SHEETS_ENABLED)?;
         value.as_deref().map_or(Ok(fallback), |raw| {
             raw.parse().map_err(|_| {
-                io::Error::new(io::ErrorKind::InvalidData, "Неверная настройка таблиц")
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    arx_i18n::tr!("Invalid spreadsheet setting"),
+                )
             })
         })
     }
@@ -41,7 +44,7 @@ impl Store {
         #[cfg(target_arch = "wasm32")]
         self.browser()?
             .set_item(key, value)
-            .map_err(|_| io::Error::other(format!("Не удалось сохранить настройку {key}")))
+            .map_err(|_| io::Error::other(arx_i18n::tr!("Could not save setting {key}"; key)))
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -75,14 +78,14 @@ impl Store {
         web_sys::window()
             .and_then(|w| w.local_storage().ok())
             .flatten()
-            .ok_or_else(|| io::Error::other("Локальное хранилище браузера недоступно"))
+            .ok_or_else(|| io::Error::other(arx_i18n::tr!("Browser local storage unavailable")))
     }
 
     #[cfg(target_arch = "wasm32")]
     pub fn read(&self) -> io::Result<Option<String>> {
         self.browser()?
             .get_item(arx_space::legacy::LEGACY_STORAGE_KEY)
-            .map_err(|_| io::Error::other("Не удалось прочитать заметку в браузере"))
+            .map_err(|_| io::Error::other(arx_i18n::tr!("Could not read note in browser")))
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -91,7 +94,9 @@ impl Store {
         let storage = self.browser()?;
         if storage
             .get_item(arx_space::legacy::LOCAL_STORAGE_KEY)
-            .map_err(|_| io::Error::other("Не удалось проверить версию заметки в браузере"))?
+            .map_err(|_| {
+                io::Error::other(arx_i18n::tr!("Could not check the note version in browser"))
+            })?
             .is_some()
         {
             return Err(workspace_migrated());
@@ -99,14 +104,14 @@ impl Store {
         self.check_version(expected)?;
         storage
             .set_item(arx_space::legacy::LEGACY_STORAGE_KEY, raw)
-            .map_err(|_| io::Error::other("Браузер не смог сохранить заметку"))
+            .map_err(|_| io::Error::other(arx_i18n::tr!("Browser could not save the note")))
     }
 
     fn check_version(&self, expected: Option<&str>) -> io::Result<()> {
         if self.read()?.as_deref() != expected {
-            return Err(io::Error::other(
-                "Другой экземпляр уже сохранил изменения. Откройте заметку заново.",
-            ));
+            return Err(io::Error::other(arx_i18n::tr!(
+                "Another instance has saved changes. Reopen the note."
+            )));
         }
         Ok(())
     }
@@ -134,7 +139,9 @@ fn read_optional(path: std::path::PathBuf) -> io::Result<Option<String>> {
 }
 
 fn workspace_migrated() -> io::Error {
-    io::Error::other("Хранилище заметки уже перенесено. Откройте заметку заново.")
+    io::Error::other(arx_i18n::tr!(
+        "Note storage has been migrated. Reopen the note."
+    ))
 }
 
 #[cfg(not(target_arch = "wasm32"))]

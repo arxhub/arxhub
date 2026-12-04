@@ -161,7 +161,9 @@ impl SharedSession {
             let result = match request.try_recv() {
                 Ok(result) => result,
                 Err(mpsc::TryRecvError::Empty) => return Ok(false),
-                Err(mpsc::TryRecvError::Disconnected) => Err("Запрос прерван".into()),
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    Err(arx_i18n::tr!("Request interrupted").into())
+                }
             };
             self.request = None;
             match result {
@@ -196,7 +198,7 @@ impl SharedSession {
                     refreshed = true;
                 }
                 Ok(Response::Accepted) => (),
-                Ok(_) => return Err("Неожиданный ответ реле".into()),
+                Ok(_) => return Err(arx_i18n::tr!("Unexpected relay response").into()),
                 Err(error) => {
                     // Re-pull before signing a retry: the relay may already have accepted the update.
                     self.outgoing.clear();
@@ -250,9 +252,9 @@ impl SharedSession {
         if !self.ready {
             return DeliveryStatus {
                 message: if self.offline {
-                    "Реле недоступно"
+                    arx_i18n::tr!("Relay unavailable")
                 } else {
-                    "Подключаемся…"
+                    arx_i18n::tr!("Connecting…")
                 }
                 .into(),
                 active: true,
@@ -265,23 +267,23 @@ impl SharedSession {
             .filter(|change| !self.delivered.contains(&change.id.to_string()))
             .count();
         let message = if !self.writable {
-            format!("Доступ для записи отозван · ожидают доставки: {pending}")
+            arx_i18n::tr!("Write access revoked · pending delivery: {pending}"; pending)
         } else if pending == 0 {
             if self.offline {
-                "Реле недоступно · нет ожидающих изменений"
+                arx_i18n::tr!("Relay unavailable · no pending changes")
             } else {
-                "Все изменения доставлены"
+                arx_i18n::tr!("All changes delivered")
             }
             .into()
         } else {
             let cache = if self.cache_dirty {
-                "Копия не записана"
+                arx_i18n::tr!("Copy not saved")
             } else if self.cache.is_some() {
-                "Есть копия на устройстве"
+                arx_i18n::tr!("Copy available on this device")
             } else {
-                "Изменения только в сеансе"
+                arx_i18n::tr!("Changes only in this session")
             };
-            format!("Ожидают доставки: {pending} · {cache}")
+            arx_i18n::tr!("Pending delivery: {pending} · {cache}"; pending, cache)
         };
         DeliveryStatus {
             message,
@@ -316,9 +318,9 @@ impl SharedSession {
                 .rev()
                 .map(|revision| {
                     let state = if self.delivered.contains(&revision.id.to_string()) {
-                        "Доставлено"
+                        arx_i18n::tr!("Delivered")
                     } else {
-                        "Ожидает доставки"
+                        arx_i18n::tr!("Pending delivery")
                     };
                     format!("{} · {}", state, change_label(&revision.message)).into()
                 })
@@ -331,7 +333,7 @@ impl SharedSession {
             .into_iter()
             .find(|object| object.kind == Kind::Arx)
         else {
-            ui.set_shared_heading("Общая заметка пока не создана".into());
+            ui.set_shared_heading(arx_i18n::tr!("Shared note has not been created yet").into());
             ui.set_shared_blocks(model(vec![]));
             return Ok(());
         };
@@ -345,10 +347,10 @@ impl SharedSession {
 }
 
 fn parse_profile(raw: &str) -> Result<ClientProfile> {
-    let profile: ClientProfile =
-        serde_json::from_str(raw).map_err(|_| "Укажите JSON профиля участника")?;
+    let profile: ClientProfile = serde_json::from_str(raw)
+        .map_err(|_| arx_i18n::tr!("Enter the participant profile JSON"))?;
     if !(profile.relay.starts_with("https://") || profile.relay.starts_with("http://")) {
-        return Err("Адрес реле должен использовать HTTP или HTTPS".into());
+        return Err(arx_i18n::tr!("Relay address must use HTTP or HTTPS").into());
     }
     Ok(profile)
 }
@@ -408,9 +410,9 @@ pub(crate) fn project_block(
                 fields: model(vec![field(
                     "text",
                     if kind == "heading" {
-                        "Заголовок"
+                        arx_i18n::tr!("Heading")
                     } else {
-                        "Абзац"
+                        arx_i18n::tr!("Paragraph")
                     },
                     &block.text,
                 )]),
@@ -556,14 +558,16 @@ pub(crate) fn edit_block(
         .blocks
         .iter()
         .find(|block| block.id == id)
-        .ok_or("Блок недоступен")?;
+        .ok_or(arx_i18n::tr!("Block unavailable"))?;
     if block.editable_text
         && matches!(block.kind.as_str(), "heading" | "paragraph")
         && key == "text"
     {
         return Ok(replica.edit_text_block_by_id(&note, &id, value)?);
     }
-    let handler = views.get(block.kind.as_str()).ok_or("Блок недоступен")?;
+    let handler = views
+        .get(block.kind.as_str())
+        .ok_or(arx_i18n::tr!("Block unavailable"))?;
     (handler.edit)(
         replica,
         SharedBlock {
@@ -579,15 +583,15 @@ pub(crate) fn edit_block(
 
 fn change_label(message: &str) -> &str {
     match message {
-        "add object" => "Добавлен объект",
-        "link objects" => "Добавлена ссылка",
-        "rename object" => "Объект переименован",
-        "edit paragraph" => "Изменён абзац",
-        "edit cell" => "Изменена ячейка",
-        "insert row" => "Добавлена строка",
-        "restore paragraph" => "Восстановлен абзац",
-        "restore cell" => "Восстановлена ячейка",
-        _ => "Изменение документа",
+        "add object" => arx_i18n::tr!("Object added"),
+        "link objects" => arx_i18n::tr!("Link added"),
+        "rename object" => arx_i18n::tr!("Object renamed"),
+        "edit paragraph" => arx_i18n::tr!("Paragraph edited"),
+        "edit cell" => arx_i18n::tr!("Cell edited"),
+        "insert row" => arx_i18n::tr!("Row inserted"),
+        "restore paragraph" => arx_i18n::tr!("Paragraph restored"),
+        "restore cell" => arx_i18n::tr!("Cell restored"),
+        _ => arx_i18n::tr!("Document changed"),
     }
 }
 
@@ -610,6 +614,7 @@ pub(super) fn sync_block_rows(
             .enumerate()
             .all(|(index, (a, mut b))| {
                 if a.collapsed != b.collapsed
+                    || a.table_full_width != b.table_full_width
                     || a.extension_view != b.extension_view
                     || a.id != b.id
                     || a.kind != b.kind
@@ -764,7 +769,7 @@ impl SharedSpaces {
                 let session = state.sessions.get(id);
                 SharedSpaceEntry {
                     id: id.clone(),
-                    name: format!("Пространство {}", &id[..8]),
+                    name: arx_i18n::tr!("Space {}", &id[..8]),
                     ready: session.is_some_and(|session| session.ready),
                     writable: session.is_some_and(|session| session.writable),
                 }
@@ -786,7 +791,7 @@ impl SharedSpaces {
     pub fn set_active(&self, id: &str) -> Result<()> {
         let mut state = self.0.try_borrow_mut()?;
         if !state.known.contains(id) && !state.sessions.contains_key(id) {
-            return Err("Пространство недоступно".into());
+            return Err(arx_i18n::tr!("Space unavailable").into());
         }
         state.active = Some(id.into());
         Ok(())
@@ -798,7 +803,7 @@ impl SharedSpaces {
             return Some(session.delivery_status());
         }
         state.known.contains(id).then(|| DeliveryStatus {
-            message: "Подключите профиль участника".into(),
+            message: arx_i18n::tr!("Connect a participant profile").into(),
             active: true,
         })
     }
@@ -809,11 +814,11 @@ impl SharedSpaces {
             .sessions
             .get(id)
             .filter(|session| session.writable && !session.offline)
-            .ok_or("Для отправки файла подключитесь к общему хранилищу")?;
+            .ok_or(arx_i18n::tr!("Connect to a shared vault to send a file"))?;
         let snapshot = session
             .snapshot
             .as_ref()
-            .ok_or("Для отправки файла подключитесь к реле")?;
+            .ok_or(arx_i18n::tr!("Connect to the relay to send a file"))?;
         Ok(AttachmentUpload {
             relay: session.relay.clone(),
             identity: Identity::import_secret(session.identity.export_secret()),
@@ -832,7 +837,7 @@ impl SharedSpaces {
             .sessions
             .get(id)
             .filter(|s| s.ready)
-            .ok_or("Хранилище недоступно")?;
+            .ok_or(arx_i18n::tr!("Vault unavailable"))?;
         let obj = crate::documents::attachment_object(&session.local, path)?;
         let pointer = arx_space::lfs_format::parse_pointer(&session.local.file(&obj.id)?)?;
         crate::attachments::CacheLocation::new(session.space, &session.identity, pointer)
@@ -845,13 +850,13 @@ impl SharedSpaces {
             .as_deref()
             .is_some_and(|space| space != id)
         {
-            return Err("Дождитесь окончания скачивания".into());
+            return Err(arx_i18n::tr!("Wait for the download to finish").into());
         }
         let session = state
             .sessions
             .get_mut(id)
             .filter(|session| session.ready)
-            .ok_or("Пространство ещё не открыто")?;
+            .ok_or(arx_i18n::tr!("Space is not open yet"))?;
         let connection = Connection {
             relay: &session.relay,
             space: session.space,
@@ -872,7 +877,7 @@ impl SharedSpaces {
             .sessions
             .get(id)
             .filter(|session| session.ready)
-            .ok_or("Пространство ещё не открыто")?;
+            .ok_or(arx_i18n::tr!("Space is not open yet"))?;
         read(&session.local)
     }
 
@@ -895,7 +900,7 @@ impl SharedSpaces {
                 .sessions
                 .get_mut(id)
                 .filter(|session| session.writable)
-                .ok_or("Пространство недоступно для правки")?;
+                .ok_or(arx_i18n::tr!("Space unavailable for editing"))?;
             let previous = session.local.heads();
             let outcome = edit(session);
             let changed = session.local.heads() != previous;
@@ -923,7 +928,7 @@ impl SharedSpaces {
     ) -> Result<arx_siyuan::ApplyReport> {
         #[cfg(target_arch = "wasm32")]
         if !archive.plan.assets.is_empty() {
-            return Err("Этот архив содержит вложения. Импортируйте его из настольного приложения или через arx-space import-siyuan".into());
+            return Err(arx_i18n::tr!("This archive contains attachments. Import them from the desktop app or with arx-space import-siyuan").into());
         }
         self.edit_session(id, |session| {
             let mut candidate = session.local.fork();
@@ -933,7 +938,7 @@ impl SharedSpaces {
                 let snapshot = session
                     .snapshot
                     .as_ref()
-                    .ok_or("Для импорта вложений подключитесь к реле")?;
+                    .ok_or(arx_i18n::tr!("Connect to the relay to import attachments"))?;
                 let key = session.identity.open_key(session.space, snapshot)?;
                 let lfs =
                     arx_relay::LfsClient::new(&session.relay, &session.identity, session.space);
@@ -960,11 +965,11 @@ impl SharedSpaces {
                 .sessions
                 .get(id)
                 .filter(|session| session.writable)
-                .ok_or("Пространство недоступно для правки")?;
+                .ok_or(arx_i18n::tr!("Space unavailable for editing"))?;
             let snapshot = session
                 .snapshot
                 .as_ref()
-                .ok_or("Для импорта вложений подключитесь к реле")?;
+                .ok_or(arx_i18n::tr!("Connect to the relay to import attachments"))?;
             let key = session.identity.open_key(session.space, snapshot)?;
             let objects = session
                 .local
@@ -977,9 +982,11 @@ impl SharedSpaces {
                     && arx_space::lfs_format::parse_pointer(&session.local.file(id)?)?.bytes()
                         != asset.size
                 {
-                    return Err(
-                        format!("Импорт не заменяет существующее вложение {}", asset.path).into(),
-                    );
+                    return Err(arx_i18n::tr!(
+                        "Import will not overwrite the existing attachment {}",
+                        asset.path
+                    )
+                    .into());
                 }
             }
             (
@@ -1021,7 +1028,9 @@ impl SharedSpaces {
             for (path, pointer) in uploaded {
                 if let Some(id) = current.get(&path) {
                     if arx_space::lfs_format::parse_pointer(&candidate.file(id)?)? != pointer {
-                        return Err(format!("Во время импорта изменилось вложение {path}").into());
+                        return Err(
+                            arx_i18n::tr!("Attachment changed during import: {path}"; path).into(),
+                        );
                     }
                 } else {
                     candidate.create(&path, pointer.to_string().as_bytes())?;
@@ -1083,7 +1092,7 @@ impl SharedSpaces {
             state.update_exit_guard();
         }
         ui.set_shared_sync_active(true);
-        ui.set_shared_status("Подключаемся…".into());
+        ui.set_shared_status(arx_i18n::tr!("Connecting…").into());
         self.render(ui, views, true)?;
         self.notify();
         result.map(|_| ())
@@ -1147,9 +1156,11 @@ impl SharedSpaces {
                     Err(error) if selected => {
                         session.offline = true;
                         let message = if session.ready {
-                            "Связь прервана, локальные изменения сохранены в сеансе"
+                            arx_i18n::tr!(
+                                "Connection interrupted. Local changes are kept in this session"
+                            )
                         } else {
-                            "Не удалось подключиться"
+                            arx_i18n::tr!("Could not connect")
                         };
                         status = Some(format!("{message} · {error}"));
                     }
@@ -1467,10 +1478,10 @@ mod tests {
             "Note.arx"
         );
         let pending = spaces.delivery_status(&ids[1]).unwrap();
-        assert!(pending.active && pending.message.contains("Есть копия на устройстве"));
+        assert!(pending.active && pending.message.contains("on this device"));
         let delivered = spaces.delivery_status(&ids[0]).unwrap();
         assert!(!delivered.active);
-        assert_eq!(delivered.message, "Все изменения доставлены");
+        assert_eq!(delivered.message, "All changes delivered");
         let reopened = SharedSpaces::new(store.clone(), catalog::load(&store)?);
         assert_eq!(reopened.entries().len(), 2);
         assert!(

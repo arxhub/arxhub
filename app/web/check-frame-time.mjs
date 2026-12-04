@@ -13,7 +13,7 @@ function percentile(samples, ratio) {
 }
 
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 720 }, deviceScaleFactor: Number(scale) })
+  const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1440, height: 720 }, deviceScaleFactor: Number(scale) })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(url)

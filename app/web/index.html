@@ -1,11 +1,17 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
   <title>ArxHub</title>
   <script>
+    let preference
+    try { preference = localStorage.getItem('arxhub.language') } catch {}
+    const russian = navigator.languages.some(tag => /^ru(?:[-_.]|$)/i.test(tag))
+    document.documentElement.lang = ['en', 'ru'].includes(preference) ? preference : russian ? 'ru' : 'en'
+    const bootMessages = /* bundled translations */ {}
+    const messageFor = id => document.documentElement.lang === 'ru' ? bootMessages[id] : id
     try {
       const theme = localStorage.getItem('arxhub.slint-demo.theme')
       if (theme === 'dark') document.documentElement.style.colorScheme = 'dark'
@@ -27,18 +33,23 @@
   </style>
 </head>
 <body>
-  <canvas id="canvas" tabindex="0" aria-label="Рабочее пространство ArxHub"></canvas>
-  <output id="message" aria-live="polite">Загрузка ArxHub…</output>
+  <canvas id="canvas" tabindex="0"></canvas>
+  <output id="message" aria-live="polite"></output>
+  <script>
+    document.querySelector("canvas").ariaLabel = messageFor("ArxHub workspace")
+    document.querySelector("output").textContent = messageFor("Loading ArxHub…")
+  </script>
   <script type="module">
-    import init from './pkg/arx_demo.js'
+
     const message = document.getElementById('message')
     try {
+      const {default: init} = await import('./pkg/arx_demo.js')
       await init()
       message.remove()
     } catch (error) {
       // winit transfers control to the browser event loop with a JS exception.
       if (String(error).includes("Using exceptions for control flow")) message.remove()
-      else message.textContent = 'Не удалось открыть ArxHub. ' + error
+      else message.textContent = messageFor("Could not open ArxHub.") + " " + error
     }
   </script>
 </body>
