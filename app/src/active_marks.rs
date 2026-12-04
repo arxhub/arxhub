@@ -12,9 +12,16 @@ pub(super) fn wire(ui: &MainWindow) {
     let weak = ui.as_weak();
     ui.global::<EditorControls>().on_active_marks(move |parts| {
         weak.upgrade()
-            .map(|ui| active_marks(&ui, &parts))
+            .map(|ui| active_marks(&ui, &parts, None))
             .unwrap_or_default()
     });
+    let weak = ui.as_weak();
+    ui.global::<EditorControls>()
+        .on_source_marks(move |parts, viewport| {
+            weak.upgrade()
+                .map(|ui| active_marks(&ui, &parts, Some(viewport)))
+                .unwrap_or_default()
+        });
 }
 
 fn bounds(rect: LogicalRect) -> MarkBox {
@@ -26,7 +33,11 @@ fn bounds(rect: LogicalRect) -> MarkBox {
     }
 }
 
-fn active_marks(ui: &MainWindow, parts: &ModelRc<ParagraphPart>) -> ActiveMarks {
+fn active_marks(
+    ui: &MainWindow,
+    parts: &ModelRc<ParagraphPart>,
+    viewport: Option<MarkBox>,
+) -> ActiveMarks {
     if !parts
         .iter()
         .any(|part| part.runs.iter().any(|run| has_mark(&run)))
@@ -43,10 +54,32 @@ fn active_marks(ui: &MainWindow, parts: &ModelRc<ParagraphPart>) -> ActiveMarks 
     let field = field.as_pin_ref();
     let value = field.text();
     let adapter = win.window_adapter();
+    let origin = item.map_to_window(Default::default());
+    let visible = viewport
+        .as_ref()
+        .map(|v| {
+            let offset = |x, y| {
+                adapter
+                    .renderer()
+                    .text_input_byte_offset_for_position(
+                        field,
+                        &item,
+                        [x - origin.x, y - origin.y].into(),
+                    )
+                    .0
+            };
+            offset(v.x, v.y)..offset(v.x + v.width, v.y + v.height)
+        })
+        .unwrap_or(0..value.len());
     let rect = |offset, affinity| {
-        adapter
+        let mut r = adapter
             .renderer()
-            .text_input_cursor_rect_for_byte_offset(field, &item, offset, affinity)
+            .text_input_cursor_rect_for_byte_offset(field, &item, offset, affinity);
+        if let Some(v) = &viewport {
+            r.origin.x += origin.x - v.x;
+            r.origin.y += origin.y - v.y;
+        }
+        r
     };
     let visual = field.visual_representation();
     // Leave the native composition underline and candidate untouched, and move the
@@ -57,19 +90,44 @@ fn active_marks(ui: &MainWindow, parts: &ModelRc<ParagraphPart>) -> ActiveMarks 
     } else {
         composition.start..composition.start
     };
+    // A caret inside an operator does not divide the glyph shaping range.
+    let selection = if selection.is_empty() && composition.is_empty() {
+        0..0
+    } else {
+        selection
+    };
     let mut fragments = Vec::new();
     let mut base = 0;
     for part in parts.iter() {
         if value.get(base..base + part.text.len()) != Some(part.text.as_str()) {
             return ActiveMarks::default();
         }
-        let mut start = base;
-        for run in part.runs.iter() {
+        let (first, offset) = part
+            .runs
+            .as_any()
+            .downcast_ref::<crate::text_editors::SyntaxRuns>()
+            .map_or((0, 0), |runs| {
+                runs.first_visible(visible.start.saturating_sub(base))
+            });
+        let mut start = base + offset;
+        for row in first..part.runs.row_count() {
+            if start >= visible.end {
+                break;
+            }
+            let Some(run) = part.runs.row_data(row) else {
+                break;
+            };
             let end = start + run.text.len();
             if value.get(start..end) != Some(run.text.as_str()) {
                 return ActiveMarks::default();
             }
-            if has_mark(&run) {
+            if has_mark(&run)
+                && start < visible.end
+                && visible.start < end
+                && (viewport.is_none() || run.syntax != crate::SyntaxRole::Plain)
+            {
+                let start = start.max(visible.start);
+                let end = end.min(visible.end);
                 let before_selection = start..end.min(selection.start);
                 let selected = start.max(selection.start)..end.min(selection.end);
                 let after_selection = start.max(selection.end)..end;
@@ -82,7 +140,7 @@ fn active_marks(ui: &MainWindow, parts: &ModelRc<ParagraphPart>) -> ActiveMarks 
                         continue;
                     };
                     let mut from = range.start + shift;
-                    for (len, _) in unicode_linebreak::linebreaks(word_range) {
+                    for len in crate::text_editors::run_breaks(word_range, run.code) {
                         let to = range.start + shift + len;
                         add_fragment(
                             &visual.text,

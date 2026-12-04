@@ -78,7 +78,7 @@ fn imported_code_is_an_editable_arx_block_and_survives_reimport() {
         "Заметка",
         &[
             p("intro", "Введение"),
-            json!({"Type":"NodeCodeBlock","ID":"snippet","Children":[{"Type":"NodeCodeBlockCode","Data":"let x = 1;"}]}),
+            json!({"Type":"NodeCodeBlock","ID":"snippet","Children":[{"Type":"NodeCodeBlockFenceInfoMarker","CodeBlockInfo":"cnVzdA=="},{"Type":"NodeCodeBlockCode","Data":"let x = 1;"}]}),
             json!({"Type":"NodeIFrame","ID":"opaque","Data":"opaque data"}),
         ],
     );
@@ -92,6 +92,14 @@ fn imported_code_is_an_editable_arx_block_and_survives_reimport() {
         .unwrap()
         .unwrap()
         .raw;
+    assert_eq!(
+        replica
+            .open_note_block(note, "snippet")
+            .unwrap()
+            .unwrap()
+            .raw["attrs"]["language"],
+        "rust"
+    );
     let target = TextSource::CodeBlock {
         note,
         block: "snippet",

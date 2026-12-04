@@ -36,6 +36,7 @@ pub struct Documents {
     link_history: Vec<(String, String, String)>,
     collapsed_sections: BTreeMap<String, BTreeSet<String>>,
     markdown_source: BTreeSet<String>,
+    json_syntax: std::cell::RefCell<arx_editor::syntax::JsonSession>,
     selection_directions: VecDeque<(editors::SelectionDirection, bool)>,
 }
 
@@ -50,6 +51,7 @@ impl Documents {
             live_history: None,
             collapsed_sections: Default::default(),
             markdown_source: BTreeSet::new(),
+            json_syntax: Default::default(),
             selection_directions: VecDeque::new(),
         })
     }
@@ -337,7 +339,8 @@ impl Session {
             panel.can_redo = replica.can_redo_local_for(undo_owner);
             match current.view {
                 FileView::Markdown | FileView::Text => {
-                    self.project_text(&mut panel, replica, id)?;
+                    let source = replica.read_source(arx_collaboration::TextSource::File(id))?;
+                    self.project_text(&mut panel, replica, id, source.into())?;
                 }
                 FileView::Note => {
                     let (blocks, properties) = document_rows(
@@ -374,22 +377,51 @@ impl Session {
         Ok(panel)
     }
 
-    fn project_text(&self, panel: &mut VaultPanel, replica: &Replica, id: &str) -> Result<()> {
-        let source = replica.read_source(arx_collaboration::TextSource::File(id))?;
+    fn project_text(
+        &self,
+        panel: &mut VaultPanel,
+        replica: &Replica,
+        id: &str,
+        source: slint::SharedString,
+    ) -> Result<()> {
         let visual = panel.current.view == FileView::Markdown
             && !self
                 .documents
                 .markdown_source
                 .contains(panel.current.id.as_str());
-        if visual && (!panel.visual || panel.source != source.as_str()) {
+        let current = panel.text_content.row_data(0);
+        let mut content = current.clone().unwrap_or_default();
+        if visual && (!panel.visual || content.source != source) {
             let rows = text_editors::preview_rows(&source)?;
-            if !text_editors::sync_preview_rows(&panel.preview_rows, &rows) {
-                panel.preview_rows = rows;
+            if !text_editors::sync_preview_rows(&content.preview_rows, &rows) {
+                content.preview_rows = rows;
             }
         } else if !visual {
-            panel.preview_rows = Default::default();
+            content.preview_rows = Default::default();
         }
-        panel.source = source.into();
+        if !visual {
+            let suffix = panel
+                .current
+                .path
+                .rsplit_once('.')
+                .map_or("", |(_, ext)| ext);
+            content.source_runs = if arx_editor::syntax::is_json(suffix) {
+                let mut session = self.documents.json_syntax.borrow_mut();
+                text_editors::syntax_runs(&source, 0..source.len(), session.update(&source))
+            } else {
+                text_editors::syntax_runs(
+                    &source,
+                    0..source.len(),
+                    &arx_editor::syntax::highlight_file(&panel.current.path, &source),
+                )
+            };
+        }
+        content.source = source;
+        if current.is_none() {
+            panel.text_content = model(vec![content]);
+        } else if current.as_ref() != Some(&content) {
+            panel.text_content.set_row_data(0, content);
+        }
         panel.visual = visual;
         panel.can_undo = replica.can_undo_local_for(id);
         panel.can_redo = replica.can_redo_local_for(id);
@@ -455,8 +487,19 @@ impl Session {
                     {
                         next.properties.rows = old.properties.rows.clone();
                     }
-                    if text_editors::sync_preview_rows(&old.preview_rows, &next.preview_rows) {
-                        next.preview_rows = old.preview_rows.clone();
+                    if let (Some(previous), Some(mut content)) =
+                        (old.text_content.row_data(0), next.text_content.row_data(0))
+                    {
+                        if text_editors::sync_preview_rows(
+                            &previous.preview_rows,
+                            &content.preview_rows,
+                        ) {
+                            content.preview_rows = previous.preview_rows.clone();
+                        }
+                        if previous != content {
+                            old.text_content.set_row_data(0, content);
+                        }
+                        next.text_content = old.text_content.clone();
                     }
                     if old.tabs.iter().eq(next.tabs.iter()) {
                         next.tabs = old.tabs.clone();

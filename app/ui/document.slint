@@ -187,7 +187,7 @@ component DocumentRow inherits SelectionSurface {
             text: "M";
             font-size: handle.heading ? Metrics.document-heading(root.item.heading-level) : Metrics.body;
             font-weight: handle.heading ? 600 : 400;
-            font-family: root.item.kind == "code_block" ? "monospace" : "";
+            font-family: root.item.kind == "code_block" ? Metrics.code-font : "";
         }
         BlockActions {
             file: root.file;

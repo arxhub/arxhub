@@ -1,3 +1,4 @@
+import "fonts/FiraCode-Regular.ttf";
 import { Palette } from "std-widgets.slint";
 
 export enum ThemeChoice { system, light, dark, slate }
@@ -51,6 +52,9 @@ export global Theme {
     out property <color> selected-hover: dark ? #0b3944 : slate ? #c6e5ef : #ceeff3;
     out property <color> selected-pressed: dark ? #104753 : slate ? #b7dce9 : #bce6ed;
     out property <color> selected-text: colors.selected-text;
+    out property <color> syntax-string: colors.canvas.to-oklch().lightness < 0.5 ? #91c79a : #30693e;
+    out property <color> syntax-number: colors.canvas.to-oklch().lightness < 0.5 ? #d9b8ed : #70428a;
+    out property <color> syntax-error: colors.canvas.to-oklch().lightness < 0.5 ? #f3a29d : #a22d2d;
     out property <color> focus: dark ? #00a2c7 : #0098ba;
     out property <color> disabled: dark ? #837e75 : slate ? #818997 : #787771;
     out property <color> grid-line: dark ? #35312a : slate ? #e0e3e9 : #e5e2d3;
@@ -104,6 +108,7 @@ export global Geometry {
 }
 
 export global Metrics {
+    out property <string> code-font: "Fira Code";
     out property <length> meta: 12px;
     out property <length> ui: 14px;
     out property <length> body: 16px;

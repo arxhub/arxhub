@@ -17,6 +17,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+      - name: Check native Markdown dependencies
+        run: |
+          python3 - <<'PYTHON'
+          import tomllib
+          with open("Cargo.lock", "rb") as lock:
+              packages = tomllib.load(lock)["package"]
+          if any(package["name"] == "pulldown-cmark" for package in packages):
+              raise SystemExit("ArxSource requires the native Lezer Markdown parser throughout the workspace")
+          PYTHON
       - run: cargo fmt --all -- --check
       - run: cargo build --locked --workspace --all-features
       - run: cargo test --locked --workspace --all-features
@@ -41,9 +50,10 @@ jobs:
           version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock","rb"))["package"] if p["name"] == "wasm-bindgen"))')
           cargo install --locked wasm-bindgen-cli --version "=$version"
       - run: app/web/build.sh
-      - name: Import, edit and save a SiYuan note in Chromium
+      - name: Check SiYuan import and source editing in Chromium
         run: |
           python3 -m http.server 4176 --bind 127.0.0.1 --directory target/site &
           trap 'kill "$!"' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 --fail -sS -o /dev/null http://127.0.0.1:4176/
           node siyuan/fixtures/reference/capture.mjs http://127.0.0.1:4176/ "$RUNNER_TEMP/siyuan.png"
+          node app/web/check-source-latency.mjs http://127.0.0.1:4176/

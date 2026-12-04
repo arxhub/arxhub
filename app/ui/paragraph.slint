@@ -5,6 +5,7 @@ import { NoteNavigator } from "note-navigation.slint";
 import { BlockSelectionControls } from "block-selection.slint";
 import { Geometry, Metrics, Theme, UiButton, UiCard, UiField, UiEditor, UiInlineInput, UiActionRow } from "@uikit";
 import { BlockRow, FormatStyle, ParagraphPart } from "block-model.slint";
+import { MarkOverlay } from "mark-overlay.slint";
 import { InlineRuns } from "inline-runs.slint";
 import { ActiveMarks, EditorControls, ParagraphCaret, LinkTarget } from "editor-controls.slint";
 import { FormatControls } from "format-bar.slint";
@@ -25,7 +26,7 @@ export component NoteInput inherits UiInlineInput {
     private property <string> last-active;
 
     in property <color> paper: Theme.canvas;
-    private property <ActiveMarks> marks: root.has-focus && !root.code
+    private property <ActiveMarks> marks: root.has-focus
         ? EditorControls.active-marks(root.parts) : {};
     private property <FormatStyle> whole-style: EditorControls.selection-style(root.parts, 0, 2147483647);
     private property <FormatStyle> selected-style: root.selected-text ? EditorControls.selection-style(root.parts, root.anchor-offset, root.cursor-offset) : {};
@@ -180,53 +181,18 @@ export component NoteInput inherits UiInlineInput {
     in property <bool> strong;
     font-weight: root.strong || root.whole-style.bold ? 600 : 400;
     font-italic: root.whole-style.italic;
-    font-family: root.code || root.whole-style.code ? "monospace" : "";
+    font-family: root.code || root.whole-style.code ? Metrics.code-font : "";
     text-color: root.whole-style.link ? Theme.selected-text : Theme.text;
-    for fragment in root.marks.fragments: Rectangle {
-        x: fragment.bounds.x + root.input-inset;
-        y: fragment.bounds.y;
-        width: fragment.bounds.width;
-        height: fragment.bounds.height;
-        clip: true;
-        background: fragment.selected && root.paint-text-selection ? Theme.selected : fragment.run.highlight ? Theme.highlight : root.paper;
-        measure := Text {
-            visible: false;
-            text: label.text;
-            font-family: label.font-family;
-            font-size: label.font-size;
-            font-weight: label.font-weight;
-            font-italic: label.font-italic;
-        }
-        label := Text {
-            x: 0px;
-            width: parent.width;
-            height: parent.height;
-            letter-spacing: (parent.width - measure.preferred-width) / max(1, fragment.run.text.character-count);
-            text: fragment.run.text + "\u{2060}";
-            font-family: fragment.run.code ? "monospace" : root.font-family;
-            font-size: root.font-size;
-            font-weight: fragment.run.bold ? 600 : root.font-weight;
-            font-italic: fragment.run.italic || root.font-italic;
-            color: (fragment.selected && root.paint-text-selection) || fragment.run.link ? Theme.selected-text : fragment.run.muted ? Theme.muted : Theme.text;
-            vertical-alignment: center;
-        }
-        if fragment.run.underline || fragment.run.link: Rectangle {
-            y: (parent.height - label.preferred-height) / 2 + label.font-metrics.ascent + Geometry.hairline;
-            height: Geometry.hairline;
-            background: label.color;
-        }
-        if fragment.run.strike: Rectangle {
-            y: (parent.height - label.preferred-height) / 2 + label.font-metrics.ascent - label.font-metrics.x-height / 2;
-            height: Geometry.hairline;
-            background: label.color;
-        }
-    }
-    if root.marks.caret.width > 0px: Rectangle {
-        x: root.marks.caret.x + root.input-inset;
-        y: root.marks.caret.y;
-        width: root.marks.caret.width;
-        height: root.marks.caret.height;
-        background: root.marks.caret-color;
+    MarkOverlay {
+        width: parent.width; height: parent.height;
+        marks: root.marks;
+        inset: root.input-inset;
+        paper: root.paper;
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        font-italic: root.font-italic;
+        paint-selection: root.paint-text-selection;
     }
     // Measure the paragraph lines at the same width, font and vertical alignment as the native input.
     // These are also the hit rectangles for inactive groups and for the document margin gesture.
@@ -416,7 +382,7 @@ export component ParagraphView inherits VerticalLayout {
             height: parent.height;
             opacity: legacy-passive.visible ? 0 : 1;
             accessible-label: root.field-label;
-            font-family: root.code ? "monospace" : "";
+            font-family: root.code ? Metrics.code-font : "";
             font-size: root.font-size;
             touch: root.touch;
             model-text: root.block.rows[0].fields[0].value;

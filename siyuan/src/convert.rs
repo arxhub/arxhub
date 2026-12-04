@@ -432,6 +432,19 @@ impl Convert<'_> {
                 ("math_block", text(latex, vec![]).into_iter().collect())
             }
             "NodeCodeBlock" => {
+                use base64::{Engine as _, engine::general_purpose::STANDARD};
+                let marker = children(source)
+                    .iter()
+                    .find(|c| kind(c) == "NodeCodeBlockFenceInfoMarker");
+                if let Some(language) = marker
+                    .and_then(|m| m["CodeBlockInfo"].as_str())
+                    .or_else(|| source["CodeBlockInfo"].as_str())
+                    .and_then(|encoded| STANDARD.decode(encoded).ok())
+                    .and_then(|bytes| String::from_utf8(bytes).ok())
+                    .and_then(|info| info.split_whitespace().next().map(str::to_owned))
+                {
+                    attrs.insert("language".into(), json!(language));
+                }
                 let code = child_data(source, "NodeCodeBlockCode")
                     .or_else(|| source["Data"].as_str())
                     .unwrap_or("");

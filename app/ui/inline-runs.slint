@@ -1,5 +1,5 @@
 import { Geometry, Metrics, Theme } from "@uikit";
-import { InlineRun } from "block-model.slint";
+import { InlineRun, SyntaxInk } from "block-model.slint";
 import { EditorControls } from "editor-controls.slint";
 
 export component InlineRuns inherits VerticalLayout {
@@ -43,10 +43,10 @@ export component InlineRuns inherits VerticalLayout {
                 width: parent.width;
                 text: word.text.ends-with(" ") ? word.text + "\u{2060}" : word.text;
                 font-size: root.font-size;
-                font-family: word.code ? "monospace" : "";
+                font-family: word.code ? Metrics.code-font : "";
                 font-weight: word.bold || root.heading ? 600 : 400;
                 font-italic: word.italic;
-                color: word.link ? Theme.selected-text : word.muted ? Theme.muted : Theme.text;
+                color: word.link ? Theme.selected-text : SyntaxInk.color-for(word.syntax, word.muted);
                 line-height-factor: root.line-height-factor;
                 wrap: char-wrap;
             }

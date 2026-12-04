@@ -19,6 +19,8 @@ import { Theme, ThemeChoice, UiButton, UiField } from "@uikit";
 
 Apply the current device preference through `Theme.apply` before showing the window. Apply subsequent changes through the same function. The application owns preference storage. Set `touch` on controls that need larger targets, and pass input from the application through `model-text` on `UiField` and `UiEditor`.
 
+Use `Metrics.code-font` for source code, inline code and their text measurements. UIKit embeds Fira Code Regular with its OpenType programming ligatures. [Editor render](../issue-board/evidence/rust-workspace/fira-code-ligatures.png).
+
 Run the standalone component harness from the repository root with `cargo test -p arx-uikit-harness`. The harness uses Slint window events and the software renderer. Desktop keyboard and pointer events and the touch-sized controls are covered.
 
 ## Surface depth

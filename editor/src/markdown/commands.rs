@@ -1,8 +1,8 @@
 use super::{
     Error, Preview, Reveal, SpanKind, Transaction, check_range, line_end, newline_for,
-    projection::{list_prefix, overlaps, parser},
+    projection::{list_prefix, overlaps},
 };
-use pulldown_cmark::Event;
+use arx_lezer::markdown::{MarkdownNode, MarkdownNodeKind::TaskMarker, parse};
 use std::ops::Range;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -278,15 +278,19 @@ fn task(source: &str, selection: Range<usize>) -> Result<Transaction, Error> {
     if selection.end > end {
         return Err(Error::InvalidCommand);
     }
-    if let Some((checked, marker)) = parser(source)
-        .into_offset_iter()
-        .find_map(|(event, range)| match event {
-            Event::TaskListMarker(checked) if start <= range.start && range.end <= end => {
-                Some((checked, range))
-            }
-            _ => None,
-        })
-    {
+    fn marker_on_line(node: &MarkdownNode, start: usize, end: usize) -> Option<Range<usize>> {
+        let range = node.range();
+        if range.end <= start || range.start > end {
+            return None;
+        }
+        if node.kind() == TaskMarker {
+            return Some(range);
+        }
+        node.children()
+            .find_map(|child| marker_on_line(child, start, end))
+    }
+    if let Some(marker) = marker_on_line(&parse(source), start, end) {
+        let checked = source.as_bytes()[marker.start + 1] != b' ';
         return Transaction::new(
             source,
             [(

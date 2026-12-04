@@ -331,7 +331,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     });
                 }
                 let mut start = 0;
-                for (end, _) in unicode_linebreak::linebreaks(line) {
+                for end in text_editors::run_breaks(line, run.code) {
                     if end > start {
                         words.push(crate::InlineRun {
                             text: line[start..end].into(),
@@ -414,7 +414,10 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 let mut panel = panels.row_data(index).ok_or("Панель недоступна")?;
                 if !matches!(panel.current.view, FileView::Markdown | FileView::Text)
                     || panel.visual != line.is_some()
-                    || panel.source != expected
+                    || panel
+                        .text_content
+                        .row_data(0)
+                        .is_none_or(|c| c.source != expected)
                 {
                     return Err("Представление файла изменилось. Повторите правку".into());
                 }
@@ -423,8 +426,18 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     Some(index) => text_editors::edit_line(r, id, &expected, index, &value),
                     None => text_editors::edit_file(r, id, &expected, &value),
                 })?;
-                s.with_replica(space, |r| s.project_text(&mut panel, r, id))?;
-                panels.set_row_data(index, panel);
+                s.with_replica(space, |r| {
+                    let source = if line.is_some() {
+                        r.read_source(arx_collaboration::TextSource::File(id))?
+                            .into()
+                    } else {
+                        value
+                    };
+                    s.project_text(&mut panel, r, id, source)
+                })?;
+                if panels.row_data(index).as_ref() != Some(&panel) {
+                    panels.set_row_data(index, panel);
+                }
                 s.sync_status(ui)?;
                 Ok(true)
             })
@@ -446,10 +459,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 return Err("Для создания файла выберите доступное для записи хранилище".into());
             }
             let name = name.trim();
-            let extension = std::path::Path::new(name)
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("");
+            let extension = arx_collaboration::file_extension(name).unwrap_or("");
             let initial: &[u8] = match s.viewer(extension) {
                 FileView::Note => {
                     br#"{"version":1,"doc":{"type":"doc","content":[{"type":"paragraph"}]}}"#

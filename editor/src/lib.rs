@@ -1,5 +1,6 @@
 pub mod markdown;
 mod sheets;
+pub mod syntax;
 #[cfg(test)]
 mod tests;
 

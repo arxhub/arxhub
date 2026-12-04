@@ -13,13 +13,50 @@ metadata = subprocess.check_output([
     "cargo", "metadata", "--locked", "--format-version", "1",
     "--filter-platform", "wasm32-unknown-unknown",
 ])
-backend = next(p for p in json.loads(metadata)["packages"] if p["name"] == "i-slint-backend-winit")
+packages = {p["name"]: p for p in json.loads(metadata)["packages"]}
+backend = packages["i-slint-backend-winit"]
 source = Path(backend["manifest_path"]).parent
 fixes = (
     (
         "frame_throttle.rs",
         "if _is_wayland {",
         'if cfg!(target_arch = "wasm32") || _is_wayland {',
+    ),
+    # DOM text editing runs outside winit's redraw dispatch. Submit its dirty frame once
+    # after the input callback returns, before the next browser presentation opportunity.
+    (
+        "wasm_input_helper.rs", "pub struct WasmInputHelper {",
+        """scoped_tls_hkt::scoped_thread_local!(pub(crate) static TEXT_INPUT_EVENT: ());
+pub struct WasmInputHelper {""",
+    ),
+    (
+        "wasm_input_helper.rs", "        let closure = move |arg: Arg| {\n            closure(arg);",
+        """        let editing = matches!(event, "keydown" | "input" | "compositionupdate" | "compositionend" | "cut" | "paste");
+        let closure = move |arg: Arg| {
+            if editing {
+                TEXT_INPUT_EVENT.set(&(), || closure(arg));
+            } else {
+                closure(arg);
+            }""",
+    ),
+    (
+        "winitwindowadapter.rs", "            frame_throttle.request_throttled_redraw(window);",
+        """            #[cfg(target_arch = "wasm32")]
+            if super::wasm_input_helper::TEXT_INPUT_EVENT.is_set() {
+                use wasm_bindgen::{JsCast, closure::Closure};
+                let adapter = self.self_weak.clone();
+                let draw = Closure::once_into_js(move || {
+                    i_slint_core::platform::update_timers_and_animations();
+                    if let Some(adapter) = adapter.upgrade()
+                        && adapter.pending_redraw() && adapter.draw().is_err()
+                    {
+                        adapter.request_redraw();
+                    }
+                });
+                web_sys::window().unwrap().queue_microtask(draw.unchecked_ref());
+                return;
+            }
+            frame_throttle.request_throttled_redraw(window);""",
     ),
     # Enter and Backspace can transfer focus before their keyup and produce no duplicate input.
     (
@@ -143,21 +180,40 @@ for file, before, after in fixes:
         raise SystemExit(f"Review the Slint browser fix for {file} before building this version")
     patched[file] = upstream.replace(before, after)
 
-if not patched:
-    print("paths=[]")
-else:
-    fingerprint = hashlib.sha256("".join(patched.values()).encode()).hexdigest()[:12]
-    destination = Path(f"target/web-overrides/i-slint-backend-winit-{backend['version']}-{fingerprint}").resolve()
+
+def materialize(package, fingerprint, apply):
+    source = Path(package["manifest_path"]).parent
+    destination = Path("target/web-overrides", f"{package['name']}-{package['version']}-{fingerprint}").resolve()
     if not destination.is_dir():
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
-            copy = Path(tmp) / "backend"
+            copy = Path(tmp) / package["name"]
             shutil.copytree(source, copy)
-            for file, text in patched.items():
-                (copy / file).write_text(text)
+            apply(copy)
             try:
                 copy.rename(destination)
             except OSError as error:
                 if error.errno not in (errno.EEXIST, errno.ENOTEMPTY) or not destination.is_dir():
                     raise
-    print("paths=" + json.dumps([str(destination)]))
+    return str(destination)
+
+
+def patch_backend(copy):
+    for file, text in patched.items():
+        (copy / file).write_text(text)
+
+
+paths = []
+if patched:
+    fingerprint = hashlib.sha256("".join(patched.values()).encode()).hexdigest()[:12]
+    paths.append(materialize(backend, fingerprint, patch_backend))
+
+core = packages["i-slint-core"]
+if core["version"] != "1.18.1":
+    raise SystemExit("Review the paragraph layout patch before building this Slint version")
+patch = Path(__file__).with_name("slint-edit-layout.patch").resolve()
+fingerprint = hashlib.sha256(patch.read_bytes()).hexdigest()[:12]
+paths.append(materialize(core, fingerprint, lambda copy: subprocess.run(
+    ["git", "apply", "--no-index", "--whitespace=nowarn", patch], cwd=copy, check=True,
+)))
+print("paths=" + json.dumps(paths))

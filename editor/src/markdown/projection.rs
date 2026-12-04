@@ -1,5 +1,7 @@
-use super::{Error, Transaction, check_range, line_end, newline_for, normalize_newlines};
-use pulldown_cmark::{CodeBlockKind, Event, LinkType, Options, Parser, Tag};
+use super::{Error, Transaction, check_range, newline_for, normalize_newlines};
+use crate::syntax::Token;
+use arx_lezer::markdown::{MarkdownNode, MarkdownNodeKind::*, parse as tree};
+use std::collections::HashMap;
 use std::ops::Range;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,6 +62,7 @@ pub struct Preview<'a> {
     reveal: Option<Range<usize>>,
     text: String,
     spans: Vec<Span>,
+    tokens: Vec<Token>,
     decorations: Vec<Decoration>,
 }
 
@@ -77,6 +80,7 @@ impl<'a> Preview<'a> {
             reveal: selection.cloned(),
             text: String::new(),
             spans: Vec::new(),
+            tokens: Vec::new(),
             decorations: Vec::new(),
         };
         if reveal == Reveal::All {
@@ -84,8 +88,10 @@ impl<'a> Preview<'a> {
             return Ok(preview);
         }
 
-        let (mut patches, decorations) = parse(source);
-        preview.decorations = decorations;
+        let projected = parse(source);
+        let mut patches = projected.patches;
+        preview.tokens = projected.tokens;
+        preview.decorations = projected.decorations;
         let mut revealed = Vec::new();
         if let Some(selection) = selection {
             // Including the actual selection supplies a literal target in ordinary text as well.
@@ -135,6 +141,10 @@ impl<'a> Preview<'a> {
 
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    pub fn tokens(&self) -> &[Token] {
+        &self.tokens
     }
 
     pub fn spans(&self) -> &[Span] {
@@ -277,6 +287,7 @@ impl<'a> Preview<'a> {
                 visible: 0..source.len(),
                 kind: SpanKind::Opaque,
             }],
+            tokens: Vec::new(),
             decorations: Vec::new(),
         }
     }
@@ -349,74 +360,66 @@ struct Patch {
     rendered: String,
 }
 
-struct Frame<'a> {
-    tag: Tag<'a>,
-    range: Range<usize>,
-    children: Option<Range<usize>>,
-    item_index: Option<u64>,
+fn normalized_label(label: &str) -> String {
+    label
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
-pub(super) fn parser(source: &str) -> Parser<'_> {
-    Parser::new_ext(
-        source,
-        Options::ENABLE_STRIKETHROUGH
-            | Options::ENABLE_TASKLISTS
-            | Options::ENABLE_TABLES
-            | Options::ENABLE_FOOTNOTES
-            | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
-            | Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS
-            | Options::ENABLE_MATH
-            | Options::ENABLE_WIKILINKS
-            | Options::ENABLE_GFM,
-    )
-}
-
-fn parse(source: &str) -> (Vec<Patch>, Vec<Decoration>) {
-    let parser = parser(source);
-    let mut patches = Vec::new();
-    let mut decorations = Vec::new();
-    for (_, def) in parser.reference_definitions().iter() {
-        patches.push(opaque_patch(source, def.span.clone()));
+fn parse(source: &str) -> Projection<'_> {
+    let root = tree(source);
+    let mut defs = HashMap::new();
+    for def in root.children().filter(|n| n.kind() == LinkReference) {
+        if let (Some(label), Some(url)) = (
+            def.children().find(|c| c.kind() == LinkLabel),
+            def.children().find(|c| c.kind() == URL),
+        ) {
+            defs.entry(normalized_label(
+                source[label.range()].trim_matches(['[', ']']),
+            ))
+            .or_insert(&source[url.range()]);
+        }
     }
+    let mut tokens = Vec::new();
+    crate::syntax::markdown_tokens(source, &root, &mut tokens);
+    let mut out = Projection {
+        tokens,
+        source,
+        defs,
+        lists: Vec::new(),
+        patches: Vec::new(),
+        decorations: Vec::new(),
+    };
+    out.visit(&root);
+    out
+}
 
-    let mut stack = Vec::<Frame>::new();
-    let mut opaque_depth = 0;
-    for (event, mut range) in parser.into_offset_iter() {
-        if opaque_depth != 0 {
-            match event {
-                Event::Start(_) => opaque_depth += 1,
-                Event::End(_) => opaque_depth -= 1,
-                _ => {}
-            }
-            continue;
-        }
-        if matches!(&event, Event::Text(_)) {
-            let first = source.as_bytes().get(range.start);
-            let backslash = range.start.checked_sub(1);
-            // pulldown offsets for escaped ASCII punctuation start *after* the backslash.
-            if let Some(i) = backslash
-                && first.is_some_and(u8::is_ascii_punctuation)
-                && source.as_bytes()[i] == b'\\'
-                && stack.last().is_some_and(|frame| {
-                    frame.range.start <= i && frame.children.as_ref().is_none_or(|c| c.end <= i)
-                })
-            {
-                range.start = i;
-            }
-        }
-        if !matches!(event, Event::End(_))
-            && let Some(parent) = stack.last_mut()
-        {
-            parent.children = Some(
-                parent
-                    .children
-                    .as_ref()
-                    .map_or_else(|| range.clone(), |previous| previous.start..range.end),
-            );
-        }
+struct Projection<'a> {
+    source: &'a str,
+    defs: HashMap<String, &'a str>,
+    lists: Vec<Option<u64>>,
+    patches: Vec<Patch>,
+    tokens: Vec<Token>,
+    decorations: Vec<Decoration>,
+}
+
+impl Projection<'_> {
+    fn visit(&mut self, node: &MarkdownNode) {
+        let source = self.source;
+        let r = node.range();
+        let kind = node.kind();
+        let raw = &source[r.clone()];
+        let mut decorate = |kind| {
+            self.decorations.push(Decoration {
+                source: r.clone(),
+                kind,
+            })
+        };
         let mut add = |range: Range<usize>, owner: Range<usize>, kind, rendered: &str| {
             if !range.is_empty() {
-                patches.push(Patch {
+                self.patches.push(Patch {
                     range,
                     owner,
                     kind,
@@ -424,214 +427,205 @@ fn parse(source: &str) -> (Vec<Patch>, Vec<Decoration>) {
                 });
             }
         };
-        let mut decorate = |range: Range<usize>, kind| {
-            decorations.push(Decoration {
-                source: range,
-                kind,
-            })
-        };
-        match event {
-            Event::Start(tag) => {
-                if let Some(kind) = opaque_block(&tag) {
-                    if let Some(kind) = kind {
-                        decorate(range.clone(), kind);
-                    }
-                    add(
-                        range.clone(),
-                        range.clone(),
-                        SpanKind::Opaque,
-                        &source[range],
-                    );
-                    opaque_depth = 1;
-                    continue;
-                }
-                let item_index = match tag {
-                    Tag::List(index) => index,
-                    Tag::Item => stack.last_mut().and_then(|list| {
-                        let index = list.item_index?;
-                        list.item_index = Some(index.saturating_add(1));
-                        Some(index)
+        match kind {
+            FencedCode
+            | CodeBlock
+            | HTMLBlock
+            | Blockquote
+            | Image
+            | Table
+            | LinkReference
+            | Metadata
+            | Math
+            | Footnote
+            | HTMLTag
+            | Comment
+            | ProcessingInstruction
+            | HorizontalRule => {
+                match kind {
+                    FencedCode | CodeBlock => decorate(DecorationKind::CodeBlock {
+                        info: node
+                            .children()
+                            .find(|c| c.kind() == CodeInfo)
+                            .map_or("", |c| &source[c.range()])
+                            .into(),
                     }),
-                    _ => None,
-                };
-                stack.push(Frame {
-                    tag,
-                    range,
-                    children: None,
-                    item_index,
-                });
-            }
-            Event::End(_) => {
-                let frame = stack.pop().expect("balanced parser offsets");
-                let Frame {
-                    tag,
-                    range,
-                    children,
-                    item_index,
-                } = frame;
-                let raw = &source[range.clone()];
-                let child = children.unwrap_or(range.start..range.start);
-                let mut hide = |part| add(part, range.clone(), SpanKind::Syntax, "");
-                match tag {
-                    Tag::Strong | Tag::Emphasis | Tag::Strikethrough => {
-                        let (n, kind) = match tag {
-                            Tag::Strong => (2, DecorationKind::Bold),
-                            Tag::Strikethrough => (
-                                if raw.starts_with("~~") { 2 } else { 1 },
-                                DecorationKind::Strike,
-                            ),
-                            _ => (1, DecorationKind::Italic),
-                        };
-                        hide(range.start..range.start + n);
-                        hide(range.end - n..range.end);
-                        decorate(range, kind);
-                    }
-                    Tag::Heading { level, .. } => {
-                        let start = if child.is_empty() {
-                            range.start + line_end(raw)
-                        } else {
-                            child.start
-                        };
-                        let ending = raw.trim_end_matches(['\r', '\n']).len() + range.start;
-                        hide(range.start..start);
-                        hide(child.end.max(start)..ending);
-                        decorate(range, DecorationKind::Heading(level as u8));
-                    }
-                    Tag::Link {
-                        link_type,
-                        dest_url,
-                        ..
-                    } => {
-                        let start = match link_type {
-                            LinkType::WikiLink { .. } if !child.is_empty() => child.start,
-                            _ => range.start + 1,
-                        };
-                        hide(range.start..start);
-                        hide(child.end.max(start)..range.end);
-                        decorate(range, DecorationKind::Link(dest_url.into_string()));
-                    }
-                    Tag::Item => {
-                        let line = &raw[..line_end(raw)];
-                        if let Some(prefix) = list_prefix(line) {
-                            let owner = range.start..range.start + line.len();
-                            let bullet =
-                                item_index.map_or_else(|| "• ".to_owned(), |n| format!("{n}. "));
-                            add(
-                                range.start + prefix.start..range.start + prefix.end,
-                                owner,
-                                SpanKind::Marker,
-                                &bullet,
-                            );
-                        }
-                        let depth = stack
-                            .iter()
-                            .filter(|frame| matches!(frame.tag, Tag::List(_)))
-                            .count();
-                        decorate(
-                            range,
-                            DecorationKind::ListItem {
-                                index: item_index,
-                                depth,
-                            },
-                        );
-                    }
+                    Blockquote => decorate(DecorationKind::Quote),
+                    HorizontalRule => decorate(DecorationKind::Rule),
                     _ => {}
                 }
+                if kind == FencedCode {
+                    let first = self.tokens.partition_point(|t| t.range.end <= r.start);
+                    let mut at = r.start;
+                    for token in self.tokens[first..]
+                        .iter()
+                        .take_while(|t| t.range.start < r.end)
+                    {
+                        add(
+                            at..token.range.start,
+                            r.clone(),
+                            SpanKind::Opaque,
+                            &source[at..token.range.start],
+                        );
+                        add(
+                            token.range.clone(),
+                            r.clone(),
+                            SpanKind::Opaque,
+                            &source[token.range.clone()],
+                        );
+                        at = token.range.end;
+                    }
+                    add(at..r.end, r.clone(), SpanKind::Opaque, &source[at..r.end]);
+                    return;
+                }
+                add(r.clone(), r, SpanKind::Opaque, raw);
+                return;
             }
-            Event::Text(text) if source[range.clone()] != *text => {
-                let start = range.start;
-                let raw = &source[range.clone()];
-                if raw.starts_with('\\') && raw.get(1..) == Some(&text) && range.len() > 2 {
-                    // The remainder stays linear and can be edited independently of the escape.
-                    add(
-                        start..start + 2,
-                        start..start + 2,
-                        SpanKind::Escaped,
-                        &text[..1],
-                    );
-                } else {
-                    add(range.clone(), range, SpanKind::Escaped, &text);
+            Escape => add(r.clone(), r, SpanKind::Escaped, &raw[1..]),
+            Entity => {
+                let decoded = html_escape::decode_html_entities(raw);
+                if decoded != raw {
+                    add(r.clone(), r, SpanKind::Escaped, &decoded);
                 }
             }
-            Event::Code(text) => {
-                decorate(range.clone(), DecorationKind::Code);
-                inline_code(source, range, &text, add);
-            }
-            Event::HardBreak | Event::SoftBreak => {
-                add(range.clone(), range, SpanKind::Break, "\n");
-            }
-            Event::TaskListMarker(checked) => {
-                decorate(range.clone(), DecorationKind::Task(checked));
+            HardBreak => add(r.clone(), r, SpanKind::Break, "\n"),
+            TaskMarker => {
+                let checked = raw.as_bytes()[1] != b' ';
+                decorate(DecorationKind::Task(checked));
                 add(
-                    range.clone(),
-                    range,
+                    r.clone(),
+                    r,
                     SpanKind::Task(checked),
                     if checked { "☑" } else { "☐" },
                 );
             }
-            Event::Rule => {
-                decorate(range.clone(), DecorationKind::Rule);
+            InlineCode => {
+                let marks = raw.bytes().take_while(|&b| b == b'`').count();
+                let text = raw[marks..raw.len() - marks]
+                    .replace("\r\n", " ")
+                    .replace(['\n', '\r'], " ");
+                let text = if text.starts_with(' ')
+                    && text.ends_with(' ')
+                    && !text.trim_matches(' ').is_empty()
+                {
+                    &text[1..text.len() - 1]
+                } else {
+                    &text
+                };
+                decorate(DecorationKind::Code);
+                inline_code(source, r, text, add);
+                return;
+            }
+            WikiLink => {
+                let dest = node.children().next().unwrap().range();
+                let at = if dest.end + 2 == r.end {
+                    dest.start
+                } else {
+                    dest.end + 1
+                };
+                decorate(DecorationKind::Link(source[dest].to_owned()));
+                add(r.start..at, r.clone(), SpanKind::Syntax, "");
+                add(r.end - 2..r.end, r, SpanKind::Syntax, "");
+                return;
+            }
+            Link | Autolink => {
+                let mut marks = node.children().filter(|c| c.kind() == LinkMark);
+                if let (Some(first), Some(close)) = (marks.next(), marks.next()) {
+                    let body = first.range().end..close.range().start;
+                    let dest = node
+                        .children()
+                        .find(|c| c.kind() == URL)
+                        .map(|c| &source[c.range()])
+                        .or_else(|| {
+                            if raw[close.range().end - r.start..].starts_with("()") {
+                                Some("")
+                            } else {
+                                None
+                            }
+                        })
+                        .or_else(|| {
+                            let label = node
+                                .children()
+                                .find(|c| c.kind() == LinkLabel)
+                                .map(|c| source[c.range()].trim_matches(['[', ']']))
+                                .filter(|l| !l.is_empty())
+                                .unwrap_or(&source[body.clone()]);
+                            self.defs.get(&normalized_label(label)).copied()
+                        });
+                    if let Some(dest) = dest {
+                        decorate(DecorationKind::Link(
+                            dest.trim_matches(['<', '>']).to_owned(),
+                        ));
+                        add(r.start..body.start, r.clone(), SpanKind::Syntax, "");
+                        add(body.end..r.end, r.clone(), SpanKind::Syntax, "");
+                    }
+                    for c in node.children().filter(|c| {
+                        c.range().start >= body.start
+                            && c.range().end <= body.end
+                            && c.kind() != URL
+                    }) {
+                        self.visit(c);
+                    }
+                }
+                return;
+            }
+            BulletList | OrderedList => {
+                let index = if kind == OrderedList {
+                    raw.split(|c: char| !c.is_ascii_digit())
+                        .next()
+                        .and_then(|n| n.parse().ok())
+                } else {
+                    None
+                };
+                self.lists.push(index);
+                for child in node.children() {
+                    self.visit(child);
+                }
+                self.lists.pop();
+                return;
+            }
+            ListItem => {
+                let mark = node.children().next().unwrap().range();
+                let index = self.lists.last().copied().flatten();
+                let bullet = index.map_or_else(|| "• ".into(), |n| format!("{n}. "));
+                decorate(DecorationKind::ListItem {
+                    index,
+                    depth: self.lists.len(),
+                });
+                if let Some(Some(n)) = self.lists.last_mut() {
+                    *n = n.saturating_add(1);
+                }
                 add(
-                    range.clone(),
-                    range.clone(),
-                    SpanKind::Opaque,
-                    &source[range],
+                    mark,
+                    r.start..r.start + super::line_end(raw),
+                    SpanKind::Marker,
+                    &bullet,
                 );
             }
-            Event::Html(_)
-            | Event::InlineHtml(_)
-            | Event::FootnoteReference(_)
-            | Event::InlineMath(_)
-            | Event::DisplayMath(_) => {
-                add(
-                    range.clone(),
-                    range.clone(),
-                    SpanKind::Opaque,
-                    &source[range],
-                );
+            StrongEmphasis | Emphasis | Strikethrough => {
+                decorate(match kind {
+                    StrongEmphasis => DecorationKind::Bold,
+                    Emphasis => DecorationKind::Italic,
+                    _ => DecorationKind::Strike,
+                });
+            }
+            _ if kind.heading_level().is_some() => {
+                decorate(DecorationKind::Heading(kind.heading_level().unwrap()))
             }
             _ => {}
         }
-    }
-    patches.sort_by_key(|patch| (patch.range.start, std::cmp::Reverse(patch.range.end)));
-    let mut resolved = Vec::<Patch>::new();
-    for patch in patches {
-        // Reference definitions may also be reported inside an opaque quote or block.
-        if resolved
-            .last()
-            .is_some_and(|last| last.kind == SpanKind::Opaque && patch.range.end <= last.range.end)
-        {
-            continue;
+        for child in node.children() {
+            if matches!(child.kind(), HeaderMark | StrikethroughMark | EmphasisMark) {
+                self.patches.push(Patch {
+                    range: child.range(),
+                    owner: node.range(),
+                    kind: SpanKind::Syntax,
+                    rendered: String::new(),
+                });
+            } else {
+                self.visit(child);
+            }
         }
-        resolved.push(patch);
-    }
-    (resolved, decorations)
-}
-
-fn opaque_patch(source: &str, range: Range<usize>) -> Patch {
-    Patch {
-        owner: range.clone(),
-        kind: SpanKind::Opaque,
-        rendered: source[range.clone()].to_owned(),
-        range,
-    }
-}
-
-fn opaque_block(tag: &Tag<'_>) -> Option<Option<DecorationKind>> {
-    match tag {
-        Tag::CodeBlock(kind) => Some(Some(DecorationKind::CodeBlock {
-            info: match kind {
-                CodeBlockKind::Fenced(info) => info.to_string(),
-                CodeBlockKind::Indented => String::new(),
-            },
-        })),
-        Tag::BlockQuote(_) => Some(Some(DecorationKind::Quote)),
-        Tag::HtmlBlock
-        | Tag::FootnoteDefinition(_)
-        | Tag::Image { .. }
-        | Tag::Table(_)
-        | Tag::MetadataBlock(_) => Some(None),
-        _ => None,
     }
 }
 

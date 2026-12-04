@@ -1,8 +1,10 @@
+use crate::SyntaxRole;
 use crate::shared::{SharedBlock, SharedBlockHandlers};
 use crate::{FieldRow, FileView, InlineRun, MarkdownCaret, MarkdownRow, Result, field, model};
 use arx_collaboration::{Replica, TextSource, changed_range};
 use arx_core::runtime::ServicePlugin;
 use arx_editor::markdown::{DecorationKind, Preview, Reveal, SpanKind};
+use arx_editor::syntax::{Role, Token, highlight};
 use slint::{Model, ModelRc, VecModel};
 use std::ops::Range;
 
@@ -55,12 +57,133 @@ fn edit_code(replica: &mut Replica, block: SharedBlock<'_>, key: &str, value: &s
 
 /// Native text controls send the full displayed value. Only its changed range enters the CRDT.
 pub fn edit_file(replica: &mut Replica, id: &str, source: &str, value: &str) -> Result<()> {
-    let target = TextSource::File(id);
-    if replica.read_source(target)? != source {
+    let (range, insert) = changed_range(source, value);
+    edit_range(replica, id, source, range, insert)
+}
+
+fn edit_range(
+    replica: &mut Replica,
+    id: &str,
+    source: &str,
+    range: Range<usize>,
+    insert: &str,
+) -> Result<()> {
+    if !replica.splice_source_if_current(TextSource::File(id), source, range, insert)? {
         return Err("Файл изменился. Повторите правку в обновлённом тексте".into());
     }
-    replica.replace_source(target, value)?;
     Ok(())
+}
+
+fn syntax_role(role: Role) -> SyntaxRole {
+    match role {
+        Role::Property => SyntaxRole::PropertyName,
+        Role::String => SyntaxRole::StringValue,
+        Role::Number => SyntaxRole::Number,
+        Role::Keyword => SyntaxRole::Keyword,
+        Role::Punctuation => SyntaxRole::Punctuation,
+        Role::Mark => SyntaxRole::Mark,
+        Role::Error => SyntaxRole::Error,
+    }
+}
+
+pub(super) fn run_breaks(text: &str, code: bool) -> impl Iterator<Item = usize> + '_ {
+    let bytes = text.as_bytes();
+    unicode_linebreak::linebreaks(text)
+        .map(|(end, _)| end)
+        .filter(move |&end| {
+            // A Unicode line-break opportunity between operator glyphs would split Fira Code's context.
+            !code
+                || end == bytes.len()
+                || !bytes[end - 1].is_ascii_punctuation()
+                || !bytes[end].is_ascii_punctuation()
+        })
+}
+
+pub(super) fn source_runs(language: &str, source: &str) -> ModelRc<InlineRun> {
+    syntax_runs(source, 0..source.len(), &highlight(language, source))
+}
+
+/// Byte ends in the model's source, including plain gaps between syntax tokens.
+pub(super) struct SyntaxRuns {
+    source: slint::SharedString,
+    ends: Vec<(usize, SyntaxRole)>,
+}
+
+impl SyntaxRuns {
+    pub(super) fn first_visible(&self, byte: usize) -> (usize, usize) {
+        let row = self.ends.partition_point(|(end, _)| *end <= byte);
+        (row, self.start(row))
+    }
+
+    fn start(&self, row: usize) -> usize {
+        row.checked_sub(1)
+            .map_or(0, |previous| self.ends[previous].0)
+    }
+}
+
+impl Model for SyntaxRuns {
+    type Data = InlineRun;
+
+    fn row_count(&self) -> usize {
+        self.ends.len()
+    }
+
+    fn row_data(&self, row: usize) -> Option<InlineRun> {
+        let &(end, syntax) = self.ends.get(row)?;
+        Some(InlineRun {
+            text: self.source[self.start(row)..end].into(),
+            syntax,
+            code: true,
+            ..Default::default()
+        })
+    }
+
+    fn model_tracker(&self) -> &dyn slint::ModelTracker {
+        &()
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+pub(super) fn syntax_runs(
+    source: &str,
+    range: Range<usize>,
+    tokens: &[Token],
+) -> ModelRc<InlineRun> {
+    let first = tokens.partition_point(|t| t.range.end <= range.start);
+    let Some(token) = tokens.get(first) else {
+        return Default::default();
+    };
+    if token.range.start >= range.end {
+        return Default::default();
+    }
+    let mut ends = Vec::new();
+    let mut at = range.start;
+    let mut push = |end: usize, syntax| {
+        if at < end {
+            if let Some((last_end, last_role)) = ends.last_mut()
+                && *last_role == syntax
+            {
+                *last_end = end - range.start;
+            } else {
+                ends.push((end - range.start, syntax));
+            }
+            at = end;
+        }
+    };
+    for token in tokens[first..]
+        .iter()
+        .take_while(|t| t.range.start < range.end)
+    {
+        push(token.range.start.max(range.start), SyntaxRole::Plain);
+        push(token.range.end.min(range.end), syntax_role(token.role));
+    }
+    push(range.end, SyntaxRole::Plain);
+    ModelRc::new(SyntaxRuns {
+        source: source[range].into(),
+        ends,
+    })
 }
 
 fn physical_lines(source: &str) -> impl Iterator<Item = (Range<usize>, &'static str)> {
@@ -127,11 +250,18 @@ impl ActiveStyles {
 /// The preview is parsed once for the whole file, including multiline constructs.
 pub fn preview_rows(source: &str) -> Result<ModelRc<MarkdownRow>> {
     let preview = Preview::new(source, Reveal::None)?;
+    let tokens = preview.tokens();
     let mut starts: Vec<_> = preview.decorations().iter().collect();
     let mut ends = starts.clone();
     starts.sort_unstable_by_key(|decoration| decoration.source.start);
     ends.sort_unstable_by_key(|decoration| decoration.source.end);
-    let mut starts = starts.into_iter().peekable();
+    let mut code_blocks = starts
+        .iter()
+        .copied()
+        .filter(|d| matches!(d.kind, DecorationKind::CodeBlock { .. }))
+        .map(|d| d.source.clone())
+        .peekable();
+    let mut starts = starts.iter().copied().peekable();
     let mut ends = ends.into_iter().peekable();
     let mut active = ActiveStyles::default();
     let mut rows = Vec::new();
@@ -166,7 +296,12 @@ pub fn preview_rows(source: &str) -> Result<ModelRc<MarkdownRow>> {
                 active.update(&decoration.kind, false);
             }
             heading = heading.max(active.heading());
+            let syntax = tokens
+                .get(tokens.partition_point(|t| t.range.end <= start))
+                .filter(|t| t.range.start <= start && end <= t.range.end)
+                .map_or(SyntaxRole::Plain, |t| syntax_role(t.role));
             let run = InlineRun {
+                syntax,
                 text: visible.into(),
                 bold: active.bold > 0,
                 italic: active.italic > 0,
@@ -185,13 +320,22 @@ pub fn preview_rows(source: &str) -> Result<ModelRc<MarkdownRow>> {
                 && last.link == run.link
                 && last.code == run.code
                 && last.muted == run.muted
+                && last.syntax == run.syntax
             {
                 last.text.push_str(visible);
             } else {
                 runs.push(run);
             }
         }
+        while code_blocks
+            .next_if(|range| range.end <= line.start)
+            .is_some()
+        {}
         rows.push(MarkdownRow {
+            code_block: code_blocks
+                .peek()
+                .is_some_and(|range| range.start <= line.end),
+            source_runs: syntax_runs(source, line.clone(), tokens),
             source: source[line].into(),
             text: text.into(),
             heading,
@@ -211,7 +355,9 @@ pub fn sync_preview_rows(current: &ModelRc<MarkdownRow>, desired: &ModelRc<Markd
             rows.push(row);
             continue;
         };
-        if old.source != row.source
+        if old.code_block != row.code_block
+            || old.source != row.source
+            || !old.source_runs.iter().eq(row.source_runs.iter())
             || old.heading != row.heading
             || !old.runs.iter().eq(row.runs.iter())
         {
@@ -231,10 +377,6 @@ pub fn edit_line(
     index: i32,
     value: &str,
 ) -> Result<()> {
-    let target = TextSource::File(id);
-    if replica.read_source(target)? != source {
-        return Err("Файл изменился. Повторите правку в обновлённом тексте".into());
-    }
     let index = usize::try_from(index)?;
     let mut last_ending = "\n";
     let (range, ending) = physical_lines(source)
@@ -260,12 +402,13 @@ pub fn edit_line(
         .replace('\r', "\n")
         .replace('\n', ending);
     let (change, insert) = changed_range(&source[range.clone()], &value);
-    replica.splice_source(
-        target,
+    edit_range(
+        replica,
+        id,
+        source,
         range.start + change.start..range.start + change.end,
         insert,
-    )?;
-    Ok(())
+    )
 }
 
 /// Translate the native input's caret to a line-relative byte position after a multiline edit.
@@ -285,6 +428,19 @@ pub fn markdown_caret(value: &str, offset: i32) -> MarkdownCaret {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn code_fragments_keep_programming_ligatures_together() {
+        for operator in ["->", "=>", "!=", "!==", "<=>", "//"] {
+            assert_eq!(
+                run_breaks(operator, true).collect::<Vec<_>>(),
+                [operator.len()]
+            );
+        }
+        let text = "ёж -> имя";
+        assert!(run_breaks(text, true).any(|end| end == "ёж ".len()));
+        assert!(run_breaks("", true).all(|end| end == 0));
+    }
 
     #[test]
     fn long_line_styles_do_not_bleed_into_adjacent_runs() -> Result<()> {
@@ -314,6 +470,9 @@ mod tests {
         assert!(rows.row_data(1).unwrap().runs.row_data(0).unwrap().bold);
         let code = rows.row_data(3).unwrap();
         assert_eq!(code.text, "*код*");
+        assert!(code.code_block);
+        assert!(!rows.row_data(1).unwrap().code_block);
+        assert!(!rows.row_data(5).unwrap().code_block);
         assert!(code.runs.row_data(0).unwrap().code);
         assert!(rows.row_data(5).unwrap().source.is_empty());
 
@@ -325,6 +484,37 @@ mod tests {
             "# Заголовок\r\nвторая\r\n**жирный**\n```\r\n*код*\r```\n"
         );
         assert!(edit_line(&mut replica, &id, source, 0, "stale").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_fence_removal_and_json_edit_survive_undo() -> Result<()> {
+        let initial = "~~~json\r\n{\"ключ\":1}\r\n~~~\r\n\r\n**после**";
+        let mut left = Replica::new();
+        let id = left.create("nested.md", initial.as_bytes())?;
+        let mut right = Replica::load(&left.save())?;
+        edit_line(&mut left, &id, initial, 2, "")?;
+        edit_line(&mut right, &id, initial, 1, "{\"ключ\":42}")?;
+        left.merge(&mut right)?;
+        let read = |r: &Replica| r.read_source(TextSource::File(&id));
+        let merged = read(&left)?;
+        assert_eq!(
+            merged,
+            initial.replace(":1", ":42").replace("\n~~~\r", "\n\r")
+        );
+        let rows = preview_rows(&merged)?;
+        assert_eq!(rows.row_data(4).unwrap().text, "**после**");
+        assert!(left.undo_local_for(&id)?);
+        let restored = read(&left)?;
+        assert_eq!(restored, initial.replace(":1", ":42"));
+        let rows = preview_rows(&restored)?;
+        assert_eq!(rows.row_data(4).unwrap().text, "после");
+        let roles =
+            |runs: ModelRc<InlineRun>| runs.iter().map(|r| (r.text, r.syntax)).collect::<Vec<_>>();
+        assert_eq!(
+            roles(rows.row_data(1).unwrap().runs),
+            roles(source_runs("json", "{\"ключ\":42}"))
+        );
         Ok(())
     }
 

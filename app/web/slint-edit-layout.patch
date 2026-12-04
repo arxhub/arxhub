@@ -1,0 +1,181 @@
+--- a/textlayout/sharedparley.rs
++++ b/textlayout/sharedparley.rs
+@@ -108,10 +108,7 @@
+ 
+     let text_wrap = layout_builder.text_wrap;
+     let scale_factor = layout_builder.scale_factor;
+-    let mut guard =
+-        cached_paragraphs(cache, item_rc, text_wrap, window, &mut font_ctx, &|font_context| {
+-            shape_paragraphs(text, item_rc, text_wrap, scale_factor, font_context)
+-        });
++    let mut guard = cached_paragraphs(cache, item_rc, text_wrap, scale_factor, window, &mut font_ctx, text);
+ 
+     let line_breaking = guard.take_line_breaking();
+     let layout =
+--- a/textlayout/sharedparley/cache.rs
++++ b/textlayout/sharedparley/cache.rs
+@@ -25,6 +25,7 @@
+ /// handled by the cache as a whole.
+ struct CachedParagraphs {
+     wrap: TextWrap,
++    input: Option<(crate::SharedString, LayoutWithoutLineBreaksBuilder)>,
+     /// What [`super::layout::layout`] derived when it last broke these paragraphs, so an
+     /// unchanged-input call can skip the breaking. `None` after a reshape (fresh entries
+     /// start without one) and while checked out through the guard.
+@@ -32,7 +33,7 @@
+     /// `None` while a [`CachedParagraphsGuard`] has the paragraphs checked out; the guard puts
+     /// them back when it drops. Finding `None` here therefore means the previous caller returned
+     /// without handing them back, and the entry has to be reshaped rather than served empty.
+-    paragraphs: Option<Vec<TextParagraph>>,
++    paragraphs: RefCell<Option<Vec<TextParagraph>>>,
+     /// The [`TextLayoutCache::generation`] at which this entry was last served.
+     last_used: u32,
+ }
+@@ -199,7 +200,7 @@
+     fn drop(&mut self) {
+         if let Some(container) = &mut self.container {
+             if let Some(paragraphs) = self.paragraphs.take() {
+-                container.paragraphs = Some(paragraphs);
++                *container.paragraphs.get_mut() = Some(paragraphs);
+             }
+             if let Some(line_breaking) = self.line_breaking.take() {
+                 container.line_breaking = Some(line_breaking);
+@@ -219,13 +220,14 @@
+     cache: Option<&'a TextLayoutCache>,
+     item_rc: Option<&crate::item_tree::ItemRc>,
+     wrap: TextWrap,
++    scale_factor: ScaleFactor,
+     window: &crate::api::Window,
+     font_context: &mut parley::FontContext,
+-    shape: &dyn Fn(&mut parley::FontContext) -> Vec<TextParagraph>,
++    text: Pin<&dyn crate::item_rendering::RenderString>,
+ ) -> CachedParagraphsGuard<'a> {
+     let Some((cache, item_rc)) = cache.zip(item_rc) else {
+         return CachedParagraphsGuard {
+-            paragraphs: Some(shape(font_context)),
++            paragraphs: Some(shape_paragraphs(text, item_rc, wrap, scale_factor, font_context)),
+             line_breaking: None,
+             container: None,
+         };
+@@ -241,7 +243,7 @@
+     let stale = cache
+         .inner
+         .with_entry(item_rc, |entry| {
+-            (entry.wrap != wrap || entry.paragraphs.is_none()).then_some(())
++            (entry.wrap != wrap || entry.paragraphs.borrow().is_none()).then_some(())
+         })
+         .is_some();
+     if stale {
+@@ -257,15 +259,33 @@
+         #[cfg(feature = "testing")]
+         cache.cache_miss_count.set(cache.cache_miss_count.get() + 1);
+         cache.entry_count_estimate.set(cache.entry_count_estimate.get() + 1);
++        let builder = shaping_builder(text, Some(item_rc), wrap, scale_factor);
++        let value = text.text();
++        let link_color = text.link_color();
++        let (input, paragraphs) = match value {
++            PlainOrStyledText::Plain(source) if item_rc.downcast::<crate::items::TextInput>().is_some() => {
++                let previous = cache.inner.with_entry(item_rc, |entry| {
++                    let (old_text, old_builder) = entry.input.as_ref()?;
++                    if old_builder != &builder {
++                        return None;
++                    }
++                    Some((old_text.clone(), entry.paragraphs.borrow_mut().take()?))
++                });
++                let paragraphs = shaping::edit_paragraphs(&source, &builder, font_context, previous);
++                (Some((source, builder)), paragraphs)
++            }
++            other => (None, create_text_paragraphs(&builder, font_context, other, link_color)),
++        };
+         CachedParagraphs {
+             wrap,
+-            paragraphs: Some(shape(font_context)),
++            input,
++            paragraphs: RefCell::new(Some(paragraphs)),
+             line_breaking: None,
+             last_used: 0, // stamped right below, for both a hit and this miss
+         }
+     });
+     entry.last_used = cache.generation.get();
+-    let paragraphs = entry.paragraphs.take().unwrap_or_default();
++    let paragraphs = entry.paragraphs.get_mut().take().unwrap_or_default();
+     CachedParagraphsGuard {
+         paragraphs: Some(paragraphs),
+         line_breaking: None,
+--- a/textlayout/sharedparley/shaping.rs
++++ b/textlayout/sharedparley/shaping.rs
+@@ -29,6 +29,7 @@
+     pub(super) link_color: Option<Color>,
+ }
+ 
++#[derive(PartialEq)]
+ pub(super) struct LayoutWithoutLineBreaksBuilder {
+     font_request: Option<FontRequest>,
+     pub(super) text_wrap: TextWrap,
+@@ -290,7 +291,7 @@
+ 
+             let layout = layout_builder.build(font_context, text, formatting, Some(link_color));
+ 
+-            TextParagraph { range, y: PhysicalLength::default(), layout, links, code_ranges }
++            TextParagraph { range, y: PhysicalLength::default(), layout, links, code_ranges, breaking: None }
+         };
+ 
+     let mut paragraphs = Vec::with_capacity(1);
+@@ -389,7 +390,40 @@
+     create_text_paragraphs(&builder, font_context, text.text(), text.link_color())
+ }
+ 
++/// Move the shaped prefix and suffix across a text edit. Both must end at paragraph
++/// boundaries so shaping sees the complete bidi, grapheme and ligature context.
++pub(super) fn edit_paragraphs(
++    source: &str,
++    builder: &LayoutWithoutLineBreaksBuilder,
++    font_context: &mut parley::FontContext,
++    previous: Option<(crate::SharedString, Vec<TextParagraph>)>,
++) -> Vec<TextParagraph> {
++    let (old_text, mut paragraphs) = previous.unwrap_or_default();
++    let ranges: Vec<_> = paragraph_ranges(source).collect();
++    let equal = |(range, paragraph): (&Range<usize>, &TextParagraph)| {
++        source[range.clone()] == old_text[paragraph.range.clone()]
++    };
++    let prefix = ranges.iter().zip(&paragraphs).take_while(|pair| equal(*pair)).count();
++    let suffix = ranges[prefix..].iter().rev().zip(paragraphs[prefix..].iter().rev())
++        .take_while(|pair| equal(*pair)).count();
++    let changed = ranges[prefix..ranges.len() - suffix].iter().map(|range| TextParagraph {
++        layout: builder.build(font_context, &source[range.clone()], None, None),
++        range: range.clone(),
++        y: PhysicalLength::default(),
++        links: Vec::new(),
++        code_ranges: Vec::new(),
++        breaking: None,
++    });
++    paragraphs.splice(prefix..paragraphs.len() - suffix, changed);
++    // CRLF to LF can shift even the byte ranges of an otherwise equal prefix.
++    for (paragraph, range) in paragraphs.iter_mut().zip(ranges) {
++        paragraph.range = range;
++    }
++    paragraphs
++}
++
+ pub(super) struct TextParagraph {
++    pub(super) breaking: Option<(Option<PhysicalLength>, parley::Alignment)>,
+     pub(super) range: Range<usize>,
+     pub(super) y: PhysicalLength,
+     pub(super) layout: parley::Layout<Brush>,
+--- a/textlayout/sharedparley/layout.rs
++++ b/textlayout/sharedparley/layout.rs
+@@ -171,8 +171,12 @@
+ 
+     let mut para_y = 0.0;
+     for para in paragraphs.iter_mut() {
+-        para.layout.break_all_lines(max_physical_width.map(|width| width.get()));
+-        para.layout.align(inputs.alignment, parley::AlignmentOptions::default());
++        let breaking = (max_physical_width, inputs.alignment);
++        if para.breaking != Some(breaking) {
++            para.layout.break_all_lines(max_physical_width.map(|width| width.get()));
++            para.layout.align(inputs.alignment, parley::AlignmentOptions::default());
++            para.breaking = Some(breaking);
++        }
+ 
+         para.y = PhysicalLength::new(para_y);
+         para_y += para.layout.height();

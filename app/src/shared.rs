@@ -445,7 +445,12 @@ pub(crate) fn project_block(
             .clamp(1, 6) as i32,
         label: label.into(),
         rows: model(rows),
-        runs: if block.editable_text && matches!(kind, "paragraph" | "heading") {
+        runs: if block.editable_text && kind == "code_block" {
+            crate::text_editors::source_runs(
+                block.raw["attrs"]["language"].as_str().unwrap_or_default(),
+                &block.text,
+            )
+        } else if block.editable_text && matches!(kind, "paragraph" | "heading") {
             inline_runs(&block.raw)
         } else {
             Default::default()

@@ -6,7 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+arx-codemirror-languages = { path = "../vendor/codemirror-languages" }
 arx-core.workspace = true
-pulldown-cmark = { version = "0.13.6", default-features = false }
+arx-lezer = { path = "lezer" }
+html-escape = "0.2"
 serde_json.workspace = true
 unicode-segmentation = "1.13.3"

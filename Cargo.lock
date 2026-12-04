@@ -264,6 +264,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "arx-codemirror-languages"
+version = "0.1.5"
+dependencies = [
+ "arx-lezer",
+ "futures-util",
+ "regex",
+ "regress",
+ "serde_json",
+ "unicode-normalization",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "arx-collaboration"
 version = "0.1.0"
 dependencies = [
@@ -361,8 +374,10 @@ dependencies = [
 name = "arx-editor"
 version = "0.1.0"
 dependencies = [
+ "arx-codemirror-languages",
  "arx-core",
- "pulldown-cmark",
+ "arx-lezer",
+ "html-escape",
  "serde_json",
  "unicode-segmentation",
 ]
@@ -386,6 +401,13 @@ version = "0.1.0"
 dependencies = [
  "arx-core",
  "serde_json",
+]
+
+[[package]]
+name = "arx-lezer"
+version = "0.1.0"
+dependencies = [
+ "regex",
 ]
 
 [[package]]
@@ -431,6 +453,7 @@ version = "0.1.0"
 dependencies = [
  "arx-collaboration",
  "arx-core",
+ "base64",
  "percent-encoding",
  "quick-xml",
  "serde",
@@ -2754,10 +2777,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "htmlparser"
-version = "0.2.1"
+name = "html-escape"
+version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48ce8546b993eaf241d69ded33b1be6d205dd9857ec879d9d18bd05d3676e144"
+checksum = "c9356095b4b41197bba32173600e1582792cda618f65d12f68e2e77d273413c5"
 
 [[package]]
 name = "http"
@@ -2888,16 +2911,11 @@ dependencies = [
 [[package]]
 name = "i-slint-common"
 version = "1.18.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68a578f3e4b681b2b9cbd326d3be19716e2fac51d00a8a5b00c0ef4ae923b5e6"
 dependencies = [
- "derive_more",
  "fontique",
- "htmlparser",
  "icu_decimal",
  "icu_locale_core",
  "icu_provider",
- "pulldown-cmark",
  "resvg",
  "skrifa",
 ]
@@ -4851,17 +4869,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pulldown-cmark"
-version = "0.13.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
-dependencies = [
- "bitflags 2.13.2",
- "memchr",
- "unicase",
-]
-
-[[package]]
 name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5120,6 +5127,15 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "regress"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32eef8b209c3c1c15dbad02c1f30f9539f00dc7253e0cbcdaae442a50a09d7c1"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "renderdoc-sys"
@@ -6295,12 +6311,6 @@ dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "unicase"
-version = "2.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-bidi"

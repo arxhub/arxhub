@@ -1,7 +1,7 @@
 [workspace]
 members = ["compose", "plugins/media", "core", "editor", "hotkeys", "app", "foundation", "collaboration", "relay", "space", "budget", "query", "siyuan", "uikit", "uikit/harness"]
 resolver = "3"
-exclude = ["deprecated"]
+exclude = ["deprecated", "vendor/codemirror-languages"]
 
 [workspace.package]
 edition = "2024"
@@ -21,3 +21,7 @@ debug = 0
 
 [profile.release]
 debug = 0
+
+# Slint 1.18 enables its Markdown parser through both std and the compiler.
+[patch.crates-io]
+i-slint-common = { path = "vendor/i-slint-common" }

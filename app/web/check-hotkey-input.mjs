@@ -39,7 +39,7 @@ try {
     await ready(page)
   }
   const input = async () => {
-    await page.mouse.click(418, 174)
+    await page.mouse.click(418, 194)
     await ready(page)
     await focused(page)
   }
@@ -107,7 +107,7 @@ try {
   })
   await press('Alt+v')
   await expect.poll(() => page.evaluate(() => typeof window.releaseClipboard)).toBe('function')
-  await page.mouse.click(418, 255)
+  await page.mouse.click(418, 278)
   await ready(page)
   await focused(page)
   await press('Control+a')
@@ -152,7 +152,7 @@ try {
   }, fixture)
   await macPage.goto(url)
   await ready(macPage)
-  await macPage.mouse.click(418, 174)
+  await macPage.mouse.click(418, 194)
   await ready(macPage)
   await focused(macPage)
   await macPage.keyboard.press('Meta+a')

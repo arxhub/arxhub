@@ -364,8 +364,8 @@ impl Session {
     }
 
     fn sync_status(&self, ui: &MainWindow) -> Result<()> {
-        let dirty = self.saved != Self::snapshot(&self.workspace)?
-            || self.documents.local.values().any(|v| v.dirty);
+        let dirty = self.documents.local.values().any(|v| v.dirty)
+            || self.saved != Self::snapshot(&self.workspace)?;
         ui.set_can_undo(
             self.workspace
                 .replica

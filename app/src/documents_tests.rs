@@ -23,12 +23,13 @@ fn both_frames_edit_markdown_and_code_blocks_in_their_own_vault() -> Result<()> 
         let panel = || ui.get_vault_panels().row_data(0).unwrap();
         assert!(controls.invoke_create_file(space.as_str().into(), "Идея.md".into()));
         let file = panel().current.id;
+        let content = || panel().text_content.row_data(0).unwrap();
         assert!(panel().visual);
         controls.invoke_set_visual(file.clone(), false);
         let source = "# Идея\r\n**текст**\r\n";
         assert!(controls.invoke_edit_file(file.clone(), "".into(), source.into()));
         controls.invoke_set_visual(file.clone(), true);
-        assert_eq!(panel().preview_rows.row_data(1).unwrap().text, "текст");
+        assert_eq!(content().preview_rows.row_data(1).unwrap().text, "текст");
         assert!(controls.invoke_edit_markdown_line(
             file.clone(),
             source.into(),
@@ -36,11 +37,11 @@ fn both_frames_edit_markdown_and_code_blocks_in_their_own_vault() -> Result<()> 
             "**новый текст**".into()
         ));
         assert!(!controls.invoke_edit_file(file.clone(), source.into(), "expired".into()));
-        assert_eq!(panel().source, "# Идея\r\n**новый текст**\r\n");
+        assert_eq!(content().source, "# Идея\r\n**новый текст**\r\n");
         ui.invoke_undo_file(file.clone());
-        assert_eq!(panel().source, source);
+        assert_eq!(content().source, source);
         controls.invoke_redo_file(file.clone());
-        let markdown = panel().source;
+        let markdown = content().source;
         assert!(controls.invoke_create_file(space.as_str().into(), "Код.arx".into()));
         let note = panel().current.id;
         let paragraph = panel().blocks.row_data(0).unwrap().id;
@@ -69,7 +70,7 @@ fn both_frames_edit_markdown_and_code_blocks_in_their_own_vault() -> Result<()> 
         );
         ui.invoke_open_file(file.clone());
         assert!(panel().visual);
-        assert_eq!(panel().source, markdown);
+        assert_eq!(content().source, markdown);
         session.borrow_mut().save()?;
         let restored = Session::open(store)?;
         let replica = &restored.documents.local[&space].replica;
@@ -555,5 +556,69 @@ fn dragging_the_last_paragraph_to_another_column_keeps_both_columns_editable() -
     assert_eq!(columns()?, vec![vec![""], vec!["", "Карта"]]);
     ui.invoke_undo_file(file.clone());
     assert_eq!(columns()?, vec![vec!["Карта"], vec![""]]);
+    Ok(())
+}
+
+#[test]
+fn syntax_roles_match_across_files_fences_and_note_blocks() -> Result<()> {
+    headless()?;
+    let temp = tempfile::tempdir()?;
+    let session = Rc::new(RefCell::new(Session::open(Store {
+        dir: temp.path().into(),
+    })?));
+    let ui = MainWindow::new()?;
+    wire(&ui, session.clone())?;
+    let vault = session.borrow_mut().create_vault(&ui, "Код")?;
+    for (ext, language, code) in [
+        ("json", "JSON", r#"{"ключ": [42, true, "🙂"]}"#),
+        ("tsx", "tsx", "const el = <i>{42}</i>;"),
+        ("py", "python", "значение = 42"),
+        ("toml", "toml", "value = 42"),
+    ] {
+        let (file, md, note) = {
+            let mut s = session.borrow_mut();
+            let r = &mut s.documents.local.get_mut(&vault).unwrap().replica;
+            let note = serde_json::json!({"version":1,"doc":{"type":"doc","content":[
+                {"type":"code_block","attrs":{"language":language},"content":[{"type":"text","text":code}]}
+            ]}});
+            (
+                r.create(&format!("sample.{ext}"), code.as_bytes())?,
+                r.create(
+                    &format!("{ext}.md"),
+                    format!("~~~{language}\r\n{code}\r\n~~~").as_bytes(),
+                )?,
+                r.create(&format!("{ext}.arx"), &serde_json::to_vec(&note)?)?,
+            )
+        };
+        let open = |id: &str| {
+            ui.invoke_open_file(format!("{vault}/{id}").into());
+            ui.get_vault_panels().row_data(0).unwrap()
+        };
+        let roles =
+            |runs: ModelRc<InlineRun>| runs.iter().map(|r| (r.text, r.syntax)).collect::<Vec<_>>();
+        let standalone = roles(open(&file).text_content.row_data(0).unwrap().source_runs);
+        assert!(
+            standalone
+                .iter()
+                .any(|(s, role)| s == "42" && *role == SyntaxRole::Number)
+        );
+        assert_eq!(
+            roles(
+                open(&md)
+                    .text_content
+                    .row_data(0)
+                    .unwrap()
+                    .preview_rows
+                    .row_data(1)
+                    .unwrap()
+                    .runs
+            ),
+            standalone
+        );
+        assert_eq!(
+            roles(open(&note).blocks.row_data(0).unwrap().runs),
+            standalone
+        );
+    }
     Ok(())
 }

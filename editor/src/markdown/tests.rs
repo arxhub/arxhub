@@ -195,3 +195,75 @@ fn commands_transform_only_selected_source_positions() {
         .unwrap();
     assert_eq!(fence, "```txt\r\nабзац\r\n```\r\nещё один\r\n\r\nследующий");
 }
+
+#[test]
+fn nested_lists_quotes_and_fences_keep_the_task_address() {
+    let source = "2. first\r\n   - [x] nested\r\n1. second\r\n\r\n> ~~~\r\n> - [ ] literal\r\n> ~~~\r\n> - [ ] task";
+    let view = Preview::new(source, Reveal::None).unwrap();
+    assert!(
+        view.text()
+            .starts_with("2. first\n   • ☑ nested\n3. second")
+    );
+    assert!(
+        view.decorations()
+            .iter()
+            .any(|d| matches!(d.kind, DecorationKind::ListItem { depth: 2, .. }))
+    );
+    let inside = source.find("literal").unwrap();
+    assert_eq!(
+        command(source, inside..inside, Command::ToggleTask),
+        Err(Error::Opaque)
+    );
+    let task = source.find("task").unwrap();
+    assert_eq!(
+        command(source, task..task, Command::ToggleTask)
+            .unwrap()
+            .apply(source)
+            .unwrap(),
+        source.replace("[ ] task", "[x] task")
+    );
+}
+
+#[test]
+fn opaque_dialect_extensions_and_reference_links_share_original_offsets() {
+    let source = "+++\r\nx = 2\r\n+++\r\n\r\n[[dest|имя]] и $x_1$  \r\n[x][ref]\r\n\r\n[ref]: <https://example.test>";
+    let p = Preview::new(source, Reveal::None).unwrap();
+    assert!(p.text().contains("имя и $x_1$\nx"));
+    for dest in ["dest", "https://example.test"] {
+        assert!(
+            p.decorations()
+                .iter()
+                .any(|d| d.kind == DecorationKind::Link(dest.into()))
+        );
+    }
+    let at = p.text().find("$x").unwrap();
+    assert_eq!(p.replace(at..at + 2, ""), Err(Error::Opaque));
+    assert_eq!(Preview::new(source, Reveal::All).unwrap().text(), source);
+}
+
+#[test]
+#[ignore = "release-mode timing of a single source edit and its formatted projection"]
+fn preview_edit_latency() {
+    use std::{hint::black_box, time::Instant};
+    let mut source =
+        "# Пример\r\n\r\nТекст **жирный**.\r\n\r\n~~~json\r\n{\"n\":2}\r\n~~~\r\n\r\n".repeat(1600);
+    source.truncate(source.floor_char_boundary(100 * 1024));
+    while source.len() < 100 * 1024 {
+        source.push(' ');
+    }
+    let offset = source.find(":2").unwrap() + 1;
+    let mut times = Vec::new();
+    for i in 0..65 {
+        let start = Instant::now();
+        source.replace_range(offset..offset + 1, if i % 2 == 0 { "3" } else { "2" });
+        black_box(Preview::new(&source, Reveal::None).unwrap());
+        if i > 0 {
+            times.push(start.elapsed());
+        }
+    }
+    times.sort();
+    println!(
+        "100 KiB, 64 edits, edit through formatted Markdown projection p95 {:?}",
+        times[60]
+    );
+}

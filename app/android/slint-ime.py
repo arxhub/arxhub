@@ -139,7 +139,8 @@ for file, before, after, count in fixes:
         raise SystemExit(f"Review the Android IME override for {file}")
     patched[file] = original.replace(before, after)
 
-digest = hashlib.sha256("\0".join(patched.values()).encode()).hexdigest()[:12]
+# The generated Cargo config contains an absolute override path.
+digest = hashlib.sha256("\0".join([str(Path.cwd()), *patched.values()]).encode()).hexdigest()[:12]
 destination = Path(f"target/android-overrides/{backend['version']}-{digest}").resolve()
 if not destination.is_dir():
     destination.parent.mkdir(parents=True, exist_ok=True)

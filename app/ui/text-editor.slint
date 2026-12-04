@@ -1,7 +1,8 @@
 import { Metrics, Theme, UiEditor, UiInlineInput, UiScroll } from "@uikit";
 import { EditorControls } from "editor-controls.slint";
+import { MarkOverlay } from "mark-overlay.slint";
 import { InlineRuns } from "inline-runs.slint";
-import { MarkdownRow, VaultPanel } from "vault-model.slint";
+import { MarkdownRow, TextContent, VaultPanel } from "vault-model.slint";
 
 component PreviewLine inherits Rectangle {
     in property <MarkdownRow> line;
@@ -68,6 +69,7 @@ component PreviewLine inherits Rectangle {
         single-line: false;
         input-inset: 4px;
         font-size: Metrics.body;
+        font-family: root.line.code-block ? Metrics.code-font : "";
         model-text: root.line.source;
         accessible-label: @tr("Исходный текст строки Markdown");
         activated => { root.activated(); }
@@ -75,11 +77,21 @@ component PreviewLine inherits Rectangle {
             if !root.edited(text, self.cursor-offset) { self.restore-model-text(); }
         }
     }
+    if source-field.has-focus && root.line.source-runs.length > 0: MarkOverlay {
+        width: parent.width; height: parent.height;
+        font-size: source-field.font-size;
+        font-family: source-field.font-family;
+        use-run-font: false;
+        marks: EditorControls.source-marks([{id:"",text:root.line.source,runs:root.line.source-runs}],
+            {x:self.absolute-position.x,y:self.absolute-position.y,width:self.width,height:self.height});
+    }
+
 }
 
 export component TextFileEditor inherits Rectangle {
     in property <VaultPanel> panel;
     in property <bool> touch;
+    private property <TextContent> content: root.panel.text-content[0];
     private property <string> current-id: root.panel.current.id;
     private property <bool> visual: root.panel.visual;
     private property <int> active-line: -1;
@@ -91,20 +103,43 @@ export component TextFileEditor inherits Rectangle {
     background: Theme.canvas;
     clip: true;
 
-    if !root.visual: VerticalLayout {
-        padding: root.touch ? 8px : 16px;
-        UiEditor {
+    if !root.visual: Rectangle {
+        clip: true;
+        private property <bool> show-preview: root.content.source-runs.length > 0 && !source.has-focus;
+        if self.show-preview: InlineRuns {
+            x: active-ink.x + source.content-x;
+            y: active-ink.y + source.content-y;
+            width: source.visible-width;
+            height: self.min-height;
+            runs: root.content.source-runs;
+            font-size: Metrics.body;
+        }
+        source := UiEditor {
+            width: parent.width;
+            height: parent.height;
+            opacity: parent.show-preview ? 0 : 1;
             accessible-label: @tr("Исходный текст");
             touch: root.touch;
-            model-text: root.panel.source;
-            font-family: "monospace";
+            model-text: root.content.source;
+            font-family: Metrics.code-font;
             vertical-stretch: 1;
             changed has-focus => { if self.has-focus { root.activated(); } }
             edited(text) => {
-                if !EditorControls.edit-file(root.panel.current.id, root.panel.source, text) {
-                    self.text = root.panel.source;
+                if !EditorControls.edit-file(root.panel.current.id, root.content.source, text) {
+                    self.text = root.content.source;
                 }
             }
+        }
+        active-ink := MarkOverlay {
+            width: source.visible-width;
+            height: source.visible-height;
+            x: (source.width - self.width) / 2;
+            y: (source.height - self.height) / 2;
+            font-size: source.font-size;
+            font-family: source.font-family;
+            marks: source.has-focus && root.content.source-runs.length > 0
+                ? EditorControls.source-marks([{id: "", text: root.content.source, runs: root.content.source-runs}],
+                    {x: self.absolute-position.x, y: self.absolute-position.y, width: self.width, height: self.height}) : {};
         }
     }
 
@@ -134,7 +169,7 @@ export component TextFileEditor inherits Rectangle {
             height: self.min-height;
             padding: root.touch ? 12px : 24px;
 
-            for row[index] in root.panel.preview-rows: PreviewLine {
+            for row[index] in root.content.preview-rows: PreviewLine {
                 line: row;
                 touch: root.touch;
                 active: root.active-line == index;
@@ -142,7 +177,7 @@ export component TextFileEditor inherits Rectangle {
                 select => { root.caret = -1; root.active-line = index; }
                 activated => { root.activated(); }
                 edited(value, cursor) => {
-                    if !EditorControls.edit-markdown-line(root.panel.current.id, root.panel.source, index, value) {
+                    if !EditorControls.edit-markdown-line(root.panel.current.id, root.content.source, index, value) {
                         return false;
                     }
                     let position = EditorControls.markdown-caret(value, cursor);

@@ -24,6 +24,8 @@ export struct WorkbookSurface {
     error: string,
 }
 export struct MarkdownRow {
+    code-block: bool,
+    source-runs: [InlineRun],
     source: string,
     text: string,
     heading: int,
@@ -33,6 +35,11 @@ export struct MarkdownCaret {
     line: int,
     offset: int,
 }
+export struct TextContent {
+    source: string,
+    preview-rows: [MarkdownRow],
+    source-runs: [InlineRun],
+}
 export struct VaultPanel {
     tabs: [FileEntry],
     current: FileEntry,
@@ -41,9 +48,8 @@ export struct VaultPanel {
     sheet: WorkbookSurface,
     can-undo: bool,
     can-redo: bool,
-    source: string,
     visual: bool,
-    preview-rows: [MarkdownRow],
+    text-content: [TextContent],
     target: string,
 }
 export struct ImportEntry { path: string, kind: string }

@@ -1,0 +1,64 @@
+import { Geometry, Metrics, Theme } from "@uikit";
+import { SyntaxInk } from "block-model.slint";
+import { ActiveMarks, MarkFragment } from "editor-controls.slint";
+
+export component MarkOverlay inherits Rectangle {
+    in property <ActiveMarks> marks;
+    in property <length> inset;
+    in property <color> paper: Theme.canvas;
+    in property <length> font-size: Metrics.body;
+    in property <string> font-family;
+    in property <int> font-weight: 400;
+    in property <bool> font-italic;
+    in property <bool> use-run-font: true;
+    in property <bool> paint-selection: true;
+    clip: true;
+    // Keep shaped labels alive when an edit replaces the model of visible ranges.
+    for index in root.marks.fragments.length: ink := Rectangle {
+        private property <MarkFragment> fragment: root.marks.fragments[index];
+        x: ink.fragment.bounds.x + root.inset;
+        y: ink.fragment.bounds.y;
+        width: ink.fragment.bounds.width;
+        height: ink.fragment.bounds.height;
+        clip: true;
+        background: ink.fragment.selected && root.paint-selection ? Theme.selected : ink.fragment.run.highlight ? Theme.highlight : root.paper;
+        measure := Text {
+            visible: false;
+            text: label.text;
+            font-family: label.font-family;
+            font-size: label.font-size;
+            font-weight: label.font-weight;
+            font-italic: label.font-italic;
+        }
+        label := Text {
+            x: 0px;
+            width: parent.width;
+            height: parent.height;
+            letter-spacing: (parent.width - measure.preferred-width) / max(1, ink.fragment.run.text.character-count);
+            text: ink.fragment.run.text + "\u{2060}";
+            font-family: root.use-run-font && ink.fragment.run.code ? Metrics.code-font : root.font-family;
+            font-size: root.font-size;
+            font-weight: ink.fragment.run.bold ? 600 : root.font-weight;
+            font-italic: ink.fragment.run.italic || root.font-italic;
+            color: (ink.fragment.selected && root.paint-selection) || ink.fragment.run.link ? Theme.selected-text : SyntaxInk.color-for(ink.fragment.run.syntax,ink.fragment.run.muted);
+            vertical-alignment: center;
+        }
+        if ink.fragment.run.underline || ink.fragment.run.link: Rectangle {
+            y: (parent.height - label.preferred-height) / 2 + label.font-metrics.ascent + Geometry.hairline;
+            height: Geometry.hairline;
+            background: label.color;
+        }
+        if ink.fragment.run.strike: Rectangle {
+            y: (parent.height - label.preferred-height) / 2 + label.font-metrics.ascent - label.font-metrics.x-height / 2;
+            height: Geometry.hairline;
+            background: label.color;
+        }
+    }
+    if root.marks.caret.width > 0px: Rectangle {
+        x: root.marks.caret.x + root.inset;
+        y: root.marks.caret.y;
+        width: root.marks.caret.width;
+        height: root.marks.caret.height;
+        background: root.marks.caret-color;
+    }
+}
