@@ -1,0 +1,148 @@
+import { KeyRouter } from "key-router.slint";
+import { Geometry, Metrics, Theme, UiScroll } from "@uikit";
+import { BlockActionEntry } from "editor-controls.slint";
+import { MobileMenuSheet, SectionButton } from "shell.slint";
+
+export global SlashPicker {
+    in-out property <string> file;
+    in-out property <string> block;
+    in-out property <string> source;
+    in-out property <length> anchor-x;
+    in-out property <length> anchor-y;
+    in-out property <[BlockActionEntry]> choices;
+    in-out property <int> active;
+    in-out property <bool> from-button;
+    private property <string> dismissed-block;
+    private property <string> dismissed-file;
+    private property <string> dismissed-source;
+    callback candidates(string) -> [BlockActionEntry];
+    pure callback valid-query(string, int) -> bool;
+    pure callback prefix-action(string, int) -> string;
+    callback apply(string, string, string, bool, string) -> bool;
+
+    public function close() {
+        self.file = "";
+        self.block = "";
+        self.choices = [];
+    }
+    public function dismiss() {
+        self.dismissed-block = self.block;
+        self.dismissed-file = self.file;
+        self.dismissed-source = self.source;
+        self.close();
+    }
+    public function update(file: string, block: string, value: string, x: length, y: length, cursor: int) {
+        if !self.valid-query(value, cursor) {
+            if self.file == file && self.block == block { self.close(); }
+            self.dismissed-file = "";
+            return;
+        }
+        if self.dismissed-file == file && self.dismissed-block == block {
+            if value.starts-with(self.dismissed-source) || self.dismissed-source.starts-with(value) {
+                self.dismissed-source = value;
+                return;
+            }
+            self.dismissed-file = "";
+        }
+        self.file = file;
+        self.block = block;
+        self.source = value;
+        self.from-button = false;
+        self.anchor-x = x;
+        self.anchor-y = y;
+        self.active = 0;
+        self.choices = self.candidates(value);
+        if self.choices.length == 0 { self.close(); }
+    }
+    public function leave(file: string, block: string) {
+        if !self.from-button && self.file == file && self.block == block { self.close(); }
+    }
+    public function open-for(file: string, block: string) {
+        self.dismissed-file = "";
+        self.file = file;
+        self.block = block;
+        self.source = "";
+        self.from-button = true;
+        self.active = 0;
+        self.choices = self.candidates("");
+    }
+    public function choose(index: int) {
+        if index < 0 || index >= self.choices.length { return; }
+        let file = self.file;
+        let block = self.block;
+        let source = self.source;
+        let button = self.from-button;
+        let id = self.choices[index].id;
+        self.close();
+        self.apply(file, block, source, button, id);
+    }
+    public function key(file: string, block: string, event: KeyEvent) -> bool {
+        if file != self.file || block != self.block || self.choices.length == 0 { return false; }
+        let id=KeyRouter.command(event);
+        if id=="slash.next" { self.active = mod(self.active + 1, self.choices.length); return true; }
+        if id=="slash.previous" { self.active = mod(self.active + self.choices.length - 1, self.choices.length); return true; }
+        if id=="slash.choose" { self.choose(self.active); return true; }
+        if id=="slash.close" { self.dismiss(); return true; }
+        if event.text == Key.LeftArrow || event.text == Key.RightArrow || event.text == Key.Home || event.text == Key.End || event.text == Key.Tab { self.dismiss(); }
+        return false;
+    }
+}
+
+component Choice inherits SectionButton {
+    in property <int> index;
+    current: index == SlashPicker.active;
+    inset: self.touch ? 16px : 12px;
+    private property <string> choice-id: SlashPicker.choices[index].id;
+    private property <int> level: choice-id == "insert-heading" ? 1 : choice-id == "insert-heading-2" ? 2 : choice-id == "insert-heading-3" ? 3 : 0;
+    label-size: level > 0 ? Metrics.document-heading(level) : self.touch ? Metrics.body : Metrics.ui;
+    label-weight: level > 0 ? 600 : 400;
+    label: SlashPicker.choices[index].label;
+    label-alignment: left;
+    activated => { SlashPicker.choose(index); }
+}
+
+export component SlashOverlay inherits Rectangle {
+    in property <bool> touch;
+    if root.touch: MobileMenuSheet {
+        dismiss => { SlashPicker.dismiss(); }
+        for choice[i] in SlashPicker.choices: Choice { index: i; touch: true; }
+    }
+    if !root.touch: Rectangle {
+        TouchArea { clicked => { SlashPicker.dismiss(); } }
+        if SlashPicker.from-button: FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => { return SlashPicker.key(SlashPicker.file, SlashPicker.block, event) ? accept : reject; }
+        }
+        picker := Rectangle {
+            width: min(224px, parent.width);
+            height: min(rows.min-height, Metrics.control * 8 + Geometry.unit * 2, parent.height);
+            x: clamp(SlashPicker.anchor-x - root.absolute-position.x, 0px, parent.width - self.width);
+            private property <length> caret-y: SlashPicker.anchor-y - root.absolute-position.y;
+            y: max(0px, self.caret-y + Metrics.control + self.height <= parent.height ? self.caret-y + Metrics.control : self.caret-y - self.height);
+            background: Theme.canvas;
+            border-color: Theme.border;
+            border-width: 1px;
+            border-radius: 4px;
+            menu := UiScroll {
+                content-width: self.visible-width;
+                content-height: rows.min-height;
+                rows := VerticalLayout {
+                    width: menu.visible-width;
+                    height: self.min-height;
+                    padding: Geometry.unit;
+                    for choice[i] in SlashPicker.choices: Choice {
+                        index: i;
+                        changed current => {
+                            if self.current {
+                                if self.y < -menu.content-y { menu.content-y = -self.y; }
+                                else if self.y + self.height > -menu.content-y + menu.visible-height {
+                                    menu.content-y = menu.visible-height - self.y - self.height;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

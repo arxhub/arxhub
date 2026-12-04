@@ -1,0 +1,181 @@
+import { Geometry, Metrics, Theme, ThemeChoice, ThemeColors, UiActionRow, UiChoiceNavigation, UiStatus } from "@uikit";
+import { SettingsNavItem, SettingsBody, SettingsSection } from "../settings-section.slint";
+
+export global AppearanceControls {
+    out property <SettingsNavItem> navigation: {
+        glyph: @image-url("../icons/palette.svg"),
+        description: @tr("Тема · {}", Theme.title(Theme.choice)),
+    };
+    in property <string> error;
+    callback select-theme(ThemeChoice);
+}
+
+component ThemeSample inherits Rectangle {
+    in property <ThemeColors> colors;
+    background: colors.canvas;
+
+    rail := Rectangle {
+        x: 0px;
+        width: parent.width / 4;
+        background: root.colors.chrome;
+        Rectangle { x: parent.width - Geometry.hairline; width: Geometry.hairline; background: root.colors.border; }
+        VerticalLayout {
+            padding: Geometry.unit;
+            padding-top: Geometry.unit * 3;
+            spacing: Geometry.unit;
+            alignment: start;
+            Rectangle {
+                height: Geometry.xs-half;
+                background: root.colors.selected;
+                border-radius: Geometry.unit / 2;
+                Rectangle {
+                    x: Geometry.unit; y: (parent.height - self.height) / 2;
+                    width: parent.width - Geometry.unit * 2; height: Geometry.unit;
+                    background: root.colors.selected-text;
+                }
+            }
+            Rectangle {
+                height: Geometry.hairline * 2; width: max(0px, rail.width - Geometry.unit * 4);
+                background: root.colors.muted;
+            }
+        }
+    }
+    Rectangle {
+        y: 0px;
+        height: Geometry.unit * 2;
+        background: root.colors.frame;
+    }
+    VerticalLayout {
+        x: rail.width;
+        width: parent.width - self.x;
+        padding-left: Geometry.unit * 2;
+        padding-right: Geometry.unit * 2;
+        spacing: Geometry.unit;
+        alignment: center;
+        Text { text: "Аа"; font-size: Metrics.heading; font-weight: 600; color: root.colors.text; }
+        Rectangle { height: Geometry.unit; background: root.colors.muted; }
+        Rectangle { height: Geometry.unit; width: (root.width - rail.width) / 2; background: root.colors.border; }
+    }
+}
+
+component ThemeSwatches inherits HorizontalLayout {
+    in property <ThemeChoice> theme;
+    pure function swatches(colors: ThemeColors) -> [color] {
+        return [colors.canvas, colors.chrome, colors.text, colors.selected, colors.selected-text];
+    }
+    private property <[color]> primary: self.swatches(Theme.colors-for(theme == ThemeChoice.system ? ThemeChoice.light : theme));
+    private property <[color]> dark: self.swatches(Theme.colors-for(ThemeChoice.dark));
+    alignment: start;
+    spacing: Geometry.unit;
+    height: Geometry.xs-half;
+    for shade[i] in root.primary: Rectangle {
+        width: Geometry.xs-half;
+        height: self.width;
+        background: shade;
+        if root.theme == ThemeChoice.system: Rectangle {
+            x: parent.width / 2;
+            width: parent.width / 2;
+            background: root.dark[i];
+        }
+        Rectangle { border-width: Geometry.hairline; border-color: Theme.border; }
+    }
+}
+
+component ThemeCards inherits UiChoiceNavigation {
+    in property <bool> touch;
+    private property <[ThemeChoice]> themes: [ThemeChoice.system, ThemeChoice.light, ThemeChoice.dark, ThemeChoice.slate];
+    private property <length> gap: Geometry.unit * 2;
+    private property <int> columns: root.width >= Geometry.xl * 12 ? 4 : root.width >= Geometry.xl * 5 ? 2 : 1;
+    private property <length> card-height: Geometry.xxl + Geometry.md + Geometry.xs-half + Geometry.unit * 4;
+    count: root.themes.length;
+    horizontal-step: 1;
+    vertical-step: root.columns == root.count ? 1 : root.columns;
+    selected: Theme.choice == ThemeChoice.light ? 1 : Theme.choice == ThemeChoice.dark ? 2 : Theme.choice == ThemeChoice.slate ? 3 : 0;
+    height: (card-height + gap) * ceil(root.count / root.columns) - gap;
+    choose(i) => { AppearanceControls.select-theme(root.themes[i]); }
+
+    for theme[i] in root.themes: UiActionRow {
+        width: (root.width - root.gap * (root.columns - 1)) / root.columns;
+        height: root.card-height;
+        x: mod(i, root.columns) * (self.width + root.gap);
+        y: floor(i / root.columns) * (self.height + root.gap);
+        current: Theme.choice == theme;
+        outlined: true;
+        label: Theme.title(theme);
+        glyph-only: true;
+        touch: root.touch;
+        keyboard-focusable: false;
+        border-width: self.current ? Geometry.focus-ring : Geometry.hairline;
+        border-color: self.current ? (root.has-focus ? Theme.focus : Theme.selected-text) : Theme.border;
+        activated => {
+            if !root.touch { root.focus(); }
+            root.choose(i);
+        }
+
+        preview := Rectangle {
+            x: Geometry.unit * 2;
+            y: Geometry.unit * 2;
+            width: parent.width - 2 * self.x;
+            height: Geometry.xxl;
+            clip: true;
+            ThemeSample { colors: Theme.colors-for(theme == ThemeChoice.system ? ThemeChoice.light : theme); }
+            if theme == ThemeChoice.system: Rectangle {
+                x: preview.width / 2;
+                width: preview.width - self.x;
+                clip: true;
+                ThemeSample { x: -parent.x; width: preview.width; colors: Theme.colors-for(ThemeChoice.dark); }
+            }
+            Rectangle { border-width: Geometry.hairline; border-color: Theme.colors-for(theme).border; }
+        }
+        swatches := ThemeSwatches {
+            x: preview.x;
+            y: preview.y + preview.height + Geometry.unit * 2;
+            width: preview.width;
+            theme: root.themes[i];
+        }
+        HorizontalLayout {
+            y: swatches.y + swatches.height;
+            height: parent.height - self.y;
+            padding-left: preview.x;
+            padding-right: preview.x;
+            spacing: Geometry.unit;
+            Text {
+                text: Theme.title(theme);
+                color: Theme.choice == theme ? Theme.selected-text : Theme.text;
+                font-size: Metrics.ui;
+                font-weight: Theme.choice == theme ? 600 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if Theme.choice == theme: Text {
+                text: "✓"; color: Theme.selected-text; font-size: Metrics.body; vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component AppearanceSection inherits SettingsSection {
+    SettingsBody {
+        touch: root.touch;
+        VerticalLayout {
+            spacing: Geometry.unit;
+            Text {
+                text: @tr("Тема");
+                color: Theme.text;
+                font-size: Metrics.body;
+                font-weight: 600;
+            }
+            ThemeCards { touch: root.touch; }
+            UiStatus {
+                text: @tr("Слева направо — фон, панель, текст, выделение и акцент.");
+                wrap: word-wrap;
+            }
+            if AppearanceControls.error != "": UiStatus {
+                text: AppearanceControls.error;
+                accessible-live-region: polite;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

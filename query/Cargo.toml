@@ -1,0 +1,22 @@
+[package]
+name = "arx-query"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+arx-core.workspace = true
+caseless = "0.2"
+gluesql = { version = "0.20", default-features = false, features = ["gluesql_memory_storage"] }
+prqlc = { version = "0.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+unicode-normalization = "0.1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# GlueSQL memory storage uses rand 0.8 via im.
+getrandom = { version = "0.2", features = ["js"] }
+
+[dev-dependencies]
+arx-budget = { path = "../budget", features = ["query"] }

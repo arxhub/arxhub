@@ -1,0 +1,105 @@
+export struct BlockField {
+    key: string,
+    label: string,
+    value: string,
+}
+
+export struct FieldRow {
+    fields: [BlockField],
+}
+
+export struct InlineRun {
+    text: string,
+    bold: bool,
+    italic: bool,
+    strike: bool,
+    underline: bool,
+    link: bool,
+    code: bool,
+    muted: bool,
+    formula: bool,
+    highlight: bool,
+    link-number: int,
+    external-url: string,
+}
+
+export struct FormatStyle {
+    bold: bool, italic: bool, underline: bool, strike: bool, code: bool, highlight: bool, link: bool,
+}
+
+export struct InlineLine { words: [InlineRun] }
+
+export struct ParagraphPart {
+    id: string,
+    text: string,
+    runs: [InlineRun],
+}
+
+export struct NoteTableParagraph {
+    id: string,
+    text: string,
+    runs: [InlineRun],
+}
+
+export struct NoteTableLink {
+    id: string,
+    label: string,
+}
+
+export struct NoteTableCell {
+    id: string,
+    column: int,
+    rowspan: int,
+    colspan: int,
+    text: string,
+    header: bool,
+    align: string,
+    paragraphs: [NoteTableParagraph],
+    links: [NoteTableLink],
+}
+
+export struct NoteTableRow {
+    cells: [NoteTableCell],
+}
+
+export struct ColumnRange { start: int, count: int, id: string, weight: float }
+export struct ColumnSize { width: float, end: float }
+
+export struct BlockRow {
+    live-kind: string,
+    live-source: string,
+    live-revision: string,
+    live-children: [ParagraphPart],
+    live-checked: bool,
+    id: string,
+    kind: string,
+    label: string,
+    rows: [FieldRow],
+    runs: [InlineRun],
+    heading-level: int,
+    indent: int,
+    quote-depth: int,
+    quote-id: string,
+    extension-view: bool,
+    collapsed: bool,
+    favorite: bool,
+    container-handle: string,
+    drag-scope: string,
+    section-depth: int,
+    column-group: string,
+    column-index: int,
+    column-id: string,
+    column-weight: float,
+    column-ranges: [ColumnRange],
+    callout: bool,
+    marker: string,
+    task: int,
+    table-columns: int,
+    table-rows: [NoteTableRow],
+    table-targets: [string],
+    table-links: [NoteTableLink],
+    paragraph-position: int,
+    paragraphs: [ParagraphPart],
+    paragraph-text: string,
+    paragraph-formatted: bool,
+}

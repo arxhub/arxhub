@@ -1,0 +1,421 @@
+import { KeyRouter } from "key-router.slint";
+import { Geometry, Metrics, Theme, UiResizeDivider, UiScroll } from "@uikit";
+import { CheckBox } from "std-widgets.slint";
+import { BlockRow, ColumnRange, ColumnSize } from "block-model.slint";
+import { BlockView } from "@demo-views";
+import { BlockActions } from "block-actions.slint";
+import { ParagraphGroup } from "paragraph.slint";
+import { EditorControls } from "editor-controls.slint";
+
+import { BlockSelectionControls } from "block-selection.slint";
+
+component SelectionSurface inherits TouchArea {
+    in property <string> file;
+    in property <bool> touch;
+    private property <bool> armed;
+    pointer-event(event) => {
+        if root.file != "" && !root.touch && event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+            root.armed = true;
+            BlockSelectionControls.drag-x = root.absolute-position.x + self.mouse-x;
+            BlockSelectionControls.drag-y = root.absolute-position.y + self.mouse-y;
+        }
+        if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+            if root.armed && event.kind == PointerEventKind.up && !BlockSelectionControls.dragging {
+                let id = BlockSelectionControls.hit(root.file,root.absolute-position.x + self.mouse-x,root.absolute-position.y + self.mouse-y);
+                if id != "" && (event.modifiers.shift || event.modifiers.control || event.modifiers.meta) {
+                    BlockSelectionControls.pick(root.file,id,event.modifiers.shift ? "extend" : "toggle");
+                } else { BlockSelectionControls.pick(root.file,"","clear"); }
+            }
+            if root.armed { BlockSelectionControls.dragging = false; }
+            root.armed = false;
+        }
+    }
+    moved => {
+        if root.armed && root.pressed && (abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) >= Geometry.unit || BlockSelectionControls.dragging) {
+            BlockSelectionControls.tip-x = root.absolute-position.x + self.mouse-x;
+            BlockSelectionControls.tip-y = root.absolute-position.y + self.mouse-y;
+            BlockSelectionControls.marquee(root.file,BlockSelectionControls.drag-x,BlockSelectionControls.drag-y,BlockSelectionControls.tip-x,BlockSelectionControls.tip-y);
+            if !BlockSelectionControls.dragging { BlockSelectionControls.focus-serial += 1; }
+            BlockSelectionControls.dragging = true;
+        }
+    }
+}
+
+component DocumentRow inherits SelectionSurface {
+    in property <BlockRow> item;
+    in property <bool> compact;
+    in property <length> gutter;
+    in property <length> gap;
+    in property <bool> quote-start;
+    in property <bool> reveal;
+    in property <length> page-y;
+    in property <string> handle-block;
+    callback activated();
+    callback edited(string, string, string);
+    callback reveal-row();
+    min-height: body.min-height + self.gap;
+    preferred-height: self.min-height;
+    clicked => { root.activated(); }
+    private property <Point> origin: { x: root.absolute-position.x + body.x, y: root.absolute-position.y + body.y };
+    private property <length> block-width: body.width;
+    private property <length> block-height: body.height;
+    function report-bounds() {
+        if root.file != "" {
+            BlockSelectionControls.bounds(root.file,root.item.id,"",root.origin.x,root.origin.y,root.item.paragraphs.length > 1 ? 0px : root.block-width,root.block-height);
+        }
+    }
+    init => { root.reveal-row(); root.report-bounds(); }
+    changed item => { root.report-bounds(); }
+    changed origin => { root.report-bounds(); }
+    changed block-width => { root.report-bounds(); }
+    changed block-height => { root.report-bounds(); }
+    changed reveal => { root.reveal-row(); }
+    changed page-y => { root.reveal-row(); }
+    if root.item.quote-depth > 0: Rectangle {
+        x: root.gutter;
+        width: parent.width - self.x;
+        y: root.quote-start ? root.gap : 0px;
+        height: parent.height - self.y;
+        background: root.item.callout ? Theme.chrome : transparent;
+        Rectangle { x: 0px; y: 0px; height: parent.height; width: Geometry.unit; background: root.item.callout ? Theme.selected-text : Theme.border; }
+    }
+    private property <string> first-block: root.item.paragraphs.length > 0 ? root.item.paragraphs[0].id : self.handle-block;
+    private property <string> last-block: root.item.paragraphs.length > 0 ? root.item.paragraphs[root.item.paragraphs.length - 1].id : self.handle-block;
+    if !root.touch && root.file != "" && root.item.kind != "document_link": landing := DropArea {
+        property <bool> after;
+        can-drop(event) => {
+            self.after = event.position.y >= self.height / 2;
+            return EditorControls.can-drop-block(event.data, root.file, root.item.drag-scope,
+                self.after ? root.last-block : root.first-block) ? DragAction.move : DragAction.none;
+        }
+        dropped(event) => {
+            return EditorControls.move-block(event.data, root.file, self.after ? root.last-block : root.first-block, self.after)
+                ? DragAction.move : DragAction.none;
+        }
+        if self.has-drag: Rectangle {
+            x: root.gutter;
+            width: parent.width - self.x;
+            y: landing.after ? parent.height - self.height : 0px;
+            height: Geometry.focus-ring;
+            background: Theme.focus;
+        }
+    }
+    body := HorizontalLayout {
+        x: root.gutter + min(root.item.quote-depth + root.item.section-depth, 4) * Geometry.xs-half;
+        y: root.gap;
+        width: parent.width - self.x;
+        height: self.min-height;
+        if root.item.indent > 1: Rectangle {
+            width: min(96px, (root.item.indent - 1) * (root.touch ? 16px : 24px));
+        }
+        if root.item.marker != "" || root.item.task != 0: prefix := Rectangle {
+            min-height: root.item.task == 0 ? 0px : root.touch ? Metrics.touch : Metrics.control;
+            width: root.item.task != 0 ? (root.touch ? Metrics.touch : Metrics.control)
+                : root.touch ? Geometry.xl-half : Geometry.xs;
+            private property <length> first-line-center: max(0px, (body.height - measured.preferred-height) / 2) + Metrics.document-body-line / 2;
+            measured := Text {
+                visible: false;
+                width: max(1px, body.width - prefix.x - prefix.width);
+                text: root.item.paragraphs.length > 0 ? root.item.paragraph-text : root.item.rows[0].fields[0].value;
+                font-size: Metrics.body;
+                line-height-factor: Metrics.document-body-line / max(1px, marker-line.font-metrics.ascent - marker-line.font-metrics.descent);
+                wrap: word-wrap;
+            }
+            marker-line := Text { visible: false; text: "M"; font-size: Metrics.body; }
+            if root.item.marker != "": Text {
+                y: prefix.first-line-center - self.preferred-height / 2;
+                height: self.preferred-height;
+                text: root.item.marker;
+                font-size: Metrics.body;
+                color: Theme.muted;
+            }
+            if root.item.task != 0: CheckBox {
+                y: prefix.first-line-center - self.height / 2;
+                width: parent.width;
+                height: root.touch ? Metrics.touch : Metrics.control;
+                accessible-label: @tr("Выполнено");
+                checked: root.item.task == 2;
+                toggled => { root.activated(); root.edited(root.item.id, "toggle-task", ""); }
+            }
+        }
+        if root.item.paragraphs.length == 0: BlockView {
+            horizontal-stretch: 1;
+            block: root.item;
+            file: root.file;
+            touch: root.touch;
+            compact: root.compact;
+            activated => { root.activated(); }
+            edited(field, value) => { root.edited(root.item.id, field, value); }
+            edited-child(id, field, value) => { root.edited(id, field, value); }
+        }
+        if root.item.paragraphs.length > 0: ParagraphGroup {
+            horizontal-stretch: 1;
+            block: root.item;
+            file: root.file;
+            touch: root.touch;
+            compact: root.compact;
+            activated => { root.activated(); }
+        }
+    }
+    if root.file != "" && root.item.paragraphs.length <= 1 && BlockSelectionControls.has(root.file,root.item.id,BlockSelectionControls.ids): Rectangle {
+        x: body.x; y: body.y; width: body.width; height: body.height;
+        background: Theme.focus.with-alpha(0.14);
+        border-radius: Geometry.unit;
+    }
+    if root.touch && BlockSelectionControls.picking && BlockSelectionControls.file == root.file: TouchArea {
+        clicked => {
+            let at = BlockSelectionControls.hit(root.file, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            BlockSelectionControls.pick(root.file, at == "" ? root.handle-block : at, "toggle");
+            root.activated();
+        }
+    }
+    if !root.touch && root.file != "" && root.item.kind != "document_link": handle := DragArea {
+        data: EditorControls.drag-block(root.file, root.item.drag-scope, root.handle-block, BlockSelectionControls.file == root.file ? BlockSelectionControls.ids : []);
+        allow-move: true;
+        width: Metrics.control;
+        height: Metrics.control;
+        x: 0px;
+        // A wrapped text input centres its lines inside the shared vertical inset.
+        private property <bool> heading: root.item.kind == "heading";
+        private property <length> first-row: root.item.kind == "spreadsheet_embed" ? Geometry.xl-half
+            : (self.heading || root.item.kind == "paragraph" || root.item.kind == "code_block") && body.height > Metrics.control
+                ? min(body.height, line.preferred-height + Geometry.unit * 2)
+            : min(body.height, Metrics.control);
+        y: root.gap + (self.first-row - self.height) / 2;
+        line := Text {
+            visible: false;
+            text: "M";
+            font-size: handle.heading ? Metrics.document-heading(root.item.heading-level) : Metrics.body;
+            font-weight: handle.heading ? 600 : 400;
+            font-family: root.item.kind == "code_block" ? "monospace" : "";
+        }
+        BlockActions {
+            file: root.file;
+            block: root.handle-block;
+            reveal-action: root.has-hover || handle.dragging;
+        }
+    }
+}
+
+export component DocumentView inherits UiScroll {
+    in property <[BlockRow]> blocks;
+    in property <bool> touch;
+    in property <bool> compact;
+    in property <string> heading;
+    in property <string> target;
+    in property <string> file;
+    in property <length> content-padding: root.touch ? 16px : 32px;
+    in property <length> heading-size: 32px;
+    private property <length> gutter: root.touch || root.file == "" ? 0px : Metrics.control;
+    private property <int> active-index: -1;
+    private property <string> active-row;
+    private property <BlockRow> selected: root.blocks[root.active-index];
+    out property <string> active-block: root.active-index >= 0 && root.active-index < root.blocks.length
+        && root.active-row == root.selected.id ? root.action-target(root.selected) : "";
+    private property <bool> show-title: root.heading != "" && !(root.blocks.length > 0
+        && root.blocks[0].kind == "heading" && root.blocks[0].heading-level == 1);
+
+    pure function action-target(row: BlockRow) -> string {
+        if row.container-handle != "" { return row.container-handle; }
+        let caret = EditorControls.active-paragraph;
+        if row.paragraphs.length > 0 && caret.file == root.file && EditorControls.paragraph-base(row.paragraphs, caret.block) >= 0 {
+            return caret.block;
+        }
+        return row.id;
+    }
+
+    pure function row-gap(i: int, item: BlockRow) -> length {
+        if i == 0 { return root.show-title ? Geometry.md-half : 0px; }
+        if item.marker != "" && root.blocks[i - 1].marker != "" && item.drag-scope == root.blocks[i - 1].drag-scope { return Geometry.unit; }
+        if root.blocks[i - 1].kind == "heading" { return item.kind == "heading" ? Geometry.unit * 2 : 0px; }
+        return item.kind == "heading" ? Geometry.xl-half : root.touch || root.compact ? Geometry.unit * 3 : Geometry.md-half;
+    }
+    pure function starts-quote(i: int, item: BlockRow) -> bool {
+        return i == 0 || root.blocks[i - 1].quote-id != item.quote-id;
+    }
+    pure function targets(item: BlockRow) -> bool {
+        return root.target != "" && (item.id == root.target || (item.paragraphs.length > 0
+            && EditorControls.paragraph-base(item.paragraphs, root.target) >= 0));
+    }
+    function scroll-to(position: length) {
+        root.content-y = max(min(0px, root.visible-height - root.content-height), 12px - position);
+    }
+    function activate(i: int, item: BlockRow) {
+        root.active-index = i;
+        root.active-row = item.id;
+        root.activated();
+    }
+
+    changed file => { root.active-index = -1; root.active-row = ""; }
+    callback activated();
+    callback edited(string, string, string);
+
+    content-width: root.visible-width;
+    content-height: document.min-height;
+
+    if !root.touch && root.file != "": SelectionSurface {
+        file: root.file;
+        width: root.visible-width;
+        height: max(root.visible-height, document.min-height);
+    }
+    private property <bool> scrolling-marquee: BlockSelectionControls.dragging && BlockSelectionControls.file == root.file;
+    private property <bool> scrolling-text: BlockSelectionControls.text-dragging && BlockSelectionControls.text-file == root.file;
+    private property <length> top: root.absolute-position.y;
+    private property <length> edge: min(Metrics.control,root.visible-height / 4);
+    private property <length> pointer-y: BlockSelectionControls.tip-y - root.top;
+    private property <length> scroll-step: root.pointer-y < root.edge ? min(root.edge,root.edge - root.pointer-y)
+        : root.pointer-y > root.visible-height - root.edge ? -min(root.edge,root.pointer-y - root.visible-height + root.edge) : 0px;
+    Timer {
+        interval: 32ms;
+        running: !root.touch && root.file != "" && (root.scrolling-marquee || root.scrolling-text) && root.scroll-step != 0px;
+        triggered => {
+            let previous = root.content-y;
+            root.content-y = clamp(root.content-y + root.scroll-step,min(0px,root.visible-height - root.content-height),0px);
+            if root.scrolling-marquee {
+                BlockSelectionControls.drag-y += root.content-y - previous;
+                BlockSelectionControls.marquee(root.file,BlockSelectionControls.drag-x,BlockSelectionControls.drag-y,
+                    BlockSelectionControls.tip-x,BlockSelectionControls.tip-y);
+            } else if root.scrolling-text {
+                let x = clamp(BlockSelectionControls.tip-x,root.absolute-position.x + Geometry.unit,root.absolute-position.x + root.visible-width - Geometry.unit);
+                let y = root.top + clamp(root.pointer-y,Geometry.unit,root.visible-height - Geometry.unit);
+                let at = BlockSelectionControls.hit(root.file,x,y);
+                if at != "" && at != BlockSelectionControls.text-anchor {
+                    BlockSelectionControls.range(root.file,BlockSelectionControls.text-anchor,at);
+                }
+            }
+        }
+    }
+    keys := FocusScope {
+        width: 0px; height: 0px;
+        private property <int> focus-serial: BlockSelectionControls.focus-serial;
+        changed focus-serial => { if BlockSelectionControls.file == root.file { keys.focus(); } }
+        key-pressed(event) => {
+            if BlockSelectionControls.file != root.file || BlockSelectionControls.ids.length == 0 {return reject;}
+            let id = KeyRouter.command(event);
+            if id == "document.undo" || id == "document.redo" || id == "document.redo-alt" {
+                return EditorControls.note-history(root.file,id!="document.undo") ? accept : reject;
+            }
+            if id.starts-with("blocks.") {
+                let action=id=="blocks.backspace" ? "delete" : KeyRouter.name(id);
+                return BlockSelectionControls.command(root.file,BlockSelectionControls.ids[BlockSelectionControls.ids.length - 1],action) ? accept : reject;
+            }
+            return reject;
+        }
+    }
+    document := VerticalLayout {
+        width: min(root.visible-width, 720px);
+        x: (root.visible-width - self.width) / 2;
+        height: self.min-height;
+        padding: root.content-padding;
+        padding-left: max(0px, root.content-padding - root.gutter);
+        spacing: 0px;
+
+        if root.show-title: HorizontalLayout {
+            padding-left: root.gutter;
+            min-height: ceil(title.preferred-height / Geometry.unit) * Geometry.unit;
+            title := Text {
+                text: root.heading;
+                font-size: root.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+
+        if root.file != "" && root.blocks.length == 0: BlockActions {
+            file: root.file;
+            touch: root.touch;
+            label: @tr("Добавить блок");
+        }
+        for leader[first] in root.blocks: band := VerticalLayout {
+            if leader.column-group == "": regular := DocumentRow {
+                item: leader;
+                file: root.file;
+                compact: root.compact;
+                touch: root.touch;
+                gutter: root.gutter;
+                gap: root.row-gap(first, leader);
+                quote-start: root.starts-quote(first, leader);
+                handle-block: root.action-target(leader);
+                reveal: root.targets(leader);
+                page-y: band.y;
+                activated => { root.activate(first, leader); }
+                edited(id, field, value) => { root.edited(id, field, value); }
+                reveal-row => { if self.reveal { root.scroll-to(self.page-y); } }
+            }
+            if leader.column-ranges.length > 0: layout := Rectangle {
+                min-height: lanes.min-height;
+                preferred-height: lanes.min-height;
+                private property <length> minimum: Geometry.xl * 2;
+                private property <int> resizing: -1;
+                private property <length> delta;
+                private property <[ColumnSize]> sizes: EditorControls.column-sizes(leader.column-ranges,
+                    max(0px, self.available - (leader.column-ranges.length - 1) * self.column-gap) / 1px, self.minimum / 1px);
+                function cancel-resize() { self.resizing = -1; self.delta = 0px; }
+                changed stacked => { self.cancel-resize(); }
+                private property <length> column-gap: Geometry.md-half;
+                private property <length> available: document.width - document.padding-left - root.content-padding;
+                private property <bool> stacked: root.touch || self.available < leader.column-ranges.length * Geometry.xl * 4;
+                lanes := FlexboxLayout {
+                    width: parent.width;
+                    height: self.min-height;
+                    flex-direction: layout.stacked ? column : row;
+                    flex-wrap: no-wrap;
+                    cross-axis-alignment: start;
+                    spacing: layout.stacked ? 0px : layout.column-gap;
+                    min-width: 0px;
+                    for lane in leader.column-ranges.length: column := VerticalLayout {
+                        private property <ColumnRange> slice: leader.column-ranges[lane];
+                        width: layout.stacked ? layout.available : layout.sizes[lane].width * 1px
+                            + (layout.resizing == lane ? layout.delta : layout.resizing >= 0 && layout.resizing + 1 == lane ? -layout.delta : 0px);
+                        alignment: start;
+                        for child in column.slice.count: nested := DocumentRow {
+                            private property <int> index: first + column.slice.start + child;
+                            item: root.blocks[self.index];
+                            file: root.file;
+                            compact: root.compact;
+                            touch: root.touch;
+                            gutter: root.gutter;
+                            gap: root.row-gap(child == 0 && !layout.stacked ? first : self.index, self.item);
+                            quote-start: root.starts-quote(self.index, self.item);
+                            handle-block: root.action-target(self.item);
+                            reveal: root.targets(self.item);
+                            page-y: band.y + column.y + self.y;
+                            activated => { root.activate(self.index, self.item); }
+                            edited(id, field, value) => { root.edited(id, field, value); }
+                            reveal-row => { if self.reveal { root.scroll-to(self.page-y); } }
+                        }
+                    }
+                }
+                for edge in layout.stacked || root.file == "" ? 0 : leader.column-ranges.length - 1: UiResizeDivider {
+                    x: layout.sizes[edge].end * 1px + (edge + 0.5) * layout.column-gap
+                        + (layout.resizing == edge ? layout.delta : 0px) - self.width / 2;
+                    height: parent.height;
+                    idle-color: transparent;
+                    cancelled => { layout.cancel-resize(); }
+                    resize-by(distance) => {
+                        layout.resizing = edge;
+                        layout.delta = clamp(layout.delta + distance,
+                            min(0px, layout.minimum - layout.sizes[edge].width * 1px),
+                            max(0px, layout.sizes[edge + 1].width * 1px - layout.minimum));
+                    }
+                    released => {
+                        if layout.resizing == edge && abs(layout.delta) >= Geometry.hairline {
+                            EditorControls.resize-columns(root.file, leader.column-group, leader.column-ranges, layout.sizes, edge, layout.delta / 1px);
+                        }
+                        layout.cancel-resize();
+                    }
+                }
+            }
+        }
+    }
+    if root.file != "" && BlockSelectionControls.dragging && BlockSelectionControls.file == root.file: Rectangle {
+        x: min(BlockSelectionControls.drag-x,BlockSelectionControls.tip-x) - document.absolute-position.x + document.x;
+        y: min(BlockSelectionControls.drag-y,BlockSelectionControls.tip-y) - document.absolute-position.y + document.y;
+        width: abs(BlockSelectionControls.drag-x - BlockSelectionControls.tip-x);
+        height: abs(BlockSelectionControls.drag-y - BlockSelectionControls.tip-y);
+        background: Theme.focus.with-alpha(0.07);
+        border-color: Theme.selected-text;
+        border-width: Geometry.hairline;
+    }
+}

@@ -1,0 +1,158 @@
+import { Metrics, Theme, UiEditor, UiInlineInput, UiScroll } from "@uikit";
+import { EditorControls } from "editor-controls.slint";
+import { InlineRuns } from "inline-runs.slint";
+import { MarkdownRow, VaultPanel } from "vault-model.slint";
+
+component PreviewLine inherits Rectangle {
+    in property <MarkdownRow> line;
+    in property <bool> touch;
+    in property <bool> active;
+    in property <int> caret: -1;
+    private property <length> size: root.line.heading == 1 ? Metrics.heading : root.line.heading > 1 ? Metrics.body : Metrics.ui;
+    callback select();
+    callback activated();
+    callback edited(string, int) -> bool;
+
+    min-width: 0px;
+    min-height: max(root.touch ? Metrics.touch : 24px, root.active ? source-field.min-height : styled.min-height);
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.line.text == "" ? @tr("Пустая строка Markdown") : root.line.text;
+    accessible-action-default => { root.select(); }
+    forward-focus: keys;
+
+    function focus-input() {
+        if root.active {
+            source-field.focus();
+            if root.caret >= 0 { source-field.set-caret(root.caret); }
+        }
+    }
+    changed active => { root.focus-input(); }
+    init => { root.focus-input(); }
+
+    styled := InlineRuns {
+        x: 4px;
+        width: max(0px, root.width - 8px);
+        height: parent.height;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        visible: !root.active;
+        runs: root.line.runs;
+        font-size: root.touch ? max(Metrics.body, root.size) : root.size;
+        heading: root.line.heading > 0;
+    }
+
+    TouchArea {
+        enabled: !root.active;
+        clicked => { root.select(); }
+    }
+    keys := FocusScope {
+        width: 0px;
+        enabled: !root.active;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.select();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: Theme.focus;
+
+    source-field := UiInlineInput {
+        width: parent.width;
+        height: parent.height;
+        visible: root.active;
+        single-line: false;
+        input-inset: 4px;
+        font-size: Metrics.body;
+        model-text: root.line.source;
+        accessible-label: @tr("Исходный текст строки Markdown");
+        activated => { root.activated(); }
+        edited(text) => {
+            if !root.edited(text, self.cursor-offset) { self.restore-model-text(); }
+        }
+    }
+}
+
+export component TextFileEditor inherits Rectangle {
+    in property <VaultPanel> panel;
+    in property <bool> touch;
+    private property <string> current-id: root.panel.current.id;
+    private property <bool> visual: root.panel.visual;
+    private property <int> active-line: -1;
+    private property <int> caret: -1;
+    callback activated();
+    changed current-id => { root.active-line = -1; root.caret = -1; }
+    changed visual => { root.active-line = -1; root.caret = -1; }
+
+    background: Theme.canvas;
+    clip: true;
+
+    if !root.visual: VerticalLayout {
+        padding: root.touch ? 8px : 16px;
+        UiEditor {
+            accessible-label: @tr("Исходный текст");
+            touch: root.touch;
+            model-text: root.panel.source;
+            font-family: "monospace";
+            vertical-stretch: 1;
+            changed has-focus => { if self.has-focus { root.activated(); } }
+            edited(text) => {
+                if !EditorControls.edit-file(root.panel.current.id, root.panel.source, text) {
+                    self.text = root.panel.source;
+                }
+            }
+        }
+    }
+
+    if root.visual: scroll := UiScroll {
+        content-width: self.visible-width;
+        content-height: lines.min-height;
+
+        blank-focus := FocusScope { width: 0px; }
+        TouchArea {
+            x: 0px;
+            y: -scroll.content-y;
+            width: scroll.visible-width;
+            height: scroll.visible-height;
+            clicked => {
+                if root.active-line >= 0 {
+                    blank-focus.focus();
+                    root.active-line = -1;
+                    root.caret = -1;
+                }
+            }
+        }
+
+        lines := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: self.min-height;
+            padding: root.touch ? 12px : 24px;
+
+            for row[index] in root.panel.preview-rows: PreviewLine {
+                line: row;
+                touch: root.touch;
+                active: root.active-line == index;
+                caret: root.caret;
+                select => { root.caret = -1; root.active-line = index; }
+                activated => { root.activated(); }
+                edited(value, cursor) => {
+                    if !EditorControls.edit-markdown-line(root.panel.current.id, root.panel.source, index, value) {
+                        return false;
+                    }
+                    let position = EditorControls.markdown-caret(value, cursor);
+                    if position.line > 0 {
+                        root.caret = position.offset;
+                        root.active-line = index + position.line;
+                    }
+                    return true;
+                }
+            }
+        }
+    }
+}

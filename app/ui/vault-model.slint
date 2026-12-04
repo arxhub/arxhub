@@ -1,0 +1,49 @@
+import { BlockRow, FieldRow, InlineRun } from "block-model.slint";
+
+export enum FileView { note, workbook, unavailable, markdown, text }
+export struct FileEntry { id: string, label: string, title: string, path: string, vault-name: string, view: FileView }
+export struct PanelGroup { tabs: [FileEntry], current: FileEntry }
+
+export struct VaultChoice { id: string, label: string, shared: bool, writable: bool, ready: bool, delivery: string }
+export struct VaultTreeRow {
+    id: string,
+    label: string,
+    depth: int,
+    folder: bool,
+    expanded: bool,
+    view: FileView,
+    vault: string,
+    root-node: bool,
+}
+export struct WorkbookSurface {
+    rows: [FieldRow],
+    columns: [string],
+    label: string,
+    range: string,
+    size: string,
+    error: string,
+}
+export struct MarkdownRow {
+    source: string,
+    text: string,
+    heading: int,
+    runs: [InlineRun],
+}
+export struct MarkdownCaret {
+    line: int,
+    offset: int,
+}
+export struct VaultPanel {
+    tabs: [FileEntry],
+    current: FileEntry,
+    blocks: [BlockRow],
+    properties: BlockRow,
+    sheet: WorkbookSurface,
+    can-undo: bool,
+    can-redo: bool,
+    source: string,
+    visual: bool,
+    preview-rows: [MarkdownRow],
+    target: string,
+}
+export struct ImportEntry { path: string, kind: string }

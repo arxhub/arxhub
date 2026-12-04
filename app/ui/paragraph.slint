@@ -1,0 +1,485 @@
+import { KeyRouter } from "key-router.slint";
+import { TableControls } from "table-controls.slint";
+import { BlockClipboard } from "block-clipboard.slint";
+import { NoteNavigator } from "note-navigation.slint";
+import { BlockSelectionControls } from "block-selection.slint";
+import { Geometry, Metrics, Theme, UiButton, UiCard, UiField, UiEditor, UiInlineInput, UiActionRow } from "@uikit";
+import { BlockRow, FormatStyle, ParagraphPart } from "block-model.slint";
+import { InlineRuns } from "inline-runs.slint";
+import { ActiveMarks, EditorControls, ParagraphCaret, LinkTarget } from "editor-controls.slint";
+import { FormatControls } from "format-bar.slint";
+import { SlashPicker } from "slash-picker.slint";
+
+export component NoteInput inherits UiInlineInput {
+    in property <string> file;
+    in property <string> live-file;
+    in property <string> live-block;
+    in property <string> block-id;
+    in property <string> table-owner;
+    in property <bool> code;
+    in property <bool> grouped;
+    in property <bool> slash: !root.code;
+    in property <[ParagraphPart]> parts;
+    out property <ParagraphCaret> active: root.location(root.cursor-offset);
+    out property <bool> backwards;
+    private property <string> last-active;
+
+    in property <color> paper: Theme.canvas;
+    private property <ActiveMarks> marks: root.has-focus && !root.code
+        ? EditorControls.active-marks(root.parts) : {};
+    private property <FormatStyle> whole-style: EditorControls.selection-style(root.parts, 0, 2147483647);
+    private property <FormatStyle> selected-style: root.selected-text ? EditorControls.selection-style(root.parts, root.anchor-offset, root.cursor-offset) : {};
+    private property <bool> block-selection: BlockSelectionControls.file == root.file && BlockSelectionControls.ids.length > 0;
+    private property <string> context-file: root.live-file != "" ? root.live-file : root.file;
+    private property <bool> cells-selected: TableControls.file == root.context-file && TableControls.anchor.id != TableControls.tip.id;
+    paint-text-selection: !root.block-selection && !root.cells-selected;
+    clipboard-action(action) => {
+        if root.block-selection { return BlockSelectionControls.command(root.file,root.last-active,action); }
+        if root.cells-selected && action == "copy" { return BlockClipboard.run(root.context-file,root.last-active,"copy-cells"); }
+        return false;
+    }
+    private property <bool> selected-text: !root.cells-selected && !root.block-selection && root.has-focus && root.file != "" && !root.code && root.cursor-offset != root.anchor-offset;
+    private property <Point> selection-point: {x: root.absolute-position.x + root.caret-point.x, y: root.absolute-position.y + root.caret-point.y};
+    function publish-selection() {
+        if root.selected-text {
+            FormatControls.selection = {file:root.file,block:root.block-id,x:root.selection-point.x,y:root.selection-point.y,style:root.selected-style};
+        } else if FormatControls.selection.file == root.file && FormatControls.selection.block == root.block-id {
+            FormatControls.selection = {file:"",block:""};
+        }
+    }
+    changed selected-text => { root.publish-selection(); }
+    changed selected-style => { if root.selected-text { root.publish-selection(); } }
+    changed selection-point => { if root.selected-text { root.publish-selection(); } }
+    private property <int> format-serial: FormatControls.serial;
+    changed format-serial => {
+        if root.selected-text && FormatControls.selection.file == root.file && FormatControls.selection.block == root.block-id {
+            root.format(FormatControls.action);
+        }
+    }
+    function sync-active() {
+        if root.last-active != root.active.block {
+            SlashPicker.leave(root.file, root.last-active);
+            root.last-active = root.active.block;
+        }
+        if root.has-focus && root.file != "" && root.last-active != "" {
+            BlockClipboard.editing-file=root.file; BlockClipboard.editing-block=root.last-active;
+            EditorControls.active-paragraph = {file: root.file, block: root.last-active};
+        }
+    }
+
+    public function update-slash(value: ParagraphCaret) {
+        if root.file != "" && root.slash && value.block != "" {
+            SlashPicker.update(root.file, value.block, value.value,
+                root.absolute-position.x + root.caret-point.x,
+                root.absolute-position.y + root.caret-point.y, value.offset);
+        }
+    }
+
+    changed active => { root.sync-active(); }
+    changed cursor-offset => {
+        if root.anchor-offset != root.cursor-offset { root.backwards = root.anchor-offset > root.cursor-offset; }
+    }
+    changed has-focus => {
+        if root.has-focus {
+            if TableControls.file != "" && (TableControls.file != root.context-file || TableControls.tip.table != root.table-owner) {
+                TableControls.file = "";
+                TableControls.extending = false;
+            }
+            root.sync-active();
+        }
+        else {
+            if BlockClipboard.editing-file == root.file && BlockClipboard.editing-block == root.last-active { BlockClipboard.editing-file=""; BlockClipboard.editing-block=""; }
+            SlashPicker.leave(root.file, root.last-active);
+        }
+    }
+
+    function location(offset: int) -> ParagraphCaret {
+        if root.grouped { return EditorControls.paragraph-caret(root.parts, offset); }
+        return {block: root.block-id, value: root.model-text, offset: offset, base: 0};
+    }
+
+    function base(block: string) -> int {
+        if root.grouped { return EditorControls.paragraph-base(root.parts, block); }
+        return block == root.block-id ? 0 : -1;
+    }
+
+    private property <ParagraphCaret> mark-start;
+    private property <ParagraphCaret> mark-end;
+    private property <string> link-value;
+    private property <[LinkTarget]> link-targets;
+    function format(action: string) -> bool {
+        root.mark-start = root.location(root.anchor-offset);
+        root.mark-end = root.location(root.cursor-offset);
+        if root.anchor-offset == root.cursor-offset { return false; }
+        if action == "link" {
+            root.link-value = root.mark-start.block == root.mark-end.block ? EditorControls.current-link(root.file, root.mark-start.block, root.mark-start.offset, root.mark-end.offset) : "";
+            root.link-targets = EditorControls.link-targets(root.file,root.link-value);
+            link-popup.show();
+            return true;
+        }
+        return root.apply-mark(action);
+    }
+    function apply-mark(action: string) -> bool {
+        if root.mark-start.block != root.mark-end.block {
+            return EditorControls.paragraph-range-key(root.file, root.parts, root.mark-start.base + root.mark-start.offset, root.mark-end.base + root.mark-end.offset, action);
+        }
+        return EditorControls.block-key(root.file, root.mark-end.block, action, root.mark-end.value, root.mark-start.offset, root.mark-end.offset);
+    }
+    selection-actions: root.paint-text-selection && !root.code && root.file != "" && root.anchor-offset != root.cursor-offset
+        ? [@tr("Полужирный"), @tr("Курсив"), @tr("Подчеркнуть"), @tr("Зачеркнуть"), @tr("Код"), @tr("Выделить цветом"), @tr("Ссылка…"), @tr("Формула LaTeX")] : [];
+    selection-action(index) => { root.format(["strong", "em", "underline", "strike", "code", "highlight", "link", "inline_math"][index]); }
+    link-popup := PopupWindow {
+        x: max(0px, min(root.caret-point.x, root.width - self.width));
+        y: root.caret-point.y + Metrics.control;
+        width: min(Geometry.xxxxl * 4, root.width);
+        height: link-form.min-height;
+        Rectangle { background: Theme.canvas; border-width: Geometry.hairline; border-color: Theme.border; }
+        close-policy: close-on-click-outside;
+        link-form := VerticalLayout {
+            padding: Geometry.unit * 3;
+            spacing: Geometry.unit * 2;
+            Text { text: @tr("Ссылка"); color: Theme.text; font-size: Metrics.ui; }
+            url := UiField {
+                model-text: root.link-value;
+                placeholder-text: @tr("Адрес, файл или файл#блок");
+                edited(value) => { root.link-targets = EditorControls.link-targets(root.file,value); }
+                accepted(value) => {
+                    let href = value != "" && root.link-targets.length > 0 ? root.link-targets[0].href : value;
+                    if root.apply-mark("link:" + href) { link-popup.close(); }
+                }
+            }
+            for target in root.link-targets: UiActionRow {
+                label: target.label;
+                glyph: @image-url("icons/file-text.svg");
+                selectable: false;
+                activated => { if root.apply-mark("link:" + target.href) { link-popup.close(); } }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: Geometry.unit;
+                UiButton { text: @tr("Отмена"); clicked => { link-popup.close(); } }
+                UiButton { text: @tr("Применить"); clicked => { if root.apply-mark("link:" + url.text) { link-popup.close(); } } }
+            }
+        }
+        forward-focus: url;
+    }
+
+    show-focus-ring: root.paint-text-selection && (SlashPicker.file == "" || SlashPicker.file != root.file || SlashPicker.block != root.active.block);
+    single-line: false;
+    in property <bool> body-leading;
+    line-height-factor: root.body-leading ? Metrics.document-body-line / max(1px, natural.font-metrics.ascent - natural.font-metrics.descent) : 1;
+    natural := Text {
+        visible: false;
+        text: "M";
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        font-italic: root.font-italic;
+    }
+    handle-keys: root.file != "" || root.live-file != "";
+    in property <bool> strong;
+    font-weight: root.strong || root.whole-style.bold ? 600 : 400;
+    font-italic: root.whole-style.italic;
+    font-family: root.code || root.whole-style.code ? "monospace" : "";
+    text-color: root.whole-style.link ? Theme.selected-text : Theme.text;
+    for fragment in root.marks.fragments: Rectangle {
+        x: fragment.bounds.x + root.input-inset;
+        y: fragment.bounds.y;
+        width: fragment.bounds.width;
+        height: fragment.bounds.height;
+        clip: true;
+        background: fragment.selected && root.paint-text-selection ? Theme.selected : fragment.run.highlight ? Theme.highlight : root.paper;
+        measure := Text {
+            visible: false;
+            text: label.text;
+            font-family: label.font-family;
+            font-size: label.font-size;
+            font-weight: label.font-weight;
+            font-italic: label.font-italic;
+        }
+        label := Text {
+            x: 0px;
+            width: parent.width;
+            height: parent.height;
+            letter-spacing: (parent.width - measure.preferred-width) / max(1, fragment.run.text.character-count);
+            text: fragment.run.text + "\u{2060}";
+            font-family: fragment.run.code ? "monospace" : root.font-family;
+            font-size: root.font-size;
+            font-weight: fragment.run.bold ? 600 : root.font-weight;
+            font-italic: fragment.run.italic || root.font-italic;
+            color: (fragment.selected && root.paint-text-selection) || fragment.run.link ? Theme.selected-text : fragment.run.muted ? Theme.muted : Theme.text;
+            vertical-alignment: center;
+        }
+        if fragment.run.underline || fragment.run.link: Rectangle {
+            y: (parent.height - label.preferred-height) / 2 + label.font-metrics.ascent + Geometry.hairline;
+            height: Geometry.hairline;
+            background: label.color;
+        }
+        if fragment.run.strike: Rectangle {
+            y: (parent.height - label.preferred-height) / 2 + label.font-metrics.ascent - label.font-metrics.x-height / 2;
+            height: Geometry.hairline;
+            background: label.color;
+        }
+    }
+    if root.marks.caret.width > 0px: Rectangle {
+        x: root.marks.caret.x + root.input-inset;
+        y: root.marks.caret.y;
+        width: root.marks.caret.width;
+        height: root.marks.caret.height;
+        background: root.marks.caret-color;
+    }
+    // Measure the paragraph lines at the same width, font and vertical alignment as the native input.
+    // These are also the hit rectangles for inactive groups and for the document margin gesture.
+    if root.file != "": guides := VerticalLayout {
+        width: root.width - 2 * root.input-inset;
+        x: root.input-inset;
+        height: self.min-height;
+        y: (root.height - self.height) / 2;
+        spacing: 0px;
+        for part in root.parts: stripe := Rectangle {
+            min-height: line-measure.preferred-height;
+            preferred-height: self.min-height;
+            background: root.parts.length > 1 && BlockSelectionControls.has(root.file,part.id,BlockSelectionControls.ids) ? Theme.focus.with-alpha(0.12) : transparent;
+            private property <{file:string,id:string,x:length,y:length,w:length,h:length}> bounds:
+                {file:root.file,id:part.id,x:self.absolute-position.x,y:self.absolute-position.y,w:self.width,h:self.height};
+            function report() {BlockSelectionControls.bounds(root.file,part.id,root.block-id,self.absolute-position.x,self.absolute-position.y,self.width,self.height);}
+            init => {self.report();}
+            changed bounds => {self.report();}
+            line-measure := Text {
+                visible: false;
+                width: parent.width;
+                text: part.text == "" ? " " : part.text;
+                font-size:root.font-size;
+                font-weight:root.font-weight;
+                font-family:root.font-family;
+                font-italic:root.font-italic;
+                line-height-factor: root.line-height-factor;
+                wrap:word-wrap;
+            }
+        }
+    }
+    private property <int> focus-base: root.base(EditorControls.block-focus.block);
+    private property <int> range-anchor: root.base(EditorControls.range-focus.anchor-block);
+    private property <int> range-cursor: root.base(EditorControls.range-focus.cursor-block);
+    private property <bool> receive-focus: root.file != "" && EditorControls.block-focus.file == root.file && root.focus-base >= 0;
+    private property <bool> receive-range: root.file != "" && EditorControls.range-focus.file == root.file
+        && root.range-anchor >= 0 && root.range-cursor >= 0;
+
+    private property <int> focus-serial: EditorControls.focus-serial;
+    function restore-focus() {
+        if root.focus-serial == EditorControls.handled-focus { return; }
+        if root.receive-range {
+            EditorControls.handled-focus = root.focus-serial;
+            if !root.has-focus { root.focus(); }
+            root.set-selection(root.range-anchor + EditorControls.range-focus.anchor, root.range-cursor + EditorControls.range-focus.cursor);
+        } else if root.receive-focus {
+            EditorControls.handled-focus = root.focus-serial;
+            if !root.has-focus { root.focus(); }
+            root.set-selection(root.focus-base + EditorControls.block-focus.anchor, root.focus-base + EditorControls.block-focus.cursor);
+        }
+    }
+    init => { root.restore-focus(); }
+    changed focus-serial => { root.restore-focus(); }
+
+    key-pressed(event, value, anchor, cursor) => {
+        let id = KeyRouter.command(event);
+        let redo = id == "text.redo" || id == "text.redo-alt" || id == "document.redo" || id == "document.redo-alt";
+        if root.live-file != "" && (redo || id == "text.undo" || id == "document.undo") {
+            EditorControls.live-history(root.live-file, root.live-block, redo); return accept;
+        }
+        if root.file == "" { return reject; }
+        let head = root.location(cursor);
+        let start = root.location(anchor);
+        root.backwards = anchor > cursor;
+        if head.block == "" { return reject; }
+        if (id == "document.next" || id == "document.previous") && NoteNavigator.repeat-find(root.file,head.block,id=="document.previous") { return accept; }
+        if id == "document.find" {
+            NoteNavigator.open(root.file,"find",head.block);
+            NoteNavigator.return-range = {file:root.file,anchor-block:start.block,anchor:start.offset,cursor-block:head.block,cursor:head.offset};
+            return accept;
+        }
+        if root.slash && SlashPicker.key(root.file, head.block, event) { return accept; }
+        if id.starts-with("cells.") && BlockClipboard.run(root.file,head.block,KeyRouter.name(id)+"-cells") { return accept; }
+        if id.starts-with("blocks.") && BlockSelectionControls.command(root.file,head.block,id == "blocks.backspace" ? "delete" : KeyRouter.name(id)) { return accept; }
+        if id == "text.paste" && BlockClipboard.run(root.file,head.block,"paste-rich") { return accept; }
+        if id == "document.undo" || redo {
+            return EditorControls.note-history(root.file,redo) ? accept : reject;
+        }
+        let action = id.starts-with("prose.") ? KeyRouter.name(id) : "";
+        if !root.code && anchor != cursor && (action == "strong" || action == "em" || action == "underline" || action == "code" || action == "link" || action == "strike" || action == "highlight" || action == "inline_math") && root.format(action) {return accept;}
+        if head.block != start.block {
+            let edit = action == "delete" || action == "backspace" ? "delete" : action == "enter" ? "enter" : "";
+            return edit != "" && EditorControls.paragraph-range-key(root.file,root.parts,anchor,cursor,edit) ? accept : reject;
+        }
+        let mod = event.modifiers.control || event.modifiers.meta || event.modifiers.alt;
+        let current = root.grouped ? head.value : value;
+        if root.slash && !mod && !event.modifiers.shift && event.text == " " && anchor == cursor {
+            let prefix = SlashPicker.prefix-action(current, head.offset);
+            if prefix != "" && SlashPicker.apply(root.file, head.block, current, false, prefix) { return accept; }
+        }
+        let group-start = !root.grouped || head.block == root.parts[0].id;
+        let group-end = !root.grouped || head.block == root.parts[root.parts.length - 1].id;
+        let edit = action == "after" || action == "outdent" || action == "indent" || action == "enter" ? action
+            : !root.code && anchor == cursor && group-start && action == "left" ? "previous-text"
+            : !root.code && anchor == cursor && group-end && action == "right" ? "next-text"
+            : action == "backspace" && anchor == cursor && cursor == 0 ? "merge"
+            : action == "delete" && anchor == cursor && !root.grouped ? "merge-forward" : "";
+        if edit != "" && EditorControls.block-key(root.file,head.block,edit,current,start.offset,head.offset) { return accept; }
+        return reject;
+    }
+}
+
+export component ParagraphView inherits VerticalLayout {
+    in property <string> table-owner;
+    in property <BlockRow> block;
+    in property <string> file;
+    in property <string> live-file;
+    in property <string> live-block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+    in property <TextHorizontalAlignment> text-alignment;
+    in property <bool> strong;
+    private property <string> field-label: root.block.rows[0].fields[0].label;
+    private property <bool> heading: root.block.kind == "heading";
+    private property <bool> code: root.block.kind == "code_block";
+    private property <length> font-size: root.heading ? Metrics.document-heading(root.block.heading-level) : Metrics.body;
+
+    if root.compact || root.file != "": Rectangle {
+        private property <length> inset: root.code ? Geometry.unit * 2 : root.compact || root.touch ? 0px : Geometry.unit * 2;
+        min-height: max(editor.min-height + 2 * self.inset, root.compact ? 0px : root.code ? Metrics.touch + 32px : Metrics.touch,
+            passive.visible ? passive.min-height + 2 * self.inset : 0px);
+        preferred-height: self.min-height;
+        if root.code: Rectangle { background: Theme.chrome; border-radius: Geometry.unit; }
+
+        editor := NoteInput {
+            x: parent.inset;
+            y: parent.inset;
+            width: max(0px, parent.width - 2 * self.x);
+            height: max(0px, parent.height - 2 * self.y);
+            opacity: passive.visible ? 0 : 1;
+            accessible-label: root.field-label;
+            file: root.file;
+            block-id: root.block.id;
+            live-file: root.live-file;
+            live-block: root.live-block;
+            table-owner: root.table-owner;
+            code: root.code;
+            body-leading: !root.heading && !root.code && root.table-owner == "";
+            text-row-height: !root.touch && root.block.marker != "" ? Metrics.document-body-line : 0px;
+            slash: root.block.kind == "paragraph";
+            input-inset: 0px;
+            font-size: root.font-size;
+            strong: root.heading || root.strong;
+            paper: root.block.callout || root.strong ? Theme.chrome : Theme.canvas;
+            parts: [{id:root.block.id, text:self.model-text, runs:root.block.runs}];
+            horizontal-alignment: root.text-alignment;
+            model-text: root.block.rows[0].fields[0].value;
+            activated => { root.activated(); }
+            edited(text) => {
+                root.edited(root.block.rows[0].fields[0].key, text);
+                self.update-slash({block: root.block.id, value: text, offset: self.cursor-offset, base: 0});
+            }
+        }
+        passive := InlineRuns {
+            x: parent.inset;
+            height: self.min-height;
+            y: (parent.height - max(editor.text-height, self.height)) / 2;
+            width: max(0px, parent.width - 2 * self.x);
+            line-height-factor: editor.line-height-factor;
+            file: root.file;
+            block-id: root.block.id;
+            runs: root.block.runs;
+            visible: root.block.runs.length > 0 && !editor.has-focus;
+            font-size: root.font-size;
+            heading: root.heading;
+        }
+    }
+
+    if !root.compact && root.file == "": Rectangle {
+        min-height: max(legacy-editor.min-height, legacy-passive.visible ? legacy-passive.min-height + 16px : 0px);
+        preferred-height: self.min-height;
+
+        legacy-passive := InlineRuns {
+            x: 8px;
+            y: 8px;
+            width: max(0px, parent.width - 2 * self.x);
+            runs: root.block.runs;
+            visible: root.block.runs.length > 0 && !legacy-editor.has-focus;
+            font-size: root.font-size;
+            heading: root.heading;
+        }
+
+        legacy-editor := UiEditor {
+            width: parent.width;
+            height: parent.height;
+            opacity: legacy-passive.visible ? 0 : 1;
+            accessible-label: root.field-label;
+            font-family: root.code ? "monospace" : "";
+            font-size: root.font-size;
+            touch: root.touch;
+            model-text: root.block.rows[0].fields[0].value;
+            edited(text) => { root.edited(root.block.rows[0].fields[0].key, text); }
+        }
+    }
+}
+
+export component ParagraphGroup inherits HorizontalLayout {
+    in property <BlockRow> block;
+    in property <string> file;
+    in property <bool> compact;
+    in property <bool> touch;
+    callback activated();
+
+    Rectangle {
+        private property <length> inset: root.compact || root.touch ? 0px : 8px;
+        min-height: max(editor.min-height + 2 * self.inset, root.compact ? 0px : Metrics.touch,
+            root.block.paragraph-formatted ? passive.min-height + 2 * self.inset : 0px);
+        preferred-height: self.min-height;
+        horizontal-stretch: 1;
+
+        editor := NoteInput {
+            x: parent.inset;
+            y: parent.inset;
+            width: max(0px, parent.width - 2 * self.x);
+            height: max(0px, parent.height - 2 * self.y);
+            opacity: passive.visible ? 0 : 1;
+            accessible-label: @tr("Абзацы заметки");
+            file: root.file;
+            grouped: true;
+            body-leading: true;
+            text-row-height: !root.touch && root.block.marker != "" ? Metrics.document-body-line : 0px;
+            paper: root.block.callout ? Theme.chrome : Theme.canvas;
+            block-id: root.block.id;
+            parts: root.block.paragraphs;
+            input-inset: 0px;
+            font-size: Metrics.body;
+            model-text: root.block.paragraph-text;
+            activated => { root.activated(); }
+            edited(value) => {
+                let result = EditorControls.edit-paragraphs(root.file, root.block.paragraphs, value, self.cursor-offset, self.backwards);
+                if result.block == "" { self.restore-model-text(); }
+                else { self.update-slash(result); }
+            }
+        }
+        passive := VerticalLayout {
+            x: parent.inset;
+            y: (parent.height - max(editor.text-height, self.height)) / 2;
+            width: parent.width - 2 * self.x;
+            height: self.min-height;
+            visible: root.block.paragraph-formatted && !editor.has-focus;
+            for part in root.block.paragraphs: VerticalLayout {
+                if part.runs.length > 0: InlineRuns { line-height-factor: editor.line-height-factor; runs: part.runs; file: root.file; block-id: part.id; }
+                if part.runs.length == 0: Text {
+                    line-height-factor: editor.line-height-factor;
+                    text: part.text == "" ? " " : part.text;
+                    font-size: Metrics.body;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}

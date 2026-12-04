@@ -1,0 +1,203 @@
+import { Metrics, Theme, UiButton, UiScroll, UiStatus } from "@uikit";
+import { FileView, VaultPanel, VaultTreeRow } from "vault-model.slint";
+import { SectionButton } from "shell.slint";
+import { VaultTree } from "vault-tree.slint";
+import { LocalDocument } from "local-document.slint";
+import { WorkbookView } from "workbook.slint";
+import { TextFileEditor } from "text-editor.slint";
+import { EditorControls } from "editor-controls.slint";
+
+component MobileTitle inherits HorizontalLayout {
+    in property <string> title;
+    callback up();
+    height: Metrics.app-bar;
+    padding-left: 8px;
+    padding-right: 16px;
+    spacing: 8px;
+    SectionButton {
+        width: Metrics.touch;
+        touch: true;
+        glyph-only: true;
+        glyph-size: 24px;
+        label: @tr("К дереву документов");
+        glyph: @image-url("icons/arrow-left.svg");
+        selectable: false;
+        activated => { root.up(); }
+    }
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: Metrics.heading;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component MobileDocuments inherits Rectangle {
+    in property <[VaultTreeRow]> rows;
+    in property <[VaultPanel]> panels;
+    in property <int> focused-group;
+    in property <bool> show-tree;
+    in-out property <bool> show-tabs;
+    in-out property <bool> show-properties;
+    in property <string> status;
+    in property <bool> dirty;
+    private property <VaultPanel> active: root.panels[min(max(0, root.focused-group), max(0, root.panels.length - 1))];
+    callback tree();
+    callback select-file(string);
+    callback close-tab(string);
+    callback toggle-folder(string);
+    callback show-actions(string);
+    callback edit-note(string, string, string, string);
+    callback edit-cell(string, string, string);
+    callback undo-file(string);
+    callback save();
+
+    VaultTree {
+        visible: root.show-tree && !root.show-tabs;
+        rows: root.rows;
+        touch: true;
+        current-file: root.panels.length > 0 ? root.active.current.id : "";
+        has-open-files: root.panels.length > 0;
+        open-file(id) => { root.select-file(id); }
+        toggle-folder(id) => { root.toggle-folder(id); }
+        show-actions(id) => { root.show-actions(id); }
+        show-open-files => { root.show-tabs = true; }
+    }
+
+    if root.show-tabs: VerticalLayout {
+        Rectangle {
+            height: Metrics.app-bar;
+            background: Theme.chrome;
+            MobileTitle { title: @tr("Открытые файлы"); up => { root.show-tabs = false; } }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        list := UiScroll {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: views.min-height;
+            views := VerticalLayout {
+                width: list.visible-width;
+                height: self.min-height;
+                for panel in root.panels: VerticalLayout {
+                    for entry in panel.tabs: HorizontalLayout {
+                        SectionButton {
+                            label: entry.label;
+                            touch: true;
+                            label-alignment: left;
+                            current: root.active.current.id == entry.id;
+                            activated => { root.show-tabs = false; root.select-file(entry.id); }
+                        }
+                        SectionButton {
+                            width: Metrics.touch;
+                            touch: true;
+                            glyph-only: true;
+                            glyph-size: 24px;
+                            label: @tr("Закрыть {}", entry.label);
+                            glyph: @image-url("icons/x.svg");
+                            selectable: false;
+                            activated => { root.close-tab(entry.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.panels.length > 0 && root.active.current.view == FileView.note: LocalDocument {
+        visible: !root.show-tree && !root.show-tabs;
+        show-up: true;
+        target: root.active.target;
+        file: root.active.current.id;
+        can-redo: root.active.can-redo;
+        document-title: root.active.current.title;
+        status: root.status;
+        dirty: root.dirty;
+        can-undo: root.active.can-undo;
+        blocks: root.active.blocks;
+        properties: root.active.properties;
+        show-properties <=> root.show-properties;
+        up => { root.tree(); }
+        undo => { root.undo-file(root.active.current.id); }
+        save => { root.save(); }
+        edited(id, field, value) => { root.edit-note(root.active.current.id, id, field, value); }
+    }
+
+    if root.panels.length > 0 && root.active.current.view != FileView.note: VerticalLayout {
+        visible: !root.show-tree && !root.show-tabs;
+        Rectangle {
+            height: Metrics.app-bar;
+            background: Theme.chrome;
+            HorizontalLayout {
+                MobileTitle { horizontal-stretch: 1; title: root.active.current.title; up => { root.tree(); } }
+                if root.active.current.view == FileView.markdown: SectionButton {
+                    width: Metrics.touch;
+                    touch: true;
+                    glyph-only: true;
+                    glyph: @image-url("icons/ellipsis.svg");
+                    label: @tr("Режим Markdown");
+                    selectable: false;
+                    activated => {
+                        EditorControls.phone-menu = {
+                            file: root.active.current.id, block: "", markdown: true,
+                            current: root.active.visual ? "visual" : "source",
+                            actions: [{id: "source", label: @tr("Исходник")}, {id: "visual", label: @tr("Визуально")}]
+                        };
+                    }
+                }
+            }
+        }
+        if root.active.current.view == FileView.markdown || root.active.current.view == FileView.text: TextFileEditor {
+            panel: root.active;
+            touch: true;
+        }
+        if root.active.current.view == FileView.workbook: WorkbookView {
+            touch: true;
+            rows: root.active.sheet.rows;
+            columns: root.active.sheet.columns;
+            sheet-label: root.active.sheet.label;
+            sheet-size: root.active.sheet.size;
+            sheet-range: root.active.sheet.range;
+            sheet-error: root.active.sheet.error;
+            edit-cell(key, value) => { root.edit-cell(root.active.current.id, key, value); }
+        }
+        if root.active.current.view == FileView.unavailable: UiStatus {
+            text: @tr("Представление файла недоступно");
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-stretch: 1;
+        }
+        if root.active.current.view != FileView.unavailable: Rectangle {
+            background: Theme.chrome;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                UiStatus { text: root.status; overflow: elide; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    UiButton {
+                        text: @tr("Отменить");
+                        touch: true;
+                        horizontal-stretch: 1;
+                        enabled: root.active.can-undo;
+                        clicked => { root.undo-file(root.active.current.id); }
+                    }
+                    if root.active.can-redo: UiButton {
+                        text: @tr("Повторить");
+                        touch: true;
+                        clicked => { EditorControls.redo-file(root.active.current.id); }
+                    }
+                    UiButton {
+                        text: @tr("Сохранить");
+                        touch: true;
+                        horizontal-stretch: 1;
+                        primary: true;
+                        enabled: root.dirty;
+                        clicked => { root.save(); }
+                    }
+                }
+            }
+        }
+    }
+}

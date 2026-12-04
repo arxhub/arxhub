@@ -1,0 +1,148 @@
+import { Geometry, Metrics, Theme } from "theme.slint";
+import { UiStatus } from "controls.slint";
+
+// A square glyph stays on the row's centre line even in a taller horizontal layout.
+export component UiRowIcon inherits Rectangle {
+    in property <length> size: Geometry.xs-half;
+    in property <image> source;
+    in property <brush> colorize: Theme.text;
+    width: root.size;
+    vertical-stretch: 1;
+    accessible-role: none;
+    Image {
+        width: root.size;
+        height: root.size;
+        y: (root.height - self.height) / 2;
+        source: root.source;
+        colorize: root.colorize;
+        accessible-role: none;
+    }
+}
+
+export component UiActionRow inherits Rectangle {
+    in property <string> label;
+    in property <string> description;
+    in property <string> a11y-label: root.label;
+    in property <image> glyph;
+    in property <bool> disclosure;
+    in property <length> glyph-size: root.touch ? Geometry.xl-half : Geometry.xs-half;
+    in property <bool> glyph-only;
+    in property <bool> stacked-glyph;
+    in property <bool> keyboard-focusable: true;
+    out property <bool> has-keyboard-focus: keys.has-focus;
+    in property <int> label-weight: 400;
+    in property <length> inset: root.touch ? Geometry.unit : (Geometry.unit * 3);
+    in property <bool> tooltip;
+    in property <bool> enabled: true;
+    in property <bool> selectable: true;
+    in property <bool> outlined;
+    in property <TextHorizontalAlignment> label-alignment: root.touch ? center : left;
+    in property <length> label-size: root.touch ? Metrics.meta : Metrics.ui;
+    in property <bool> current;
+    in property <bool> quiet-current;
+    in property <bool> raised;
+    in property <bool> touch;
+    in property <bool> reveal-action: true;
+    out property <bool> hover: root.enabled && !root.touch && pointer.has-hover;
+    in property <length> glyph-gap: root.description == "" ? Geometry.unit
+        : root.touch ? Geometry.xs-half : Geometry.unit * 2;
+    out property <KeyboardModifiers> click-modifiers;
+    callback activated();
+
+    min-width: root.touch ? Metrics.touch : 0px;
+    preferred-width: 0px;
+    min-height: root.touch ? Metrics.touch : Metrics.control;
+    preferred-height: self.min-height;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    border-radius: Geometry.unit;
+    border-width: keys.has-focus ? Geometry.focus-ring : root.outlined ? Geometry.hairline : 0px;
+    border-color: keys.has-focus ? Theme.focus : Theme.border;
+    opacity: root.touch || root.reveal-action || root.hover || keys.has-focus ? 1 : 0;
+    background: root.raised ? Theme.border
+        : root.current && !root.quiet-current ? (pointer.pressed ? Theme.selected-pressed : root.hover ? Theme.selected-hover : Theme.selected)
+        : pointer.pressed ? Theme.border : root.hover ? Theme.hover
+        : root.current || root.outlined ? Theme.canvas : transparent;
+    accessible-role: button;
+    accessible-label: root.description == "" ? root.a11y-label : root.a11y-label + ". " + root.description;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.selectable;
+    accessible-checked: root.current || root.raised;
+    accessible-action-default => { if root.enabled { root.click-modifiers = {}; root.activated(); } }
+    forward-focus: keys;
+
+    if root.glyph.width > 0 && !root.stacked-glyph: UiRowIcon {
+        x: root.glyph-only ? (root.width - self.width) / 2 : root.inset;
+        size: root.glyph-size;
+        source: root.glyph;
+        colorize: !root.enabled ? Theme.disabled : root.current && !root.quiet-current ? Theme.selected-text : Theme.text;
+    }
+
+    if !root.glyph-only: VerticalLayout {
+        x: root.inset + (root.glyph.width > 0 && !root.stacked-glyph ? root.glyph-size + root.glyph-gap : 0px);
+        width: max(0px, parent.width - self.x - root.inset - (root.disclosure ? root.glyph-size + Geometry.unit * 2 : 0px));
+        alignment: center;
+        spacing: Geometry.unit;
+        if root.stacked-glyph: HorizontalLayout {
+            alignment: center;
+            Image {
+                width: root.glyph-size;
+                height: root.glyph-size;
+                source: root.glyph;
+                colorize: root.current ? Theme.selected-text : Theme.text;
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: root.label-size;
+            font-weight: root.label-weight;
+            color: !root.enabled ? Theme.disabled : root.current && !root.quiet-current ? Theme.selected-text : Theme.text;
+            horizontal-alignment: root.label-alignment;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.description != "": UiStatus { text: root.description; overflow: elide; accessible-role: none; }
+    }
+    if root.disclosure: UiRowIcon {
+        x: root.width - root.inset - self.width;
+        size: root.glyph-size;
+        source: @image-url("icons/chevron-right.svg");
+        colorize: root.enabled ? Theme.muted : Theme.disabled;
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        pointer-event(event) => { if event.kind == PointerEventKind.down { root.click-modifiers = event.modifiers; } }
+        clicked => { root.activated(); }
+    }
+    keys := FocusScope {
+        width: 0px;
+        enabled: root.enabled && root.keyboard-focusable;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.click-modifiers = event.modifiers;
+                root.activated();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if root.tooltip: Tooltip {
+        Rectangle {
+            background: Theme.chrome;
+            border-color: Theme.border;
+            border-width: Geometry.hairline;
+            border-radius: Geometry.unit;
+            width: min(280px, caption.preferred-width + Geometry.xs-half);
+            height: Metrics.control;
+            caption := Text {
+                x: (Geometry.unit * 2);
+                width: parent.width - Geometry.xs-half;
+                text: root.a11y-label;
+                color: Theme.text;
+                font-size: Metrics.ui;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

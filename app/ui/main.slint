@@ -1,0 +1,620 @@
+import { Geometry, Metrics, Theme, ThemeChoice, UiStatus } from "@uikit";
+import { PluginControls } from "plugins/document-settings.slint";
+import { BlockRow, FieldRow, BlockField, InlineRun } from "block-model.slint";
+import { LocalDocument } from "local-document.slint";
+import { DesktopTitleBar, DesktopFileDetails, DesktopWorkspace } from "desktop-workspace.slint";
+import { MobileDocuments } from "mobile-documents.slint";
+import { VaultDialogs } from "vault-dialogs.slint";
+import { FileEntry, FileView, PanelGroup, ImportEntry, VaultChoice, VaultPanel, VaultTreeRow, WorkbookSurface, MarkdownRow } from "vault-model.slint";
+import { EditorControls } from "editor-controls.slint";
+import { FormatControls, FormatBar } from "format-bar.slint";
+import { NoteNavigator, NavigationOverlay } from "note-navigation.slint";
+import { SlashPicker, SlashOverlay } from "slash-picker.slint";
+import { DataControls } from "plugins/data-settings.slint";
+import { SettingsPanel } from "settings.slint";
+import { SettingsControls, SettingsEntry } from "settings-section.slint";
+import { SharedView } from "shared.slint";
+import { AttachmentRow } from "attachments.slint";
+import { BackScope, SectionView, ShellFrame, ShellNavigation, ShellSection, MobileMenuSheet, SectionButton } from "shell.slint";
+
+import { KeyRouter } from "key-router.slint";
+export { KeyRouter }
+export { MediaControls } from "media-controls.slint";
+export { TableControls, CellTarget, TableBand } from "table-controls.slint";
+export { BlockClipboard } from "block-clipboard.slint";
+export * from "@settings-ui/settings-controls.slint";
+export { HotkeyEntry } from "plugins/hotkey-settings.slint";
+export { BlockSelectionControls } from "block-selection.slint";
+export { EditorControls, BlockActionEntry, LinkTarget, DocHit } from "editor-controls.slint";
+export { NoteNavigator, SlashPicker }
+export { AttachmentRow, BlockRow, FieldRow, BlockField, Theme, ThemeChoice, SectionView, ShellSection, FileEntry, FileView, PanelGroup }
+export { ImportEntry, VaultChoice, VaultPanel, VaultTreeRow, WorkbookSurface }
+export { MarkdownRow, InlineRun }
+export { InlineLine, NoteTableCell, NoteTableLink, NoteTableParagraph, NoteTableRow } from "block-model.slint";
+export { MarkdownCaret } from "vault-model.slint";
+export { DesktopNavigation } from "shell.slint";
+export { SettingsControls, SettingsEntry }
+
+export component MainWindow inherits Window {
+    in property <[BlockRow]> blocks;
+    in property <string> document-title;
+    in property <string> routine-status;
+    in property <string> activity;
+    in property <string> save-error;
+    private property <string> footer-message: self.save-error != "" ? self.save-error : self.activity;
+    private property <string> status: self.footer-message != "" ? self.footer-message : self.routine-status;
+    in property <bool> mobile;
+    in property <bool> can-undo;
+    in property <bool> dirty;
+    private property <bool> sheets-enabled: PluginControls.sheets-enabled;
+    in property <[SettingsEntry]> settings-sections;
+    in-out property <string> settings-selected;
+    in property <bool> shared-available <=> DataControls.can-connect;
+    in property <bool> shared-connected;
+    in property <bool> shared-sync-active;
+    in property <bool> shared-cache-optional;
+    in property <bool> shared-can-undo;
+    in property <string> shared-heading;
+    in property <string> shared-status;
+    in property <[BlockRow]> shared-blocks;
+    in property <[string]> shared-changes;
+    in property <[AttachmentRow]> attachments;
+    in property <bool> attachment-busy;
+    in property <int> attachment-local;
+    in property <string> attachment-status;
+    callback download(string);
+    callback edit-block(string, string, string);
+    callback undo();
+    callback save();
+    callback shared-connect(string, bool);
+    callback begin-shared-connection();
+    callback shared-edit(string, string, string);
+    callback shared-poll();
+    callback shared-undo();
+    callback shared-refresh();
+    private property <bool> shared-open;
+    in property <[ShellSection]> shell-sections;
+    in property <[ShellSection]> shell-primary;
+    in property <[ShellSection]> shell-overflow;
+    in property <string> active-section;
+    in property <SectionView> active-view;
+    in property <bool> overflow-selected;
+    callback select-section(string);
+    callback shell-back() -> bool;
+    in property <[FileEntry]> files;
+    in property <[PanelGroup]> groups;
+    in property <int> focused-group;
+    in property <[FieldRow]> sheet-rows;
+    in property <[string]> sheet-columns;
+    in property <string> sheet-label;
+    in property <string> sheet-range;
+    in property <string> sheet-size;
+    in property <string> sheet-error;
+    in property <bool> workbook-can-undo;
+    callback open-file(string);
+    callback close-tab(string);
+    callback split-right();
+    callback edit-cell(string, string);
+    callback undo-file(string);
+    in property <bool> vault-browser-enabled;
+    in property <[VaultChoice]> vaults <=> DataControls.vaults;
+    in property <string> active-vault;
+    in property <[VaultTreeRow]> vault-tree;
+    in property <[VaultPanel]> vault-panels;
+    callback select-vault(string);
+    callback expand-vault(string);
+    callback toggle-folder(string);
+    callback create-vault(string);
+    callback edit-vault-block(string, string, string, string);
+    callback edit-vault-cell(string, string, string);
+    callback back-document-link() -> bool;
+    in property <bool> import-open;
+    in property <bool> import-busy;
+    in property <bool> import-complete;
+    in property <string> import-name;
+    in property <string> import-status;
+    in property <[ImportEntry]> import-files;
+    in property <string> import-destination;
+    callback begin-import(string);
+    callback choose-archive();
+    callback commit-import(string, string);
+    callback cancel-import();
+
+    private property <bool> desktop-documents: !root.mobile && root.active-section != "" && !(root.shared-open && root.shared-available);
+    private property <bool> tree-collapsed;
+    private property <bool> inspecting;
+    private property <FileEntry> desktop-file: root.focused-group < 0 ? {}
+        : root.vault-browser-enabled ? (root.focused-group < root.vault-panels.length ? root.vault-panels[root.focused-group].current : {})
+        : (root.focused-group < root.groups.length ? root.groups[root.focused-group].current : {});
+    private property <bool> mobile-tree: true;
+    private property <bool> mobile-tabs;
+    private property <bool> connecting-vault;
+    private property <string> vault-dialog;
+    private property <bool> mobile-properties;
+    private property <bool> editor-menu-open: EditorControls.phone-menu.file != "";
+    private property <string> vault-dialog-context;
+    private property <VaultChoice> context-vault;
+    private property <bool> vault-overlay-open: root.import-open || root.vault-dialog != "";
+    private property <int> vault-dialog-back;
+    private property <int> vault-keyboard-dismiss;
+
+    // Older Android versions include the system navigation inset in the keyboard estimate.
+    private property <length> keyboard-bottom: root.mobile
+        && root.virtual-keyboard-position.y > root.safe-area-insets.top
+        && root.virtual-keyboard-size.height > root.safe-area-insets.bottom
+        ? root.virtual-keyboard-size.height : 0px;
+    private property <bool> keyboard-open: root.keyboard-bottom > 0px;
+    out property <bool> hotkey-modal: root.showing-settings || root.vault-overlay-open || root.shared-open || root.mobile-properties || root.editor-menu-open || root.mobile-tabs || root.settings-more;
+    out property <bool> document-input-active: root.active-view == SectionView.documents && !root.vault-overlay-open && !root.shared-open && !root.mobile-properties
+        && !(root.mobile && root.mobile-tree) && SlashPicker.file == "" && NoteNavigator.file == "";
+    private property <bool> show-format: root.document-input-active && FormatControls.selection.file != ""
+        && FormatControls.selection.file == root.vault-panels[root.focused-group].current.id;
+    private property <bool> dock-format: root.mobile && root.keyboard-open && root.show-format;
+    private property <bool> showing-settings: root.active-section != "" && root.active-view == SectionView.settings;
+    private property <int> settings-keyboard-dismiss;
+    private property <string> settings-detail;
+    private property <string> settings-vault;
+    private property <bool> settings-more;
+    private property <ShellNavigation> navigation: {
+        sections: root.shell-sections,
+        primary: root.shell-primary,
+        overflow: root.shell-overflow,
+        active: root.active-section,
+        overflow-selected: root.overflow-selected,
+    };
+
+    title: "ArxHub";
+    min-width: 296px;
+    min-height: 320px;
+    preferred-width: root.mobile ? 390px : 1060px;
+    preferred-height: root.mobile ? 780px : 740px;
+    background: root.desktop-documents ? Theme.frame : Theme.canvas;
+    forward-focus: document-keys;
+    public function open-settings-documents(action: string, id: string) {
+        root.select-section("documents");
+        root.shared-open = false;
+        root.reveal-tree();
+        if id != "" {
+            root.select-vault(id);
+            if action == "open" { root.expand-vault(id); }
+        }
+        if action == "create" { root.vault-dialog = "create"; }
+        if action == "connect" {
+            root.begin-shared-connection();
+            root.connecting-vault = true;
+            root.shared-open = true;
+        }
+    }
+    changed sheets-enabled => { root.shared-refresh(); }
+
+    public function reveal-tree() {
+        root.tree-collapsed = false;
+        root.mobile-properties = false;
+        root.mobile-tree = true;
+        root.mobile-tabs = false;
+    }
+
+    function show-vault-actions(id: string) {
+        root.vault-dialog-context = id;
+        root.context-vault = EditorControls.vault-choice(id);
+        if id != "" { root.select-vault(id); }
+        root.vault-dialog = "actions";
+    }
+
+    callback copy-href(string);
+    copy-href(value) => { clipboard.text = value; clipboard.select-all(); clipboard.copy(); }
+    clipboard := TextInput { visible: false; read-only: true; width: 0px; height: 0px; }
+    public function back() -> bool {
+        if NoteNavigator.file != "" { NoteNavigator.dismiss(); return true; }
+        if SlashPicker.file != "" { SlashPicker.dismiss(); return true; }
+        if root.editor-menu-open { EditorControls.dismiss-menu(); return true; }
+        if root.keyboard-open {
+            if root.vault-overlay-open { root.vault-keyboard-dismiss += 1; }
+            else if root.showing-settings { root.settings-keyboard-dismiss += 1; }
+            else { document-keys.focus(); }
+            return true;
+        }
+        if root.vault-overlay-open {
+            root.vault-dialog-back += 1;
+            return true;
+        }
+        if root.showing-settings {
+            if root.settings-more {
+                root.settings-more = false;
+                return true;
+            }
+            if root.settings-vault != "" { root.settings-vault = ""; return true; }
+            if root.settings-detail != "" && (root.mobile || root.settings-selected != "data") {
+                root.settings-detail = "";
+                return true;
+            }
+            if root.mobile && root.settings-selected != "" {
+                root.settings-selected = "";
+                return true;
+            }
+        } else {
+            if document-frame.dismiss-more() { return true; }
+            if root.shared-open && root.active-section != "" && root.shared-available {
+                shared-panel.back();
+                return true;
+            }
+            if root.desktop-documents && root.inspecting { root.inspecting = false; return true; }
+            if root.vault-browser-enabled && root.active-view == SectionView.documents {
+                if root.mobile-properties { root.mobile-properties = false; return true; }
+                if root.mobile-tabs { root.mobile-tabs = false; return true; }
+                if root.back-document-link() { return true; }
+                if root.mobile && !root.mobile-tree { root.reveal-tree(); return true; }
+            }
+        }
+        return root.shell-back();
+    }
+
+    changed settings-selected => { root.settings-detail = ""; root.settings-vault = ""; }
+
+    // Opening Settings as a child popup preserves the exact selection in the mounted editor.
+    // The popup draws the same frame so the section registry remains interactive during that route.
+    changed showing-settings => {
+        if root.showing-settings { settings-popup.show(); }
+        else {
+            settings-popup.close();
+            SettingsControls.editing = false;
+            root.settings-detail = "";
+            root.settings-more = false;
+            root.settings-vault = "";
+            if root.mobile { root.settings-selected = ""; }
+        }
+    }
+
+    changed vault-overlay-open => {
+        if root.vault-overlay-open { vault-popup.show(); }
+        else { vault-popup.close(); }
+    }
+
+    changed editor-menu-open => {
+        if root.editor-menu-open { editor-menu.show(); } else { editor-menu.close(); }
+    }
+
+    Timer {
+        interval: 700ms;
+        running: root.shared-sync-active;
+        triggered => { root.shared-poll(); }
+    }
+
+    if root.mobile && root.safe-area-insets.top > 0px: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.safe-area-insets.top;
+        background: Theme.system-bar;
+    }
+
+    document-keys := BackScope {
+        x: root.mobile ? root.safe-area-insets.left : 0px;
+        y: root.mobile ? root.safe-area-insets.top : 0px;
+        width: root.width - self.x - (root.mobile ? root.safe-area-insets.right : 0px);
+        height: root.height - self.y - (root.mobile ? max(root.safe-area-insets.bottom, root.keyboard-bottom) : 0px)
+            - (root.dock-format ? FormatControls.touch-height : 0px);
+        shortcut(event) => {
+            let id=KeyRouter.command(event);
+            if id=="document.next" || id=="document.previous" { return NoteNavigator.repeat-find(root.desktop-file.id,"",id=="document.previous"); }
+            if id=="document.find" { NoteNavigator.open(root.desktop-file.id,"find",""); return true; }
+            if id=="app.back" || id=="dialog.close" {return root.back();}
+            return false;
+        }
+        back => { return root.back(); }
+
+        if root.desktop-documents: DesktopTitleBar {
+            y: 0px;
+            file: root.desktop-file;
+            tree-collapsed: root.tree-collapsed;
+            toggle-tree => { root.tree-collapsed = !root.tree-collapsed; }
+            dirty: root.dirty;
+            save => {
+                document-keys.focus();
+                root.save();
+            }
+        }
+        activity-line := UiStatus {
+            visible: root.desktop-documents && self.text != "";
+            text: root.footer-message;
+            x: Metrics.strip;
+            width: parent.width - 2 * self.x;
+            height: self.text == "" ? Geometry.unit * 2 : max(Geometry.xxs, self.preferred-height + Geometry.unit * 2);
+            y: parent.height - self.height;
+            wrap: word-wrap;
+            horizontal-alignment: right;
+        }
+        document-frame := ShellFrame {
+            framed: root.desktop-documents;
+            details-width: self.framed && root.inspecting && root.desktop-file.id != ""
+                ? min(Geometry.xs * 7, max(0px, self.navigation-available - Metrics.strip - Geometry.hairline)) : 0px;
+            background: self.framed ? Theme.frame : transparent;
+            y: root.desktop-documents ? Metrics.strip : 0px;
+            height: parent.height - self.y - (root.desktop-documents ? activity-line.height : 0px);
+            mobile: root.mobile;
+            keyboard-open: root.keyboard-open;
+            navigation: root.navigation;
+            select(id) => { root.select-section(id); }
+
+            if root.mobile && !root.vault-browser-enabled: LocalDocument {
+                visible: root.active-section != "" && !(root.shared-open && root.shared-available);
+                blocks: root.blocks;
+                document-title: root.document-title;
+                status: root.status;
+                can-undo: root.can-undo;
+                dirty: root.dirty;
+                shared-available: root.shared-available;
+                edited(id, field, value) => { root.edit-block(id, field, value); }
+                undo => { root.undo(); }
+                save => { root.save(); }
+                shared => { root.shared-open = true; }
+            }
+
+            if root.mobile && root.vault-browser-enabled: MobileDocuments {
+                x: 0px;
+                y: 0px;
+                width: document-frame.stage-width;
+                height: document-frame.stage-height;
+                visible: root.active-section != "" && !(root.shared-open && root.shared-available);
+                rows: root.vault-tree;
+                panels: root.vault-panels;
+                focused-group: root.focused-group;
+                show-tree: root.mobile-tree;
+                show-tabs <=> root.mobile-tabs;
+                show-properties <=> root.mobile-properties;
+                status: root.status;
+                dirty: root.dirty;
+                tree => { root.reveal-tree(); }
+                select-file(id) => {
+                    root.open-file(id);
+                    root.mobile-tree = false;
+                }
+                close-tab(id) => { root.close-tab(id); }
+                toggle-folder(id) => { root.toggle-folder(id); }
+                show-actions(id) => { root.show-vault-actions(id); }
+                edit-note(file, id, key, value) => { root.edit-vault-block(file, id, key, value); }
+                edit-cell(file, key, value) => { root.edit-vault-cell(file, key, value); }
+                undo-file(id) => { root.undo-file(id); }
+                save => { root.save(); }
+            }
+
+            if !root.mobile: DesktopWorkspace {
+                x: 0px;
+                y: 0px;
+                width: document-frame.stage-width;
+                height: document-frame.stage-height;
+                visible: root.active-section != "" && !(root.shared-open && root.shared-available);
+                vault-browser-enabled: root.vault-browser-enabled;
+                vault-tree: root.vault-tree;
+                vault-panels: root.vault-panels;
+                files: root.files;
+                groups: root.groups;
+                focused-group: root.focused-group;
+                blocks: root.blocks;
+                sheet-rows: root.sheet-rows;
+                sheet-columns: root.sheet-columns;
+                sheet-label: root.sheet-label;
+                sheet-range: root.sheet-range;
+                sheet-size: root.sheet-size;
+                sheet-error: root.sheet-error;
+                tree-collapsed: root.tree-collapsed;
+                navigation-available: document-frame.navigation-available;
+                split-right => { root.split-right(); }
+                shared-available: root.shared-available;
+                can-undo: root.can-undo;
+                workbook-can-undo: root.workbook-can-undo;
+                open-file(id) => { root.open-file(id); }
+                toggle-folder(id) => { root.toggle-folder(id); }
+                vault-actions(id) => { root.show-vault-actions(id); }
+                edit-vault-block(file, id, key, value) => { root.edit-vault-block(file, id, key, value); }
+                edit-vault-cell(file, key, value) => { root.edit-vault-cell(file, key, value); }
+                close-tab(id) => { root.close-tab(id); }
+                edit-note(id, field, value) => { root.edit-block(id, field, value); }
+                edit-cell(key, value) => { root.edit-cell(key, value); }
+                undo-file(id) => { root.undo-file(id); }
+                shared => { root.shared-open = true; }
+            }
+
+            shared-panel := SharedView {
+                visible: root.active-section != "" && root.shared-open && root.shared-available;
+                touch: root.mobile;
+                connected: root.shared-connected && !root.connecting-vault;
+                sheets-enabled: root.sheets-enabled;
+                cache-optional: root.shared-cache-optional;
+                can-undo: root.shared-can-undo;
+                heading: root.shared-heading;
+                status: root.shared-status;
+                blocks: root.shared-blocks;
+                changes: root.shared-changes;
+                attachments: root.attachments;
+                attachment-busy: root.attachment-busy;
+                attachment-local: root.attachment-local;
+                attachment-status: root.attachment-status;
+                close => { root.shared-open = false; root.connecting-vault = false; }
+                connect(profile, cache) => { root.shared-connect(profile, cache); root.connecting-vault = false; }
+                edit(id, field, value) => { root.shared-edit(id, field, value); }
+                undo => { root.shared-undo(); }
+                download(id) => { root.download(id); }
+                toggle-sheets => { PluginControls.toggle-sheets(); }
+            }
+        }
+        if document-frame.details-width > 0px: DesktopFileDetails {
+            x: parent.width - Metrics.strip - self.width;
+            y: document-frame.y;
+            width: document-frame.details-width;
+            height: document-frame.height;
+            file: root.desktop-file;
+            properties: root.vault-panels[root.focused-group].properties;
+        }
+        if root.desktop-documents: SectionButton {
+            x: parent.width - self.width;
+            y: document-frame.y;
+            width: Metrics.strip;
+            height: Metrics.strip;
+            glyph-only: true;
+            glyph: @image-url("icons/info.svg");
+            label: @tr("Сведения о файле");
+            current: root.inspecting && self.enabled;
+            enabled: root.desktop-file.id != "";
+            tooltip: true;
+            activated => { root.inspecting = !root.inspecting; }
+        }
+    }
+
+    if root.show-format: FormatBar {
+        touch: root.mobile;
+        docked: root.dock-format;
+        width: self.docked ? document-keys.width : min(self.preferred-width, parent.width - Geometry.unit * 2);
+        x: self.docked ? document-keys.x : min(max(Geometry.unit, FormatControls.selection.x - self.width / 2), parent.width - self.width - Geometry.unit);
+        y: self.docked ? document-keys.y + document-keys.height
+            : FormatControls.selection.y - self.height > Metrics.strip ? FormatControls.selection.y - self.height - Geometry.unit
+            : min(parent.height - self.height, FormatControls.selection.y + Metrics.control);
+    }
+
+    if SlashPicker.file != "" && root.active-view == SectionView.documents && !root.vault-overlay-open && !root.shared-open: SlashOverlay {
+        x: document-keys.x;
+        y: document-keys.y;
+        width: document-keys.width;
+        height: document-keys.height;
+        touch: root.mobile;
+    }
+
+    if NoteNavigator.file != "" && root.active-view == SectionView.documents && !root.vault-overlay-open && !root.shared-open: NavigationOverlay {
+        x: document-keys.x;
+        y: document-keys.y;
+        width: document-keys.width;
+        height: document-keys.height;
+        touch: root.mobile;
+    }
+
+    editor-menu := PopupWindow {
+        close-policy: no-auto-close;
+        x: document-keys.x;
+        y: document-keys.y;
+        width: document-keys.width;
+        height: document-keys.height;
+        forward-focus: menu-keys;
+        menu-keys := BackScope {
+            width: parent.width;
+            height: parent.height;
+            back => { return root.back(); }
+            MobileMenuSheet {
+                dismiss => { EditorControls.dismiss-menu(); }
+                for action in EditorControls.phone-menu.actions: SectionButton {
+                    private property <bool> insert-after: action.insertion && EditorControls.phone-menu.block != "";
+                    touch: true;
+                    inset: 16px;
+                    label-alignment: left;
+                    label: self.insert-after ? @tr("Вставить блок…") : action.label;
+                    current: action.id == EditorControls.phone-menu.current;
+                    selectable: EditorControls.phone-menu.markdown;
+                    activated => {
+                        if self.insert-after {
+                            let target = EditorControls.phone-menu;
+                            EditorControls.dismiss-menu();
+                            SlashPicker.open-for(target.file, target.block);
+                        } else { EditorControls.choose-action(action.id); }
+                    }
+                }
+            }
+        }
+    }
+
+    vault-popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: document-keys.x;
+        y: document-keys.y;
+        width: document-keys.width;
+        height: document-keys.height;
+        forward-focus: vault-keys;
+
+        vault-keys := BackScope {
+            property <int> keyboard-dismiss: root.vault-keyboard-dismiss;
+            changed keyboard-dismiss => { self.focus(); }
+            width: parent.width;
+            height: parent.height;
+            back => { return root.back(); }
+            VaultDialogs {
+                touch: root.mobile;
+                dialog: root.vault-dialog;
+                vaults: root.vaults;
+                context-id: root.vault-dialog-context;
+                context-vault: root.context-vault;
+                connect-available: root.shared-available;
+                import-open: root.import-open;
+                import-busy: root.import-busy;
+                import-complete: root.import-complete;
+                import-name: root.import-name;
+                import-status: root.import-status;
+                import-files: root.import-files;
+                import-destination: root.import-destination;
+                back-request: root.vault-dialog-back;
+                dismiss => { root.vault-dialog = ""; }
+                create-form => { root.vault-dialog = "create"; }
+                file-form => { root.vault-dialog = "file"; }
+                create-file(space, name) => {
+                    if EditorControls.create-file(space, name) {
+                        root.vault-dialog = "";
+                        root.mobile-tree = false;
+                        return true;
+                    }
+                    return false;
+                }
+                create-vault(name) => { root.create-vault(name); root.vault-dialog = ""; }
+                connect => {
+                    root.vault-dialog = "";
+                    root.begin-shared-connection();
+                    root.connecting-vault = true;
+                    root.shared-open = true;
+                }
+                begin-import(id) => { root.vault-dialog = ""; root.begin-import(id); }
+                choose-archive => { root.choose-archive(); }
+                commit-import(id, name) => { root.commit-import(id, name); }
+                cancel-import => { root.cancel-import(); }
+            }
+        }
+    }
+
+    settings-popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: document-keys.x;
+        y: document-keys.y;
+        width: document-keys.width;
+        height: document-keys.height;
+        forward-focus: settings-keys;
+
+        settings-keys := BackScope {
+            property <int> keyboard-dismiss: root.settings-keyboard-dismiss;
+            property <{section: string, detail: string, vault: string}> page: {
+                section: root.settings-selected,
+                // Desktop Data keeps its tab strip mounted while the panel below changes.
+                detail: !root.mobile && root.settings-selected == "data" ? "" : root.settings-detail,
+                vault: root.settings-vault,
+            };
+            changed keyboard-dismiss => { self.focus(); }
+            // Replacing a page may remove the focused editor and its Escape handler.
+            changed page => { if root.showing-settings { self.focus(); } }
+            width: parent.width;
+            height: parent.height;
+            back => { return root.back(); }
+
+            settings-frame := ShellFrame {
+                background: Theme.canvas;
+                mobile: root.mobile;
+                keyboard-open: root.keyboard-open;
+                navigation: root.navigation;
+                more <=> root.settings-more;
+                select(id) => { root.select-section(id); }
+
+                settings-panel := SettingsPanel {
+                    touch: root.mobile;
+                    sections: root.settings-sections;
+                    selected-section <=> root.settings-selected;
+                    detail-section <=> root.settings-detail;
+                    vault-id <=> root.settings-vault;
+                    close => { root.back(); }
+                }
+            }
+        }
+    }
+}

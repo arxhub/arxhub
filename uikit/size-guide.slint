@@ -1,0 +1,40 @@
+import { ControlSize, Geometry, Metrics, Theme } from "theme.slint";
+import { UiButton, UiField, UiStatus } from "controls.slint";
+
+export component UiSizeGuide inherits VerticalLayout {
+    in property <bool> touch;
+    spacing: Geometry.unit * 3;
+
+    Text {
+        text: @tr("Размеры элементов");
+        font-size: Metrics.heading;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    UiStatus {
+        text: root.touch ? @tr("На телефоне · область нажатия от 48") : @tr("Размер элемента / размер значка");
+        wrap: word-wrap;
+    }
+
+    for item in [
+        { name: "XS", size: ControlSize.xs },
+        { name: "S", size: ControlSize.sm },
+        { name: "M", size: ControlSize.md },
+        { name: "L", size: ControlSize.lg },
+        { name: "XL", size: ControlSize.xl },
+    ]: row := HorizontalLayout {
+        spacing: Geometry.unit * 2;
+        property <length> target: Geometry.height-for(item.size, root.touch);
+        Text {
+            width: Geometry.xxs;
+            text: item.name;
+            vertical-alignment: center;
+            font-size: Metrics.ui;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        UiStatus { width: Geometry.xl; text: (row.target / 1px) + " / " + (row.target / 2px); }
+        UiField { size: item.size; touch: root.touch; placeholder-text: @tr("Название"); accessible-label: @tr("Название") + " " + item.name; }
+        UiButton { size: item.size; touch: root.touch; text: @tr("Выбрать"); checkable: true; }
+    }
+}

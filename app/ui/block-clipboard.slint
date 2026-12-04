@@ -1,0 +1,5 @@
+export global BlockClipboard {
+    in-out property <string> editing-file;
+    in-out property <string> editing-block;
+    callback run(string, string, string) -> bool;
+}

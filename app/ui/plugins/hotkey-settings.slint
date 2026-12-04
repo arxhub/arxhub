@@ -1,0 +1,130 @@
+import { Geometry, Metrics, Theme, UiActionRow, UiButton, UiField, UiSelect, UiStatus } from "@uikit";
+import { SettingsBody, SettingsNavItem, SettingsSection } from "../settings-section.slint";
+
+export struct HotkeyEntry { id: string, title: string, layer: string, shortcut: string, group: bool }
+
+export global HotkeyControls {
+    out property <SettingsNavItem> navigation: {
+        glyph: @image-url("../icons/keyboard.svg"),
+        description: @tr("Назначения команд"),
+    };
+    in-out property <string> query;
+    in-out property <int> layer;
+    in property <[string]> layers;
+    in property <[HotkeyEntry]> rows;
+    in property <string> edit-id;
+    in property <string> edit-title;
+    in property <string> edit-layer;
+    in property <string> current;
+    in property <bool> assigned;
+    in property <string> candidate;
+    in property <string> proposed;
+    in property <string> conflict;
+    in property <bool> customized;
+    in property <string> status;
+    in property <int> revision;
+    callback refresh();
+    callback edit(string);
+    callback record(string);
+    callback apply();
+    callback cancel();
+    callback reset();
+    callback clear();
+}
+
+export component HotkeySection inherits SettingsSection {
+    init => { HotkeyControls.cancel(); }
+    SettingsBody {
+        touch: root.touch;
+        if HotkeyControls.status != "": UiStatus { text: HotkeyControls.status; wrap: word-wrap; }
+        if HotkeyControls.edit-id == "": VerticalLayout {
+            spacing: Geometry.unit * 2;
+            UiField {
+                touch: root.touch;
+                placeholder-text: @tr("Найти команду или сочетание");
+                model-text: HotkeyControls.query;
+                edited(value) => { HotkeyControls.query = value; HotkeyControls.refresh(); }
+            }
+            UiSelect {
+                touch: root.touch;
+                model: HotkeyControls.layers;
+                current-index: HotkeyControls.layer;
+                selected(_) => { HotkeyControls.layer = self.current-index; HotkeyControls.refresh(); }
+            }
+            if HotkeyControls.rows.length == 0: UiStatus { text: @tr("Команды не найдены"); }
+            for row in HotkeyControls.rows: VerticalLayout {
+                if row.group: Text {
+                    height: Metrics.control;
+                    vertical-alignment: bottom;
+                    text: row.layer;
+                    color: Theme.muted;
+                    font-size: Metrics.meta;
+                    font-weight: 600;
+                }
+                UiActionRow {
+                    touch: root.touch;
+                    label: row.title;
+                    glyph-only: true;
+                    selectable: false;
+                    activated => { HotkeyControls.edit(row.id); }
+                    HorizontalLayout {
+                        padding-left: Geometry.unit;
+                        padding-right: Geometry.unit;
+                        spacing: Geometry.unit * 2;
+                        Text {
+                            text: row.title;
+                            font-size: Metrics.ui; color: Theme.text; vertical-alignment: center;
+                            overflow: elide; horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: row.shortcut;
+                            font-size: Metrics.ui; color: Theme.muted; vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        if HotkeyControls.edit-id != "": VerticalLayout {
+            spacing: Geometry.unit * 2;
+            UiStatus { text: HotkeyControls.edit-layer; wrap: word-wrap; }
+            Text {
+                text: HotkeyControls.edit-title; color: Theme.text;
+                font-size: Metrics.heading; font-weight: 600; wrap: word-wrap;
+            }
+            UiStatus { text: @tr("Сейчас · {}", HotkeyControls.current); wrap: word-wrap; }
+            Text {
+                text: HotkeyControls.candidate == "" ? @tr("Нажмите новое сочетание клавиш") : HotkeyControls.proposed;
+                color: Theme.text; font-size: Metrics.body; font-weight: 600; wrap: word-wrap;
+            }
+            if HotkeyControls.conflict != "": UiStatus {
+                text: @tr("Эти клавиши уже назначены команде «{}». При замене команда останется без сочетания.", HotkeyControls.conflict);
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: Geometry.unit * 2;
+                if HotkeyControls.candidate != "": UiButton {
+                    init => { self.focus(); }
+                    primary: true;
+                    text: HotkeyControls.conflict == "" ? @tr("Назначить") : @tr("Заменить");
+                    touch: root.touch; clicked => { HotkeyControls.apply(); }
+                }
+                UiButton { text: @tr("Отмена"); touch: root.touch; clicked => { HotkeyControls.cancel(); } }
+            }
+            if HotkeyControls.candidate == "" && HotkeyControls.customized: HorizontalLayout {
+                alignment: start;
+                UiButton {
+                    text: @tr("Вернуть по умолчанию");
+                    touch: root.touch; clicked => { HotkeyControls.reset(); }
+                }
+            }
+            if HotkeyControls.candidate == "" && HotkeyControls.assigned: HorizontalLayout {
+                alignment: start;
+                UiButton {
+                    text: @tr("Снять назначение");
+                    touch: root.touch; clicked => { HotkeyControls.clear(); }
+                }
+            }
+        }
+    }
+}

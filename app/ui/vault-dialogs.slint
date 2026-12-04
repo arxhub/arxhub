@@ -1,0 +1,294 @@
+import { Metrics, Theme, UiButton, UiField, UiScroll, UiStatus } from "@uikit";
+import { ListView } from "std-widgets.slint";
+import { SectionButton } from "shell.slint";
+import { ImportEntry, VaultChoice } from "vault-model.slint";
+import { EditorControls } from "editor-controls.slint";
+
+export component VaultDialogs inherits Rectangle {
+    in property <bool> touch;
+    in property <string> dialog;
+    in property <[VaultChoice]> vaults;
+    in property <string> context-id;
+    in property <VaultChoice> context-vault;
+    in property <bool> connect-available;
+    in property <bool> import-open;
+    in property <bool> import-busy;
+    in property <bool> import-complete;
+    in property <string> import-name;
+    in property <string> import-status;
+    in property <[ImportEntry]> import-files;
+    in property <string> import-destination;
+    in property <int> back-request;
+    private property <bool> destination-step;
+    private property <string> destination: root.import-destination;
+    private property <string> vault-name;
+    private property <string> new-name;
+    private property <bool> name-focused;
+    private property <bool> file-failed;
+    callback dismiss();
+    callback create-form();
+    callback file-form();
+    callback create-file(string, string) -> bool;
+    callback create-vault(string);
+    callback connect();
+    callback begin-import(string);
+    callback choose-archive();
+    callback commit-import(string, string);
+    callback cancel-import();
+
+    function go-back() {
+        if root.import-open {
+            if root.import-busy { return; }
+            if root.destination-step && !root.import-complete { root.destination-step = false; }
+            else { root.cancel-import(); }
+        } else {
+            root.dismiss();
+        }
+    }
+
+    changed back-request => { root.go-back(); }
+    changed dialog => { root.name-focused = false; root.vault-name = ""; root.file-failed = false; }
+    changed destination-step => { root.name-focused = false; }
+    changed import-destination => { root.destination = root.import-destination; }
+    changed import-open => {
+        root.destination-step = false;
+        root.destination = root.import-destination;
+        root.new-name = "";
+    }
+
+    background: root.touch ? Theme.canvas : Theme.scrim;
+    TouchArea { clicked => { if !root.touch { root.go-back(); } } }
+    submit-focus := FocusScope { width: 0px; height: 0px; }
+
+    Rectangle {
+        width: root.touch ? root.width : min(root.width - 32px, 560px);
+        height: root.touch ? root.height : min(root.height - 32px, root.import-open ? 632px : 392px);
+        background: Theme.canvas;
+        border-color: Theme.border;
+        border-width: root.touch ? 0px : 1px;
+
+        TouchArea { }
+        VerticalLayout {
+            Rectangle {
+                height: root.touch ? Metrics.app-bar : Metrics.strip;
+                background: Theme.chrome;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 12px;
+                    spacing: 8px;
+                    SectionButton {
+                        width: root.touch ? Metrics.touch : Metrics.control;
+                        touch: root.touch;
+                        label: @tr("Назад");
+                        glyph-only: true;
+                        glyph: @image-url("icons/arrow-left.svg");
+                        glyph-size: root.touch ? 24px : 16px;
+                        selectable: false;
+                        enabled: !root.import-busy;
+                        activated => { root.go-back(); }
+                    }
+                    Text {
+                        text: root.import-open
+                            ? (root.import-complete ? @tr("Импорт завершён") : root.destination-step ? @tr("Куда импортировать") : @tr("Импорт ZIP"))
+                            : root.dialog == "file" ? @tr("Новый файл") : root.dialog == "create" ? @tr("Новое хранилище") : @tr("Хранилища");
+                        font-size: root.touch ? Metrics.heading : Metrics.ui;
+                        font-weight: 600;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.border; }
+            body := UiScroll {
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                content-height: data.min-height;
+                data := VerticalLayout {
+                    width: body.visible-width;
+                    height: self.min-height;
+                    padding: 16px;
+                    spacing: 12px;
+
+                    if !root.import-open && root.dialog == "actions": VerticalLayout {
+                        spacing: 4px;
+                        if root.context-id != "": VerticalLayout {
+                            Text {
+                                text: root.context-vault.label;
+                                color: Theme.muted;
+                                font-size: Metrics.ui;
+                                overflow: elide;
+                            }
+                        }
+                        SectionButton {
+                            touch: root.touch;
+                            label-alignment: left;
+                            selectable: false;
+                            label: @tr("Импортировать ZIP");
+                            glyph: @image-url("icons/archive.svg");
+                            activated => { root.begin-import(root.context-id); }
+                        }
+                        SectionButton {
+                            touch: root.touch;
+                            label-alignment: left;
+                            selectable: false;
+                            label: @tr("Создать хранилище");
+                            glyph: @image-url("icons/folder.svg");
+                            activated => { root.create-form(); }
+                        }
+                        if root.connect-available: SectionButton {
+                            touch: root.touch;
+                            label-alignment: left;
+                            selectable: false;
+                            label: @tr("Подключить общее хранилище");
+                            glyph: @image-url("icons/cloud.svg");
+                            activated => { root.connect(); }
+                        }
+                        if root.context-vault.writable: SectionButton {
+                            touch: root.touch;
+                            label-alignment: left;
+                            selectable: false;
+                            label: @tr("Создать файл");
+                            glyph: @image-url("icons/file-text.svg");
+                            activated => { root.file-form(); }
+                        }
+                    }
+
+                    if !root.import-open && (root.dialog == "create" || root.dialog == "file"): VerticalLayout {
+                        spacing: 8px;
+                        Text { text: root.dialog == "file" ? @tr("Имя файла с расширением") : @tr("Название хранилища"); font-size: Metrics.ui; color: Theme.text; }
+                        UiField {
+                            touch: root.touch;
+                            accessible-label: root.dialog == "file" ? @tr("Имя файла с расширением") : @tr("Название хранилища");
+                            input-method-hints: { capitalization: none, auto-correct: false, auto-complete: false };
+                            model-text: root.vault-name;
+                            changed has-focus => { root.name-focused = self.has-focus; }
+                            edited(value) => { root.vault-name = value; root.file-failed = false; }
+                        }
+                        if root.file-failed: UiStatus { text: EditorControls.file-error; wrap: word-wrap; accessible-live-region: polite; }
+                    }
+
+                    if root.import-open && root.import-status != "": UiStatus {
+                        text: root.import-status;
+                        wrap: word-wrap;
+                    }
+                    if root.import-open && root.import-name == "" && !root.import-busy: Text {
+                        text: @tr("Выберите ZIP-архив для предварительного просмотра.");
+                        color: Theme.text;
+                        font-size: Metrics.body;
+                        wrap: word-wrap;
+                    }
+                    if root.import-open && root.import-name != "" && !root.destination-step && !root.import-complete: Text {
+                        text: root.import-name;
+                        color: Theme.text;
+                        font-size: Metrics.body;
+                        wrap: word-wrap;
+                    }
+                    if root.import-open && (!root.destination-step || root.import-complete) && root.import-files.length > 0: VerticalLayout {
+                        UiStatus { text: @tr("Файлов: {}", root.import-files.length); }
+                        ListView {
+                            height: min(max(48px, body.visible-height - 120px), root.import-files.length * (root.touch ? 52px : 44px));
+                            for entry in root.import-files: VerticalLayout {
+                                height: root.touch ? 52px : 44px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                spacing: 2px;
+                                Text { text: entry.path; font-size: Metrics.ui; color: Theme.text; overflow: elide; }
+                                if entry.kind != "": UiStatus { text: entry.kind; overflow: elide; }
+                                Rectangle { height: 1px; background: Theme.grid-line; }
+                            }
+                        }
+                    }
+                    if root.import-open && root.destination-step && !root.import-complete: VerticalLayout {
+                        spacing: 8px;
+                        SectionButton {
+                            touch: root.touch;
+                            label-alignment: left;
+                            current: root.destination == "";
+                            label: @tr("Новое хранилище");
+                            activated => { root.destination = ""; }
+                        }
+                        for vault in root.vaults: SectionButton {
+                            touch: root.touch;
+                            label-alignment: left;
+                            label: vault.label;
+                            glyph: vault.shared ? @image-url("icons/cloud.svg") : @image-url("icons/folder.svg");
+                            enabled: vault.writable && !root.import-busy;
+                            current: vault.id == root.destination;
+                            activated => { root.destination = vault.id; }
+                        }
+                        for vault in root.vaults: UiStatus {
+                            visible: vault.id == root.destination && vault.shared;
+                            text: @tr("Файлы будут доступны участникам этого хранилища.");
+                            wrap: word-wrap;
+                        }
+                        if root.destination == "": UiField {
+                            touch: root.touch;
+                            placeholder-text: @tr("Название хранилища");
+                            accessible-label: @tr("Название хранилища");
+                            input-method-hints: { capitalization: none, auto-correct: false, auto-complete: false };
+                            model-text: root.new-name;
+                            changed has-focus => { root.name-focused = self.has-focus; }
+                            edited(value) => { root.new-name = value; }
+                        }
+                    }
+                }
+            }
+            if root.import-open || root.dialog == "create" || root.dialog == "file": Rectangle {
+                background: Theme.chrome;
+                VerticalLayout {
+                    padding: 12px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle { horizontal-stretch: 1; }
+                        if root.import-open && !root.import-busy && !root.import-complete && !root.destination-step: UiButton {
+                            touch: root.touch;
+                            text: root.import-name == "" ? @tr("Выбрать ZIP") : @tr("Другой ZIP");
+                            primary: root.import-name == "";
+                            clicked => { root.choose-archive(); }
+                        }
+                        if root.import-open && !root.import-busy && !root.import-complete && !root.destination-step && root.import-name != "": UiButton {
+                            touch: root.touch;
+                            text: @tr("Далее");
+                            primary: true;
+                            clicked => { root.destination-step = true; }
+                        }
+                        if root.import-open && root.destination-step && !root.import-complete: UiButton {
+                            touch: root.touch;
+                            text: @tr("Импортировать");
+                            enabled: !root.import-busy && (root.destination != "" || root.new-name != "" || (root.touch && root.name-focused));
+                            primary: true;
+                            clicked => {
+                                // Moving focus commits an in-progress Android IME composition.
+                                submit-focus.focus();
+                                if root.destination != "" || root.new-name != "" {
+                                    root.commit-import(root.destination, root.new-name);
+                                }
+                            }
+                        }
+                        if root.import-open && root.import-complete: UiButton {
+                            touch: root.touch;
+                            text: @tr("Показать в дереве");
+                            primary: true;
+                            clicked => { root.cancel-import(); }
+                        }
+                        if !root.import-open && (root.dialog == "create" || root.dialog == "file"): UiButton {
+                            touch: root.touch;
+                            text: @tr("Создать");
+                            enabled: root.vault-name != "" || (root.touch && root.name-focused);
+                            primary: true;
+                            clicked => {
+                                submit-focus.focus();
+                                if root.vault-name != "" {
+                                    if root.dialog == "file" { root.file-failed = !root.create-file(root.context-id, root.vault-name); }
+                                    else { root.create-vault(root.vault-name); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

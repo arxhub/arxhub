@@ -1,0 +1,29 @@
+import { Metrics, Theme, UIKitCatalog, UiStatus } from "@uikit";
+import { SettingsBody, SettingsNavItem, SettingsBodyRow, SettingsSection } from "../settings-section.slint";
+
+export global AboutControls {
+    in property <string> version;
+    out property <SettingsNavItem> navigation: {
+        glyph: @image-url("../icons/info.svg"),
+        description: @tr("Версия и каталог UIKit"),
+    };
+}
+
+export component AboutSection inherits SettingsSection {
+    SettingsBody {
+        touch: root.touch;
+        if root.page == "catalog": UIKitCatalog { touch: root.touch; }
+        if !root.detail: Text {
+            text: "ArxHub";
+            font-size: Metrics.heading;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        if !root.detail: UiStatus { text: @tr("Версия {}", AboutControls.version); }
+        if !root.detail: SettingsBodyRow {
+            label: @tr("Каталог UIKit");
+            touch: root.touch;
+            activated => { root.open-detail("catalog", @tr("Каталог UIKit")); }
+        }
+    }
+}

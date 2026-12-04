@@ -1,0 +1,29 @@
+import { UiStatus, UiToggle } from "@uikit";
+import { SettingsNavItem, SettingsBody, SettingsSection } from "../settings-section.slint";
+
+export global PluginControls {
+    out property <SettingsNavItem> navigation: {
+        glyph: @image-url("../icons/puzzle.svg"),
+        description: self.sheets-enabled ? @tr("Таблицы включены") : @tr("Таблицы выключены"),
+    };
+    in-out property <bool> sheets-enabled;
+    in property <string> error;
+    callback toggle-sheets();
+}
+
+export component PluginSection inherits SettingsSection {
+    SettingsBody {
+        touch: root.touch;
+        UiToggle {
+            text: @tr("Таблицы");
+            touch: root.touch;
+            checked: PluginControls.sheets-enabled;
+            toggled => { PluginControls.toggle-sheets(); }
+        }
+        if PluginControls.error != "": UiStatus {
+            text: PluginControls.error;
+            accessible-live-region: polite;
+            wrap: word-wrap;
+        }
+    }
+}

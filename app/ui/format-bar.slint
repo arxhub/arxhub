@@ -1,0 +1,68 @@
+import { KeyRouter } from "key-router.slint";
+import { HotkeyControls } from "plugins/hotkey-settings.slint";
+import { Geometry, Metrics, Theme, UiActionRow, UiScroll } from "@uikit";
+
+import { FormatStyle } from "block-model.slint";
+
+export struct TextSelectionAnchor { file: string, block: string, x: length, y: length, style: FormatStyle }
+
+export global FormatControls {
+    out property <length> touch-height: Metrics.touch + 2 * Geometry.unit;
+    in-out property <TextSelectionAnchor> selection;
+    in-out property <string> action;
+    in-out property <int> serial;
+
+    public function apply(action: string) {
+        self.action = action;
+        self.serial += 1;
+    }
+}
+
+export component FormatBar inherits Rectangle {
+    in property <bool> touch;
+    in property <bool> docked;
+    private property <length> button: root.touch ? Metrics.touch : Metrics.control;
+    private property <length> pad: Geometry.unit;
+    private property <[{ id:string, label:string, icon:image, active:bool }]> tools: [
+        {id:"strong", active:FormatControls.selection.style.bold, label:@tr("Полужирный"), icon:@image-url("icons/bold.svg")},
+        {id:"em", active:FormatControls.selection.style.italic, label:@tr("Курсив"), icon:@image-url("icons/italic.svg")},
+        {id:"underline", active:FormatControls.selection.style.underline, label:@tr("Подчеркнуть"), icon:@image-url("icons/underline.svg")},
+        {id:"strike", active:FormatControls.selection.style.strike, label:@tr("Зачеркнуть"), icon:@image-url("icons/strikethrough.svg")},
+        {id:"code", active:FormatControls.selection.style.code, label:@tr("Код"), icon:@image-url("icons/code.svg")},
+        {id:"highlight", active:FormatControls.selection.style.highlight, label:@tr("Выделить цветом"), icon:@image-url("icons/highlighter.svg")},
+        {id:"link", active:FormatControls.selection.style.link, label:@tr("Ссылка…"), icon:@image-url("icons/link-2.svg")},
+    ];
+    private property <length> tools-width: root.tools.length * root.button;
+    preferred-width: root.tools-width + 2 * root.pad;
+    height: root.touch ? FormatControls.touch-height : root.button + 2 * root.pad;
+    background: Theme.canvas;
+    border-color: Theme.border;
+    border-width: root.docked ? 0px : Geometry.hairline;
+    border-radius: root.docked ? 0px : Geometry.unit;
+    if root.docked: Rectangle { y: 0px; height: Geometry.hairline; background: Theme.border; }
+    scroll := UiScroll {
+        x: root.docked ? max(root.pad, (root.width - root.tools-width) / 2) : root.pad;
+        y: root.pad;
+        width: min(parent.width - 2 * root.pad, root.tools-width);
+        height: root.button;
+        content-width: root.tools-width;
+        content-height: self.height;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: always-off;
+        HorizontalLayout {
+            width: scroll.content-width; height: root.button;
+            for tool in root.tools: UiActionRow {
+                glyph-only: true;
+                glyph: tool.icon;
+                label: root.touch ? tool.label : KeyRouter.hint(tool.label,"prose."+tool.id,HotkeyControls.revision);
+                width: root.button;
+                touch: root.touch;
+                glyph-size: Geometry.xs-half;
+                current: tool.active;
+                keyboard-focusable: false;
+                tooltip: !root.touch;
+                activated => { FormatControls.apply(tool.id); }
+            }
+        }
+    }
+}

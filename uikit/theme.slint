@@ -1,0 +1,122 @@
+import { Palette } from "std-widgets.slint";
+
+export enum ThemeChoice { system, light, dark, slate }
+
+export struct ThemeColors { frame: color, canvas: color, chrome: color, tab-strip: color, text: color, muted: color, selected: color, selected-text: color, border: color }
+
+export global Theme {
+    out property <color> highlight: (self.dark && self.choice == ThemeChoice.system) || self.choice == ThemeChoice.dark ? #615124 : #fff0a8;
+    out property <ThemeChoice> choice: ThemeChoice.system;
+
+    public pure function title(choice: ThemeChoice) -> string {
+        if choice == ThemeChoice.light { return @tr("Светлая"); }
+        if choice == ThemeChoice.dark { return @tr("Тёмная"); }
+        if choice == ThemeChoice.slate { return @tr("Сланец"); }
+        return @tr("Системная");
+    }
+
+    // Fluent resolves the platform palette when no color-scheme is forced.
+    private property <color> palette-background: Palette.background;
+    out property <bool> dark: palette-background.to-oklch().lightness < 0.5;
+    private property <bool> slate: choice == ThemeChoice.slate;
+
+    public pure function colors-for(choice: ThemeChoice) -> ThemeColors {
+        let dark = choice == ThemeChoice.dark || (choice == ThemeChoice.system && self.dark);
+        let slate = choice == ThemeChoice.slate;
+        let chrome = dark ? #282828 : slate ? #f3f4f7 : #f6f6f6;
+        let canvas = dark ? #1c1c1c : slate ? #f9f9fb : #ffffff;
+        return {
+            frame: chrome,
+            canvas: canvas,
+            chrome: chrome,
+            tab-strip: canvas,
+            text: dark ? #eeeeec : slate ? #1c2028 : #21201c,
+            muted: dark ? #b5b3ad : slate ? #576171 : #63635e,
+            selected: dark ? #082c36 : slate ? #d5edf4 : #def7f9,
+            selected-text: dark ? #4ccce6 : slate ? #104f67 : #086579,
+            border: dark ? #373737 : slate ? #dfe2e7 : #e7e6e2,
+        };
+    }
+
+    private property <ThemeColors> colors: self.colors-for(self.choice);
+    out property <color> frame: colors.frame;
+    out property <color> canvas: colors.canvas;
+    out property <color> chrome: colors.chrome;
+    out property <color> tab-strip: colors.tab-strip;
+    out property <color> border: colors.border;
+    out property <color> hover: dark ? #333333 : slate ? #e5e8ed : #ecebe8;
+    out property <color> text: colors.text;
+    out property <color> muted: colors.muted;
+    out property <color> selected: colors.selected;
+    out property <color> selected-hover: dark ? #0b3944 : slate ? #c6e5ef : #ceeff3;
+    out property <color> selected-pressed: dark ? #104753 : slate ? #b7dce9 : #bce6ed;
+    out property <color> selected-text: colors.selected-text;
+    out property <color> focus: dark ? #00a2c7 : #0098ba;
+    out property <color> disabled: dark ? #837e75 : slate ? #818997 : #787771;
+    out property <color> grid-line: dark ? #35312a : slate ? #e0e3e9 : #e5e2d3;
+    out property <color> cell-selection: dark ? #101b20 : slate ? #eef8fa : #f2fafb;
+    out property <color> scrim: #00000065;
+    out property <color> system-bar: dark ? canvas : #242824;
+
+    public function apply(choice: ThemeChoice) {
+        self.choice = choice;
+        Palette.color-scheme = choice == ThemeChoice.system ? ColorScheme.unknown
+            : choice == ThemeChoice.dark ? ColorScheme.dark
+            : ColorScheme.light;
+    }
+}
+
+export enum ControlSize { xs, sm, md, lg, xl }
+
+export global Geometry {
+    out property <length> unit: 4px;
+    out property <length> hairline: 1px;
+    out property <length> focus-ring: unit / 2;
+    out property <length> xxs: unit * 7;
+    out property <length> xxs-half: xxs / 2;
+    out property <length> xs: unit * 8;
+    out property <length> xs-half: xs / 2;
+    out property <length> sm: unit * 9;
+    out property <length> sm-half: sm / 2;
+    out property <length> md: unit * 10;
+    out property <length> md-half: md / 2;
+    out property <length> lg: unit * 11;
+    out property <length> lg-half: lg / 2;
+    out property <length> xl: unit * 12;
+    out property <length> xl-half: xl / 2;
+    out property <length> xl-plus: unit * 14;
+    out property <length> xl-plus-half: xl-plus / 2;
+    out property <length> xxl: unit * 16;
+    out property <length> xxl-half: xxl / 2;
+    out property <length> xxxl: unit * 18;
+    out property <length> xxxl-half: xxxl / 2;
+    out property <length> xxxxl: unit * 20;
+    out property <length> xxxxl-half: xxxxl / 2;
+
+    public pure function height-for(size: ControlSize, touch: bool) -> length {
+        if touch { return xl; }
+        if size == ControlSize.xs { return xs; }
+        if size == ControlSize.sm { return sm; }
+        if size == ControlSize.md { return md; }
+        if size == ControlSize.lg { return lg; }
+        return xl;
+    }
+}
+
+export global Metrics {
+    out property <length> meta: 12px;
+    out property <length> ui: 14px;
+    out property <length> body: 16px;
+    out property <length> document-body-line: Geometry.unit * 6;
+    out property <length> heading: 20px;
+    public pure function document-heading(level: int) -> length {
+        if level == 1 { return 28px; }
+        if level == 2 { return 24px; }
+        return self.heading;
+    }
+    out property <length> control: Geometry.xs;
+    out property <length> strip: Geometry.md;
+    out property <length> touch: Geometry.xl;
+    out property <length> navigation-bar: Geometry.xxxxl;
+    out property <length> app-bar: Geometry.xxl;
+}

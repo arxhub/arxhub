@@ -1,0 +1,285 @@
+{
+  "Type": "NodeDocument",
+  "ID": "20261202090000-route01",
+  "Properties": {
+    "id": "20261202090000-route01",
+    "updated": "20261202090000",
+    "title": "Маршрут вдоль реки"
+  },
+  "Children": [
+    {
+      "Type": "NodeParagraph",
+      "ID": "20261202090000-intro01",
+      "Properties": {
+        "id": "20261202090000-intro01",
+        "updated": "20261202090000"
+      },
+      "Children": [
+        {
+          "Type": "NodeText",
+          "Data": "В субботу идём от станции до старой пристани. Перед выходом сверьтесь с "
+        },
+        {
+          "Type": "NodeTextMark",
+          "TextMarkType": "block-ref",
+          "TextMarkTextContent": "таблицей переходов",
+          "TextMarkBlockRefID": "20261202090000-times01",
+          "TextMarkBlockRefSubtype": "s"
+        },
+        {
+          "Type": "NodeText",
+          "Data": " и возьмите карту. На развилке у воды "
+        },
+        {
+          "Type": "NodeTextMark",
+          "TextMarkType": "mark",
+          "TextMarkTextContent": "держитесь левого берега"
+        },
+        {
+          "Type": "NodeText",
+          "Data": " — тропа справа заканчивается у закрытого причала."
+        }
+      ]
+    },
+    {
+      "Type": "NodeParagraph",
+      "ID": "20261202090000-map0001",
+      "Properties": {
+        "id": "20261202090000-map0001",
+        "updated": "20261202090000"
+      },
+      "Children": [
+        {
+          "Type": "NodeImage",
+          "Data": "span",
+          "Children": [
+            {
+              "Type": "NodeBang"
+            },
+            {
+              "Type": "NodeOpenBracket"
+            },
+            {
+              "Type": "NodeLinkText",
+              "Data": "Схема маршрута"
+            },
+            {
+              "Type": "NodeCloseBracket"
+            },
+            {
+              "Type": "NodeOpenParen"
+            },
+            {
+              "Type": "NodeLinkDest",
+              "Data": "assets/route-20261202090100-map0001.png"
+            },
+            {
+              "Type": "NodeLinkSpace"
+            },
+            {
+              "Type": "NodeLinkTitle",
+              "Data": "От станции до пристани вдоль левого берега"
+            },
+            {
+              "Type": "NodeCloseParen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Type": "NodeBlockquote",
+      "ID": "20261202090000-quote01",
+      "Properties": {
+        "id": "20261202090000-quote01",
+        "updated": "20261202090000"
+      },
+      "Children": [
+        {
+          "Type": "NodeBlockquoteMarker",
+          "Data": ">"
+        },
+        {
+          "Type": "NodeParagraph",
+          "ID": "20261202090000-body002",
+          "Properties": {
+            "id": "20261202090000-body002",
+            "updated": "20261202090000"
+          },
+          "Children": [
+            {
+              "Type": "NodeText",
+              "Data": "Из полевого дневника"
+            }
+          ]
+        },
+        {
+          "Type": "NodeList",
+          "ID": "20261202090000-steps01",
+          "Properties": {
+            "id": "20261202090000-steps01",
+            "updated": "20261202090000"
+          },
+          "Children": [
+            {
+              "Type": "NodeListItem",
+              "ID": "20261202090000-list001",
+              "Properties": {
+                "id": "20261202090000-list001",
+                "updated": "20261202090000"
+              },
+              "Children": [
+                {
+                  "Type": "NodeParagraph",
+                  "ID": "20261202090000-item001",
+                  "Properties": {
+                    "id": "20261202090000-item001",
+                    "updated": "20261202090000"
+                  },
+                  "Children": [
+                    {
+                      "Type": "NodeText",
+                      "Data": "Держаться левого берега до моста."
+                    }
+                  ]
+                }
+              ],
+              "ListData": {
+                "BulletChar": 42,
+                "Marker": "Kg=="
+              }
+            },
+            {
+              "Type": "NodeListItem",
+              "ID": "20261202090000-list002",
+              "Properties": {
+                "id": "20261202090000-list002",
+                "updated": "20261202090000"
+              },
+              "Children": [
+                {
+                  "Type": "NodeParagraph",
+                  "ID": "20261202090000-item002",
+                  "Properties": {
+                    "id": "20261202090000-item002",
+                    "updated": "20261202090000"
+                  },
+                  "Children": [
+                    {
+                      "Type": "NodeText",
+                      "Data": "После моста спуститься к воде."
+                    }
+                  ]
+                }
+              ],
+              "ListData": {
+                "BulletChar": 42,
+                "Marker": "Kg=="
+              }
+            }
+          ],
+          "ListData": {}
+        },
+        {
+          "Type": "NodeTable",
+          "ID": "20261202090000-times01",
+          "Properties": {
+            "id": "20261202090000-times01",
+            "updated": "20261202090000"
+          },
+          "Children": [
+            {
+              "Type": "NodeTableHead",
+              "Data": "thead",
+              "Children": [
+                {
+                  "Type": "NodeTableRow",
+                  "Data": "tr",
+                  "Children": [
+                    {
+                      "Type": "NodeTableCell",
+                      "Data": "th",
+                      "Children": [
+                        {
+                          "Type": "NodeText",
+                          "Data": "Участок"
+                        }
+                      ]
+                    },
+                    {
+                      "Type": "NodeTableCell",
+                      "Data": "th",
+                      "Children": [
+                        {
+                          "Type": "NodeText",
+                          "Data": "Пешком"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "Type": "NodeTableRow",
+              "Data": "tr",
+              "Children": [
+                {
+                  "Type": "NodeTableCell",
+                  "Data": "td",
+                  "Children": [
+                    {
+                      "Type": "NodeText",
+                      "Data": "Станция — мост"
+                    }
+                  ]
+                },
+                {
+                  "Type": "NodeTableCell",
+                  "Data": "td",
+                  "Children": [
+                    {
+                      "Type": "NodeText",
+                      "Data": "25 мин"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "Type": "NodeTableRow",
+              "Data": "tr",
+              "Children": [
+                {
+                  "Type": "NodeTableCell",
+                  "Data": "td",
+                  "Children": [
+                    {
+                      "Type": "NodeText",
+                      "Data": "Мост — пристань"
+                    }
+                  ]
+                },
+                {
+                  "Type": "NodeTableCell",
+                  "Data": "td",
+                  "Children": [
+                    {
+                      "Type": "NodeText",
+                      "Data": "15 мин"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "TableAligns": [
+            1,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "Spec": "1"
+}

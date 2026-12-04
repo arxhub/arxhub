@@ -1,0 +1,86 @@
+import { ControlSize, UiSizeGuide, Geometry, Metrics, Theme, ThemeChoice, UiButton, UiCard, UiEditor, UiField, UiScroll, UiStatus, UiToggle, UIKitCatalog } from "@uikit";
+
+export { Theme, ThemeChoice, ControlSize }
+
+export component UIKitHarness inherits Window {
+    width: 320px;
+    height: 360px;
+    background: Theme.canvas;
+
+    in property <ControlSize> size;
+    in property <bool> touch;
+    in property <bool> enabled: true;
+    in property <string> field-model: "before";
+    in property <string> editor-model: "another selection";
+    out property <int> clicks;
+    out property <int> toggles;
+    out property <bool> pressed: button.pressed;
+    out property <bool> selected: select.checked;
+    out property <bool> button-focused: button.has-focus;
+    out property <bool> toggle-focused: select.has-focus;
+    out property <bool> field-focused: field.has-focus;
+    out property <bool> editor-focused: editor.has-focus;
+    out property <string> field-text: field.text;
+    out property <string> editor-text: editor.text;
+    out property <float> button-height: button.height / 1px;
+    out property <float> toggle-height: select.height / 1px;
+    out property <float> field-height: field.height / 1px;
+    out property <float> editor-height: editor.height / 1px;
+    out property <float> field-y: field.y / 1px;
+    out property <float> toggle-y: select.y / 1px;
+
+    public function select-field() { field.select-all(); }
+    public function focus-and-select-editor() { editor.focus(); editor.select-all(); }
+
+    VerticalLayout {
+        alignment: start;
+        button := UiButton {
+            text: "Action";
+            size: root.size;
+            touch: root.touch;
+            enabled: root.enabled;
+            clicked => { root.clicks += 1; }
+        }
+        select := UiToggle {
+            text: "Switch";
+            size: root.size;
+            touch: root.touch;
+            enabled: root.enabled;
+            toggled => { root.toggles += 1; }
+        }
+        field := UiField {
+            size: root.size;
+            touch: root.touch;
+            model-text: root.field-model;
+            accessible-label: "Input";
+        }
+        editor := UiEditor {
+            touch: root.touch;
+            model-text: root.editor-model;
+            accessible-label: "Editor";
+            max-height: 100px;
+        }
+    }
+
+    // Compile the other public primitives and the consumer catalog in isolation.
+    if false: UiScroll {
+        UiCard {
+            VerticalLayout {
+                UiStatus { text: "Status"; height: Metrics.control; }
+                UIKitCatalog { touch: root.touch; }
+            }
+        }
+    }
+}
+
+export component GuideWindow inherits Window {
+    in property <bool> touch;
+    width: root.touch ? 320px : 640px;
+    height: root.touch ? 440px : 400px;
+    background: Theme.canvas;
+    VerticalLayout {
+        padding: root.touch ? Geometry.xs-half : Geometry.xl-half;
+        alignment: start;
+        UiSizeGuide { touch: root.touch; }
+    }
+}

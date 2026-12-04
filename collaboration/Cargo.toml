@@ -1,0 +1,20 @@
+[package]
+name = "arx-collaboration"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+arx-core.workspace = true
+automerge = { version = "0.12", features = ["wasm"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+percent-encoding = "2"
+thiserror = "2"
+unicode-segmentation = "1"
+uuid = { version = "1", features = ["v4", "js"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+fs4 = { version = "0.13", features = ["sync"] }
+tempfile = "3"

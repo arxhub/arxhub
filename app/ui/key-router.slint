@@ -1,0 +1,14 @@
+export global KeyRouter {
+    in-out property <string> forwarded;
+    pure callback name(string) -> string;
+    callback resolve(KeyEvent) -> string;
+    public function command(event: KeyEvent) -> string {
+        return self.forwarded != "" ? self.forwarded : self.resolve(event);
+    }
+    callback dispatch(string, bool) -> bool;
+    pure callback label(string, int) -> string;
+    public pure function hint(title: string, command: string, revision: int) -> string {
+        let key = self.label(command,revision);
+        return key == "" ? title : title + " (" + key + ")";
+    }
+}

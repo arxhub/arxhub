@@ -1,0 +1,16 @@
+[package]
+name = "arx-pglite-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[dependencies]
+pglite-oxide = "=0.5.1"
+tempfile = "3"
+
+[profile.dev]
+debug = 0

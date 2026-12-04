@@ -1,0 +1,436 @@
+import { KeyRouter } from "key-router.slint";
+import { HotkeyControls } from "plugins/hotkey-settings.slint";
+import { NoteNavigator } from "note-navigation.slint";
+import { Geometry, Metrics, Theme, UiRowIcon, UiScroll, UiStatus } from "@uikit";
+import { BlockRow, FieldRow } from "block-model.slint";
+import { PageProperties } from "page-properties.slint";
+import { DocumentView } from "document.slint";
+import { DesktopNavigation, NavigationDivider, SectionButton } from "shell.slint";
+import { WorkbookView } from "workbook.slint";
+
+import { FileView, FileEntry, PanelGroup, VaultPanel, VaultTreeRow } from "vault-model.slint";
+import { VaultTree } from "vault-tree.slint";
+import { TextFileEditor } from "text-editor.slint";
+import { EditorControls } from "editor-controls.slint";
+
+component FileTree inherits Rectangle {
+    in property <[FileEntry]> files;
+    in property <string> current-file;
+    in property <bool> shared-available;
+    private property <bool> expanded: true;
+    callback open-file(string);
+    callback shared();
+
+    background: Theme.chrome;
+    VerticalLayout {
+        Rectangle {
+            height: Metrics.strip;
+
+            HorizontalLayout {
+                SectionButton {
+                    label: @tr("Рабочая папка");
+                    border-radius: 0px;
+                    selectable: false;
+                    inset: 32px;
+                    accessible-expanded: root.expanded;
+                    horizontal-stretch: 1;
+                    activated => { root.expanded = !root.expanded; }
+
+                    UiRowIcon {
+                        x: 8px;
+                        size: Geometry.xxs-half;
+                        colorize: Theme.muted;
+                        source: root.expanded ? @image-url("icons/chevron-down.svg") : @image-url("icons/chevron-right.svg");
+                        accessible-role: none;
+                    }
+                }
+                if root.shared-available: SectionButton {
+                    width: Metrics.strip;
+                    label: @tr("Общие документы");
+                    glyph-only: true;
+                    glyph: @image-url("icons/folders.svg");
+                    tooltip: true;
+                    selectable: false;
+                    activated => { root.shared(); }
+                }
+            }
+        }
+        tree := UiScroll {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: entries.min-height;
+
+            entries := VerticalLayout {
+                width: tree.visible-width;
+                height: self.min-height;
+
+                if root.expanded: VerticalLayout {
+                    for entry in root.files: SectionButton {
+                        label: entry.label;
+                        min-height: 28px;
+                        border-radius: 0px;
+                        inset: 36px;
+                        glyph-size: 14px;
+                        glyph: entry.view == FileView.workbook ? @image-url("icons/file-spreadsheet.svg") : @image-url("icons/file-text.svg");
+                        tooltip: true;
+                        current: entry.id == root.current-file;
+                        activated => { root.open-file(entry.id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component FileTabs inherits Rectangle {
+    private property <string> history-layer: root.group.current.view == FileView.note ? "document" : root.group.current.view == FileView.workbook ? "workbook" : "source";
+    in property <PanelGroup> group;
+    in property <bool> can-undo;
+    in property <bool> focused;
+    in property <bool> visual;
+    in property <bool> can-redo;
+    in property <bool> can-split;
+    callback split-right();
+    callback open-file(string);
+    callback close-tab(string);
+    callback undo();
+
+    height: Metrics.strip;
+    background: Theme.tab-strip;
+
+    HorizontalLayout {
+        for entry in root.group.tabs: tab := Rectangle {
+            min-width: 64px;
+            preferred-width: 148px;
+            max-width: 156px;
+            horizontal-stretch: 1;
+            private property <bool> active: root.focused && entry.id == root.group.current.id;
+            background: self.active ? Theme.selected : transparent;
+
+            HorizontalLayout {
+                SectionButton {
+                    label: entry.label;
+                    tooltip: true;
+                    inset: 8px;
+                    glyph-size: 14px;
+                    glyph: entry.view == FileView.workbook ? @image-url("icons/file-spreadsheet.svg") : @image-url("icons/file-text.svg");
+                    border-radius: 0px;
+                    current: tab.active;
+                    activated => { root.open-file(entry.id); }
+                }
+                SectionButton {
+                    width: 24px;
+                    label: @tr("Закрыть {}", entry.label);
+                    glyph-only: true;
+                    glyph-size: 14px;
+                    glyph: @image-url("icons/x.svg");
+                    tooltip: true;
+                    selectable: false;
+                    activated => { root.close-tab(entry.id); }
+                }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.group.current.view == FileView.markdown: HorizontalLayout {
+            for mode in [false, true]: SectionButton {
+                width: 80px;
+                inset: 4px;
+                label-alignment: center;
+                label: mode ? @tr("Визуально") : @tr("Исходник");
+                current: mode == root.visual;
+                activated => { EditorControls.set-visual(root.group.current.id, mode); }
+            }
+        }
+        if root.group.current.id != "" && root.group.current.view == FileView.note: SectionButton {
+            width: Metrics.control; glyph-only: true; glyph: @image-url("icons/file-text.svg");
+            label: @tr("Навигация по заметке"); tooltip: true; selectable: false;
+            activated => { NoteNavigator.open(root.group.current.id,"outline",""); }
+        }
+        if root.can-redo: SectionButton {
+            width: Metrics.control;
+            label: KeyRouter.hint(@tr("Повторить правку"),root.history-layer + ".redo",HotkeyControls.revision);
+            glyph-only: true;
+            glyph: @image-url("icons/redo-2.svg");
+            tooltip: true;
+            selectable: false;
+            activated => { EditorControls.redo-file(root.group.current.id); }
+        }
+        SectionButton {
+            width: Metrics.control;
+            label: KeyRouter.hint(@tr("Отменить правку в {}",root.group.current.label),root.history-layer + ".undo",HotkeyControls.revision);
+            glyph-only: true;
+            glyph: @image-url("icons/undo-2.svg");
+            tooltip: true;
+            selectable: false;
+            enabled: root.can-undo;
+            activated => { root.undo(); }
+        }
+        SectionButton {
+            width: Metrics.strip;
+            label: @tr("Разделить вправо");
+            glyph-only: true;
+            glyph: @image-url("icons/columns-2.svg");
+            tooltip: true;
+            selectable: false;
+            enabled: root.can-split;
+            activated => { root.split-right(); }
+        }
+    }
+}
+
+component WorkspacePane inherits HorizontalLayout {
+    in property <VaultPanel> panel;
+    in property <bool> focused;
+    in property <bool> separated;
+    in property <bool> compact-pane;
+    in property <bool> can-split;
+    callback split-right();
+    callback open-file(string);
+    callback close-tab(string);
+    callback undo-file(string);
+    callback edit-note(string, string, string, string);
+    callback edit-cell(string, string, string);
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    if root.separated: Rectangle { width: Geometry.hairline; background: Theme.border; }
+    VerticalLayout {
+        min-width: 0px;
+        FileTabs {
+            group: { tabs: root.panel.tabs, current: root.panel.current };
+            focused: root.focused;
+            can-split: root.can-split;
+            split-right => { root.split-right(); }
+            can-undo: root.panel.can-undo;
+            can-redo: root.panel.can-redo;
+            visual: root.panel.visual;
+            open-file(id) => { root.open-file(id); }
+            close-tab(id) => { root.close-tab(id); }
+            undo => { root.undo-file(root.panel.current.id); }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if root.panel.current.id != "" && root.panel.current.view == FileView.note: DocumentView {
+                file: root.panel.current.id;
+                compact: true;
+                heading: root.panel.current.title;
+                content-padding: root.compact-pane ? 16px : 36px;
+                heading-size: root.compact-pane ? Metrics.heading : 32px;
+                blocks: root.panel.blocks;
+                target: root.panel.target;
+                activated => { if !root.focused { root.open-file(root.panel.current.id); } }
+                edited(id, field, value) => { root.edit-note(root.panel.current.id, id, field, value); }
+            }
+            if root.panel.current.view == FileView.markdown || root.panel.current.view == FileView.text: TextFileEditor {
+                panel: root.panel;
+                activated => { if !root.focused { root.open-file(root.panel.current.id); } }
+            }
+            if root.panel.current.id != "" && root.panel.current.view == FileView.workbook: WorkbookView {
+                rows: root.panel.sheet.rows;
+                columns: root.panel.sheet.columns;
+                sheet-label: root.panel.sheet.label;
+                sheet-range: root.panel.sheet.range;
+                sheet-size: root.panel.sheet.size;
+                sheet-error: root.panel.sheet.error;
+                cell-selected => { if !root.focused { root.open-file(root.panel.current.id); } }
+                edit-cell(key, value) => { root.edit-cell(root.panel.current.id, key, value); }
+            }
+            if root.panel.current.id != "" && root.panel.current.view == FileView.unavailable: UiStatus {
+                text: @tr("Представление файла недоступно");
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+export component DesktopWorkspace inherits Rectangle {
+    in property <bool> vault-browser-enabled;
+    in property <[VaultTreeRow]> vault-tree;
+    in property <[VaultPanel]> vault-panels;
+    callback toggle-folder(string);
+    callback vault-actions(string);
+    callback edit-vault-block(string, string, string, string);
+    callback edit-vault-cell(string, string, string);
+    in property <[FileEntry]> files;
+    in property <[PanelGroup]> groups;
+    in property <int> focused-group;
+    in property <[BlockRow]> blocks;
+    in property <[FieldRow]> sheet-rows;
+    in property <[string]> sheet-columns;
+    in property <string> sheet-label;
+    in property <string> sheet-range;
+    in property <string> sheet-size;
+    in property <string> sheet-error;
+    in property <bool> tree-collapsed;
+    in property <length> navigation-available;
+    in property <bool> shared-available;
+    in property <bool> can-undo;
+    in property <bool> workbook-can-undo;
+    private property <length> tree-width: root.tree-collapsed ? 0px : DesktopNavigation.width-for(root.navigation-available);
+    private property <bool> compact-pane: (root.width - root.tree-width) / max(1, root.vault-browser-enabled ? root.vault-panels.length : root.groups.length) < 272px;
+    callback split-right();
+    callback open-file(string);
+    callback close-tab(string);
+    callback edit-note(string, string, string);
+    callback edit-cell(string, string);
+    callback undo-file(string);
+    callback shared();
+
+    clip: true;
+    HorizontalLayout {
+        if !root.tree-collapsed && root.vault-browser-enabled: VaultTree {
+            width: root.tree-width;
+            rows: root.vault-tree;
+            current-file: root.focused-group >= 0 && root.focused-group < root.vault-panels.length ? root.vault-panels[root.focused-group].current.id : "";
+            open-file(id) => { root.open-file(id); }
+            toggle-folder(id) => { root.toggle-folder(id); }
+            show-actions(id) => { root.vault-actions(id); }
+        }
+        if !root.tree-collapsed && !root.vault-browser-enabled: FileTree {
+            width: root.tree-width;
+            files: root.files;
+            current-file: root.focused-group >= 0 && root.focused-group < root.groups.length ? root.groups[root.focused-group].current.id : "";
+            shared-available: root.shared-available;
+            open-file(id) => { root.open-file(id); }
+            shared => { root.shared(); }
+        }
+        if !root.tree-collapsed: Rectangle { width: Geometry.hairline; }
+
+        for panel[index] in (root.vault-browser-enabled ? root.vault-panels : []): WorkspacePane {
+            panel: panel;
+            focused: index == root.focused-group;
+            separated: index > 0;
+            can-split: root.vault-panels.length == 1 && panel.tabs.length > 1;
+            split-right => { root.split-right(); }
+            compact-pane: root.compact-pane;
+            open-file(id) => { root.open-file(id); }
+            close-tab(id) => { root.close-tab(id); }
+            undo-file(id) => { root.undo-file(id); }
+            edit-note(file, id, field, value) => { root.edit-vault-block(file, id, field, value); }
+            edit-cell(file, key, value) => { root.edit-vault-cell(file, key, value); }
+        }
+        for group[index] in (root.vault-browser-enabled ? [] : root.groups): WorkspacePane {
+            panel: {
+                tabs: group.tabs, current: group.current, blocks: root.blocks,
+                sheet: { rows: root.sheet-rows, columns: root.sheet-columns, label: root.sheet-label, range: root.sheet-range, size: root.sheet-size, error: root.sheet-error },
+                can-undo: group.current.view == FileView.note ? root.can-undo : group.current.view == FileView.workbook && root.workbook-can-undo,
+                target: "",
+            };
+            focused: index == root.focused-group;
+            separated: index > 0;
+            can-split: root.groups.length == 1 && group.tabs.length > 1;
+            split-right => { root.split-right(); }
+            compact-pane: root.compact-pane;
+            open-file(id) => { root.open-file(id); }
+            close-tab(id) => { root.close-tab(id); }
+            undo-file(id) => { root.undo-file(id); }
+            edit-note(file, id, field, value) => { root.edit-note(id, field, value); }
+            edit-cell(file, key, value) => { root.edit-cell(key, value); }
+        }
+
+        if root.groups.length == 0 && root.vault-panels.length == 0: Rectangle { horizontal-stretch: 1; }
+    }
+    // Keep the divider's mouse target above the adjacent editor.
+    if !root.tree-collapsed: NavigationDivider {
+        x: root.tree-width; height: root.height;
+        available: root.navigation-available; frame-height: root.height;
+    }
+
+}
+
+export component DesktopFileDetails inherits Rectangle {
+    in property <FileEntry> file;
+    in property <BlockRow> properties;
+    background: Theme.chrome;
+    scroll := UiScroll {
+        content-width: self.visible-width;
+        content-height: details.min-height;
+        details := VerticalLayout {
+            width: scroll.visible-width;
+            height: self.min-height;
+            padding: Geometry.xs-half;
+            spacing: Geometry.unit;
+            alignment: start;
+            Text { text: @tr("Сведения о файле"); color: Theme.text; font-size: Metrics.ui; font-weight: 600; }
+            Rectangle { height: Geometry.unit * 2; }
+            UiStatus { text: @tr("Путь"); }
+            Text { text: root.file.path == "" ? root.file.label : root.file.path; color: Theme.text; font-size: Metrics.ui; wrap: char-wrap; }
+            Rectangle { height: Geometry.unit * 2; }
+            UiStatus { text: @tr("Тип"); }
+            Text {
+                text: root.file.view == FileView.note ? @tr("Заметка ArxCompose")
+                    : root.file.view == FileView.workbook ? @tr("Таблица")
+                    : root.file.view == FileView.markdown ? "Markdown"
+                    : root.file.view == FileView.text ? @tr("Текст") : @tr("Файл");
+                color: Theme.text;
+                font-size: Metrics.ui;
+            }
+            if root.file.view == FileView.note: PageProperties {
+                file: root.file.id;
+                data: root.properties;
+            }
+        }
+    }
+}
+
+export component DesktopTitleBar inherits Rectangle {
+    in property <FileEntry> file;
+    in property <bool> tree-collapsed;
+    in property <bool> dirty;
+    callback save();
+    callback toggle-tree();
+    height: Metrics.strip;
+    background: Theme.frame;
+
+    mark := Rectangle {
+        x: 0px;
+        width: root.height;
+        height: root.height;
+        Image {
+            width: Geometry.md-half;
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: @image-url("../assets/icon.svg");
+        }
+    }
+    tree := SectionButton {
+        x: mark.width;
+        width: min(root.width / 3, name.preferred-width + 2 * self.inset);
+        height: parent.height;
+        label: root.file.vault-name == "" ? @tr("Хранилища") : root.file.vault-name;
+        a11y-label: root.tree-collapsed ? @tr("Показать дерево файлов") : @tr("Скрыть дерево файлов");
+        selectable: false;
+        tooltip: true;
+        activated => { root.toggle-tree(); }
+        name := Text { visible: false; text: tree.label; font-size: Metrics.ui; }
+    }
+    UiStatus {
+        x: max(tree.x + tree.width, root.width - save-all.x);
+        width: max(0px, root.width - 2 * self.x);
+        text: root.file.title;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    save-all := SectionButton {
+        visible: root.dirty;
+        x: root.width - Metrics.strip - self.width;
+        y: (root.height - self.height) / 2;
+        width: save-measure.preferred-width + 2 * self.inset;
+        height: Metrics.control;
+        label: @tr("Сохранить всё");
+        label-size: Metrics.meta;
+        label-weight: 600;
+        label-alignment: center;
+        selectable: false;
+        activated => { root.save(); }
+        save-measure := Text {
+            visible: false;
+            text: parent.label;
+            font-size: parent.label-size;
+            font-weight: parent.label-weight;
+        }
+    }
+}

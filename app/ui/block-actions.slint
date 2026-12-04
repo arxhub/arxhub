@@ -1,0 +1,70 @@
+import { KeyRouter } from "key-router.slint";
+import { HotkeyControls } from "plugins/hotkey-settings.slint";
+import { BlockSelectionControls } from "block-selection.slint";
+import { Metrics, UiActionRow } from "@uikit";
+import { BlockActionEntry, EditorControls } from "editor-controls.slint";
+
+import { SlashPicker } from "slash-picker.slint";
+
+export component BlockActions inherits UiActionRow {
+    in property <string> file;
+    in property <string> block;
+    private property <[BlockActionEntry]> actions;
+    width: root.touch ? Metrics.touch : Metrics.control;
+    height: self.width;
+    label: @tr("Действия блока");
+    glyph-only: true;
+    glyph: root.touch || root.block == "" ? @image-url("icons/ellipsis.svg") : @image-url("icons/grip-vertical.svg");
+    selectable: false;
+    tooltip: !root.touch;
+    activated => {
+        if !root.touch && root.block != "" && (root.click-modifiers.shift || root.click-modifiers.control || root.click-modifiers.meta) {
+            BlockSelectionControls.pick(root.file,root.block,root.click-modifiers.shift ? "extend" : "toggle");
+            BlockSelectionControls.focus-serial += 1;
+            return;
+        }
+        root.actions = EditorControls.block-actions(root.file, root.block);
+        if root.actions.length > 0 {
+            if root.touch {
+                EditorControls.phone-menu = {file: root.file, block: root.block, actions: root.actions};
+            } else { menu.show({x: 0px, y: root.height}); }
+        }
+    }
+    menu := ContextMenuArea {
+        Menu {
+            for action in root.actions: MenuItem {
+                title: KeyRouter.hint(action.label,action.id,HotkeyControls.revision);
+                activated => {
+                    if action.insertion && action.id == "" {
+                        SlashPicker.anchor-x = root.absolute-position.x;
+                        SlashPicker.anchor-y = root.absolute-position.y;
+                        SlashPicker.open-for(root.file, root.block);
+                    } else { EditorControls.run-block-action(root.file, root.block, action.id); }
+                }
+            }
+        }
+    }
+    if root.touch && root.block != "": phone-handle := TouchArea {
+        private property <bool> held;
+        private property <bool> cancelled;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {self.held = false; self.cancelled = false;}
+            if event.kind == PointerEventKind.cancel {self.cancelled = true;}
+        }
+        moved => {
+            if abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > Metrics.control / 2 {
+                self.cancelled = true;
+            }
+        }
+        clicked => { if !self.held && !self.cancelled {root.activated();} }
+        Timer {
+            running: phone-handle.pressed && !phone-handle.held && !phone-handle.cancelled;
+            interval: 500ms;
+            triggered => {
+                phone-handle.held = true;
+                if BlockSelectionControls.picking {root.activated();}
+                else {BlockSelectionControls.command(root.file,root.block,"select");}
+            }
+        }
+    }
+}

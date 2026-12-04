@@ -1,0 +1,143 @@
+import { KeyRouter } from "key-router.slint";
+import { Geometry, Metrics, Theme, UiField, UiScroll, UiStatus } from "@uikit";
+import { BlockRangeFocus, DocHit, EditorControls } from "editor-controls.slint";
+import { SectionButton } from "shell.slint";
+
+export global NoteNavigator {
+    in-out property <string> file;
+    in-out property <string> mode;
+    in-out property <string> origin;
+    in-out property <string> query;
+    in-out property <[DocHit]> snapshot;
+    in-out property <[DocHit]> hits;
+    in-out property <int> active;
+    private property <string> find-file;
+    private property <string> find-query;
+    private property <int> find-index: -1;
+    public function repeat-find(file: string, origin: string, backwards: bool) -> bool {
+        if self.find-file != file || self.find-query == "" { return false; }
+        let matches = EditorControls.doc-hits(file, "find", self.find-query, origin);
+        if matches.length == 0 { self.open(file, "find", origin); return true; }
+        self.find-index = mod(self.find-index + matches.length + (backwards ? -1 : 1), matches.length);
+        return EditorControls.visit-hit(file, origin, matches[self.find-index]);
+    }
+    in-out property <BlockRangeFocus> return-range;
+    public function dismiss() {
+        let selection = self.return-range;
+        self.close();
+        if selection.file != "" {
+            EditorControls.block-focus = {};
+            EditorControls.range-focus = selection;
+            EditorControls.focus-serial += 1;
+        }
+    }
+    public function close() { self.file = ""; self.snapshot = []; self.hits = []; }
+    public function open(file: string, mode: string, origin: string) {
+        if self.file != file { self.return-range = {}; }
+        self.file = file;
+        self.origin = origin == "" && EditorControls.active-paragraph.file == file ? EditorControls.active-paragraph.block : origin;
+        self.mode = mode;
+        self.query = mode == "find" && file == self.find-file ? self.find-query : "";
+        self.active = 0;
+        self.snapshot = mode == "find" ? [] : EditorControls.doc-hits(file, mode, "", self.origin);
+        self.hits = mode == "find" && self.query != "" ? EditorControls.doc-hits(file, mode, self.query, self.origin) : self.snapshot;
+        if mode == "find" && file == self.find-file && self.hits.length > 0 { self.active = clamp(self.find-index, 0, self.hits.length - 1); }
+    }
+    public function search(value: string) {
+        self.query = value;
+        self.active = 0;
+        self.hits = self.mode == "find" ? EditorControls.doc-hits(self.file, self.mode, value, self.origin)
+            : EditorControls.filter-doc-hits(self.snapshot, value);
+    }
+    public function choose(index: int) {
+        if index < 0 || index >= self.hits.length { return; }
+        let file = self.file;
+        let origin = self.origin;
+        let hit = self.hits[index];
+        let mode = self.mode;
+        if mode == "find" { self.find-file = self.file; self.find-query = self.query; self.find-index = index; }
+        self.close();
+        if mode == "pick" { EditorControls.bind-live(file, origin, hit); }
+        else { EditorControls.visit-hit(file, origin, hit); }
+    }
+}
+
+export component NavigationOverlay inherits Rectangle {
+    in property <bool> touch;
+    TouchArea { clicked => { NoteNavigator.dismiss(); } }
+    card := Rectangle {
+        width: min(parent.width, 420px);
+        x: parent.width - self.width;
+        background: Theme.canvas;
+        border-width: Geometry.hairline;
+        border-color: Theme.border;
+        TouchArea { }
+        keys := FocusScope {
+            init => { if NoteNavigator.mode != "find" && NoteNavigator.mode != "pick" { self.focus(); } }
+            key-pressed(ev) => {
+                let id=KeyRouter.command(ev);
+                if id == "dialog.close" || ev.text == Key.Back { NoteNavigator.dismiss(); return accept; }
+                if NoteNavigator.hits.length > 0 {
+                    if id == "navigator.next" { NoteNavigator.active = mod(NoteNavigator.active + 1, NoteNavigator.hits.length); return accept; }
+                    if id == "navigator.previous" { NoteNavigator.active = mod(NoteNavigator.active + NoteNavigator.hits.length - 1, NoteNavigator.hits.length); return accept; }
+                }
+                return reject;
+            }
+            VerticalLayout {
+                padding: Geometry.xs-half;
+                spacing: Geometry.unit;
+                HorizontalLayout {
+                    if NoteNavigator.mode == "pick": Text { text: @tr("Исходный блок"); color: Theme.text; font-size: Metrics.heading; vertical-alignment: center; }
+                    if NoteNavigator.mode != "pick": HorizontalLayout {
+                        for mode in ["outline", "find", "backlinks"]: SectionButton {
+                            label: mode == "outline" ? @tr("Оглавление") : mode == "find" ? @tr("Поиск") : root.touch ? @tr("Ссылки") : @tr("Ссылки сюда");
+                            a11y-label: mode == "backlinks" ? @tr("Ссылки сюда") : self.label;
+                            touch: root.touch; label-alignment: center; current: NoteNavigator.mode == mode;
+                            activated => { NoteNavigator.open(NoteNavigator.file, mode, NoteNavigator.origin); }
+                        }
+                    }
+                    SectionButton {
+                        width: root.touch ? Metrics.touch : Metrics.control;
+                        label: @tr("Закрыть"); glyph-only: true; glyph: @image-url("icons/x.svg"); selectable: false;
+                        activated => { NoteNavigator.dismiss(); }
+                    }
+                }
+                if NoteNavigator.mode == "find" || NoteNavigator.mode == "pick": UiField {
+                    touch: root.touch; model-text: NoteNavigator.query;
+                    placeholder-text: NoteNavigator.mode == "find" ? @tr("Найти в заметке") : @tr("Название файла или текст блока");
+                    init => { self.focus(); }
+                    edited(value) => { NoteNavigator.search(value); }
+                    accepted => { NoteNavigator.choose(NoteNavigator.active); }
+                }
+                if NoteNavigator.hits.length == 0: UiStatus {
+                    text: NoteNavigator.mode == "outline" ? @tr("В заметке нет заголовков") :
+                        NoteNavigator.mode == "backlinks" ? @tr("Входящих ссылок нет") :
+                        NoteNavigator.query != "" ? @tr("Совпадений нет") : "";
+                }
+                results := UiScroll {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: rows.min-height;
+                    rows := VerticalLayout {
+                        width: results.visible-width;
+                        height: self.min-height;
+                        for hit[i] in NoteNavigator.hits: SectionButton {
+                            label: hit.label; description: hit.context; touch: root.touch;
+                            min-height: hit.context != "" || root.touch ? Metrics.touch : Metrics.control;
+                            preferred-height: hit.context != "" ? Metrics.touch : root.touch ? Metrics.touch : Metrics.control;
+                            inset: Geometry.unit * (2 + max(0, hit.depth - 1) * 3);
+                            label-alignment: left; current: NoteNavigator.active == i;
+                            changed current => {
+                                if self.current {
+                                    if self.y < -results.content-y { results.content-y = -self.y; }
+                                    else if self.y + self.height > -results.content-y + results.visible-height { results.content-y = results.visible-height - self.y - self.height; }
+                                }
+                            }
+                            activated => { NoteNavigator.choose(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

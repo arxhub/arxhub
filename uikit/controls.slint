@@ -1,0 +1,188 @@
+import { Button, ComboBox, LineEdit, Slider, ScrollView, Switch, TextEdit } from "std-widgets.slint";
+import { ControlSize, Geometry, Metrics, Theme } from "theme.slint";
+
+export component UiButton inherits Button {
+    icon-size: Geometry.height-for(root.size, root.touch) / 2;
+    in property <bool> touch;
+    in property <ControlSize> size: ControlSize.xs;
+    min-height: Geometry.height-for(root.size, root.touch);
+}
+
+export component UiSelect inherits ComboBox {
+    in property <bool> touch;
+    min-width: 0px;
+    min-height: Geometry.height-for(ControlSize.xs, root.touch);
+}
+
+export component UiSlider inherits Slider {
+    in property <bool> touch;
+    min-height: Geometry.height-for(ControlSize.xs, root.touch);
+}
+
+export component UiToggle inherits Switch {
+    in property <bool> touch;
+    in property <ControlSize> size: ControlSize.xs;
+    min-height: Geometry.height-for(root.size, root.touch);
+}
+
+export component UiField inherits LineEdit {
+    in property <bool> touch;
+    in property <string> model-text;
+    min-width: 0px;
+    in property <ControlSize> size: ControlSize.xs;
+    min-height: Geometry.height-for(root.size, root.touch);
+    font-size: touch ? Metrics.body : Metrics.ui;
+    text: root.model-text;
+    changed model-text => {
+        if root.text != root.model-text {
+            root.text = root.model-text;
+        }
+    }
+}
+
+export component UiEditor inherits TextEdit {
+    in property <bool> touch;
+    in property <string> model-text;
+    min-height: touch ? Geometry.xxxxl : Geometry.xxxl;
+    font-size: Metrics.body;
+    wrap: word-wrap;
+    text: root.model-text;
+    changed model-text => {
+        if root.text != root.model-text {
+            root.text = root.model-text;
+        }
+    }
+}
+
+export component UiInlineInput inherits Rectangle {
+    in property <string> model-text;
+    in property <bool> single-line: true;
+    in property <float> line-height-factor: 1;
+    in property <length> text-row-height;
+    out property <length> text-height: input.preferred-height;
+    in property <bool> handle-keys;
+    in property <bool> paint-text-selection: true;
+    callback clipboard-action(string) -> bool;
+    in property <[string]> selection-actions;
+    callback selection-action(int);
+    in property <bool> show-focus-ring: true;
+    in property <length> input-inset: Geometry.unit * 2;
+    in property <length> font-size: Metrics.ui;
+    in property <int> font-weight: 400;
+    in property <string> font-family;
+    in property <bool> font-italic;
+    in property <brush> text-color: Theme.text;
+    in property <TextHorizontalAlignment> horizontal-alignment;
+    out property <bool> has-focus: input.has-focus;
+    out property <int> cursor-offset: input.cursor-position-byte-offset;
+    out property <int> anchor-offset: input.anchor-position-byte-offset;
+    out property <Point> caret-point;
+    public function set-caret(offset: int) { input.set-selection-offsets(offset, offset); }
+    public function set-selection(anchor: int, cursor: int) {
+        // Slint clamps offsets against the current input buffer before the model change callback runs.
+        if input.text != root.model-text { input.text = root.model-text; }
+        input.set-selection-offsets(anchor, cursor);
+    }
+    public function restore-model-text() { input.text = root.model-text; }
+    callback activated();
+    callback edited(string);
+    callback key-pressed(KeyEvent, string, int, int) -> EventResult;
+
+    min-width: 0px;
+    min-height: root.text-row-height > 0px ? max(root.text-row-height, round(input.preferred-height / Geometry.unit) * Geometry.unit)
+        : root.single-line ? Metrics.control : max(Metrics.control, input.preferred-height + Geometry.unit * 2);
+    preferred-height: root.min-height;
+    vertical-stretch: 0;
+    border-color: Theme.focus;
+    border-width: root.has-focus && root.show-focus-ring ? Geometry.focus-ring : 0px;
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-value: input.text;
+    accessible-action-set-value(value) => { input.text = value; root.edited(value); }
+    accessible-action-set-selection-offsets(anchor, focus) => { input.set-selection-offsets(anchor, focus); }
+
+    TouchArea { clicked => { input.focus(); } }
+
+    ContextMenuArea {
+        Menu {
+            for title[i] in root.selection-actions: MenuItem {
+                title: title;
+                activated => { root.selection-action(i); }
+            }
+            MenuItem { title: @tr("Вырезать"); activated => { if !root.clipboard-action("cut") { input.cut(); } } }
+            MenuItem { title: @tr("Копировать"); activated => { if !root.clipboard-action("copy") { input.copy(); } } }
+            MenuItem { title: @tr("Вставить"); activated => { if !root.clipboard-action("paste") { input.paste(); } } }
+            MenuItem { title: @tr("Выделить всё"); activated => { input.select-all(); } }
+        }
+
+        Rectangle {
+            x: root.input-inset;
+            width: max(0px, parent.width - 2 * self.x);
+            height: parent.height;
+            clip: true;
+
+            input := TextInput {
+                x: 0px;
+                width: root.single-line ? max(parent.width, self.preferred-width + 2px) : parent.width;
+                height: parent.height;
+                text: root.model-text;
+                color: root.text-color;
+                font-size: root.font-size;
+                font-weight: root.font-weight;
+                font-family: root.font-family;
+                font-italic: root.font-italic;
+                single-line: root.single-line;
+                line-height-factor: root.line-height-factor;
+                wrap: root.single-line ? no-wrap : word-wrap;
+                horizontal-alignment: root.horizontal-alignment;
+                vertical-alignment: center;
+                selection-background-color: root.paint-text-selection ? Theme.selected : transparent;
+                selection-foreground-color: root.paint-text-selection ? Theme.selected-text : Theme.text;
+                accessible-role: none;
+
+                edited => { root.edited(self.text); }
+                key-pressed(event) => {
+                    if !root.handle-keys || self.preedit-text != "" { return reject; }
+                    return root.key-pressed(event, self.text, self.anchor-position-byte-offset, self.cursor-position-byte-offset);
+                }
+                cursor-position-changed(cursor) => {
+                    root.caret-point = { x: cursor.x + self.x + root.input-inset, y: cursor.y };
+                    if root.single-line {
+                        if cursor.x + self.x < 0px { self.x = -cursor.x; }
+                        else if cursor.x + self.x > parent.width - 2px {
+                            self.x = min(0px, parent.width - 2px - cursor.x);
+                        }
+                        self.x = max(parent.width - self.width, self.x);
+                    }
+                }
+            }
+        }
+    }
+
+    // Range adornments share the input's box and must paint above its native text.
+    Rectangle { z: 1; @children }
+
+    changed model-text => {
+        if input.text != root.model-text { input.text = root.model-text; }
+    }
+    changed has-focus => {
+        if root.has-focus { root.activated(); }
+    }
+}
+
+export component UiCard inherits Rectangle {
+    background: Theme.chrome;
+    border-color: Theme.border;
+    border-width: Geometry.hairline;
+    border-radius: Geometry.unit * 2;
+}
+
+export component UiScroll inherits ScrollView {
+    horizontal-scrollbar-policy: always-off;
+}
+
+export component UiStatus inherits Text {
+    color: Theme.muted;
+    font-size: Metrics.meta;
+    vertical-alignment: center;
+}

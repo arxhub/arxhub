@@ -1,0 +1,25 @@
+import { BlockRow } from "block-model.slint";
+import { Theme, Metrics } from "@uikit";
+import { UiCard } from "@uikit";
+
+export component UnavailableView inherits UiCard {
+    in property <BlockRow> block;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 4px;
+
+        Text {
+            text: "Блок недоступен";
+            font-size: Metrics.body;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Text {
+            text: root.block.label == "" ? root.block.kind : root.block.label;
+            font-size: Metrics.ui;
+            color: Theme.muted;
+            overflow: elide;
+        }
+    }
+}

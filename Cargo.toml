@@ -1,0 +1,23 @@
+[workspace]
+members = ["compose", "plugins/media", "core", "editor", "hotkeys", "app", "foundation", "collaboration", "relay", "space", "budget", "query", "siyuan", "uikit", "uikit/harness"]
+resolver = "3"
+exclude = ["deprecated"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.94"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+arx-core = { path = "core" }
+arx-hotkeys = { path = "hotkeys" }
+arx-editor = { path = "editor" }
+arx-siyuan = { path = "siyuan" }
+serde_json = "1"
+slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-2"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+debug = 0

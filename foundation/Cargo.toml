@@ -1,0 +1,17 @@
+[package]
+name = "arx-foundation"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+arx-core.workspace = true
+cap-std = "3.4"
+cap-fs-ext = "3.4"
+toml = "1"
+uuid = { version = "1", features = ["v4"] }
+fs4 = { version = "0.13", features = ["sync"] }
+
+[dev-dependencies]
+tempfile = "3"

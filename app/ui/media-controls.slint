@@ -1,0 +1,13 @@
+export global MediaControls {
+    in-out property <string> file;
+    in-out property <string> block;
+    in-out property <string> message;
+    in-out property <image> frame;
+    in-out property <bool> playing;
+    in-out property <bool> supported;
+    in-out property <float> position;
+    in-out property <float> duration;
+    callback play(string, string);
+    callback seek(float);
+    callback stop();
+}

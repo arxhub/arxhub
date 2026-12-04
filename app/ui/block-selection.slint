@@ -1,0 +1,22 @@
+export global BlockSelectionControls {
+    in-out property <string> file;
+    in-out property <[string]> ids;
+    in-out property <bool> picking;
+    in-out property <int> revision;
+    in-out property <bool> dragging;
+    in-out property <bool> text-dragging;
+    in-out property <string> text-file;
+    in-out property <string> text-anchor;
+    in-out property <length> drag-x;
+    in-out property <length> drag-y;
+    in-out property <length> tip-x;
+    in-out property <length> tip-y;
+    in-out property <int> focus-serial;
+    callback pick(string, string, string);
+    callback range(string, string, string);
+    callback hit(string, length, length) -> string;
+    callback bounds(string, string, string, length, length, length, length);
+    callback marquee(string, length, length, length, length);
+    pure callback has(string, string, [string]) -> bool;
+    callback command(string, string, string) -> bool;
+}

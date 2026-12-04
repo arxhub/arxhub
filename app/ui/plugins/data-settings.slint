@@ -1,0 +1,78 @@
+import { Geometry, Metrics, Theme, UiButton, UiChoiceGroup, UiStatus } from "@uikit";
+import { SettingsNavItem, SettingsBody, SettingsBodyRow, SettingsSection } from "../settings-section.slint";
+import { VaultChoice } from "../vault-model.slint";
+import { AttachmentControls, AttachmentSection } from "attachment-settings.slint";
+
+export global DataControls {
+    out property <SettingsNavItem> navigation: {
+        glyph: @image-url("../icons/folders.svg"),
+        description: self.has-attachments ? @tr("Хранилища и вложения") : @tr("Хранилища"),
+    };
+    in property <bool> has-attachments;
+    in property <[VaultChoice]> vaults;
+    in property <bool> can-connect;
+    callback open-documents(string, string);
+}
+
+export component DataSection inherits SettingsSection {
+    private property <string> active: root.page == "" && !root.touch ? "vaults" : root.page;
+    private property <[{ id: string, title: string, hint: string }]> pages: [
+        { id: "vaults", title: @tr("Хранилища"), hint: @tr("Файлы и состояние обмена") },
+        { id: "attachments", title: @tr("Вложения"), hint: AttachmentControls.navigation.description },
+    ];
+    if !root.touch && root.vault-id == "": HorizontalLayout {
+        height: Metrics.strip;
+        padding-top: Geometry.unit;
+        padding-bottom: Geometry.unit;
+        padding-left: Geometry.xl-half;
+        spacing: Geometry.unit;
+        alignment: start;
+        UiChoiceGroup {
+            horizontal: true;
+            labels: DataControls.has-attachments ? [root.pages[0].title, root.pages[1].title] : [root.pages[0].title];
+            width: self.labels.length * Geometry.xl * 2 + (self.labels.length - 1) * self.spacing;
+            selected: root.active == "attachments" ? 1 : 0;
+            choose(i) => { root.open-detail(root.pages[i].id, root.pages[i].title); }
+        }
+    }
+    if root.touch && root.active == "": SettingsBody {
+        touch: true;
+        for entry in root.pages: VerticalLayout {
+            if entry.id == "vaults" || DataControls.has-attachments: SettingsBodyRow {
+                touch: true; label: entry.title; description: entry.hint;
+                activated => { root.open-detail(entry.id, entry.title); }
+            }
+        }
+    }
+    if root.active == "vaults": Rectangle {
+        vertical-stretch: 1;
+        // Keep the list mounted while inspecting a vault so Back restores its scroll position.
+        SettingsBody {
+            visible: root.vault-id == "";
+            touch: root.touch;
+            for vault in DataControls.vaults: SettingsBodyRow {
+                touch: root.touch; label: vault.label;
+                glyph: vault.shared ? @image-url("../icons/cloud.svg") : @image-url("../icons/folder.svg");
+                description: vault.shared ? (vault.delivery == "" ? @tr("Требуется подключение") : vault.delivery) : @tr("На этом устройстве");
+                activated => { root.vault-id = vault.id; }
+            }
+            UiButton { touch: root.touch; text: @tr("Создать хранилище"); clicked => { DataControls.open-documents("create", ""); } }
+            if DataControls.can-connect: UiButton { touch: root.touch; text: @tr("Подключить общее"); clicked => { DataControls.open-documents("connect", ""); } }
+        }
+        for vault in DataControls.vaults: Rectangle {
+            visible: root.vault-id == vault.id;
+            if root.vault-id == vault.id: SettingsBody {
+                touch: root.touch;
+                Text { text: vault.label; font-size: Metrics.heading; color: Theme.text; wrap: word-wrap; }
+                UiStatus { text: vault.shared ? @tr("Общее хранилище") : @tr("На этом устройстве"); }
+                if vault.shared: UiStatus { text: vault.delivery; wrap: word-wrap; }
+                UiButton {
+                    touch: root.touch;
+                    text: vault.shared && !vault.ready ? @tr("Подключить профиль") : @tr("Открыть в Документах");
+                    clicked => { DataControls.open-documents(vault.shared && !vault.ready ? "connect" : "open", vault.id); }
+                }
+            }
+        }
+    }
+    if root.active == "attachments" && DataControls.has-attachments: AttachmentSection { touch: root.touch; }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "arx-budget"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+arx-collaboration = { path = "../collaboration", optional = true }
+arx-core.workspace = true
+arx-query = { path = "../query", optional = true }
+automerge = { version = "0.12", features = ["wasm"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+thiserror = "2"
+
+[features]
+shared = ["dep:arx-collaboration"]
+query = ["dep:arx-query"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tempfile = "3"

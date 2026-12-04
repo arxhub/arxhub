@@ -1,0 +1,61 @@
+import { Geometry, Metrics, Theme } from "@uikit";
+import { BlockRow } from "block-model.slint";
+import { EditorControls } from "editor-controls.slint";
+import { NoteInput } from "paragraph.slint";
+
+export component FormulaView inherits Rectangle {
+    in property <BlockRow> block;
+    in property <string> file;
+    in property <string> live-file;
+    in property <string> live-block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+
+    private property <string> latex: root.block.rows[0].fields[0].value;
+    private property <image> preview: EditorControls.equation(editor.has-focus ? "" : root.latex, true, Theme.text);
+    private property <length> scale: Metrics.body / 48;
+    private property <length> equation-width: root.preview.width * root.scale;
+    private property <length> equation-height: root.preview.height * root.scale;
+    min-width: 0px;
+    min-height: max(root.touch ? Metrics.touch : Metrics.control,
+        root.equation-height + 2 * Geometry.unit, editor.has-focus ? editor.min-height : fallback.preferred-height);
+    preferred-height: self.min-height;
+
+    picture := Image {
+        visible: !editor.has-focus && root.preview.width > 0;
+        source: root.preview;
+        width: min(root.width, root.equation-width);
+        height: root.equation-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+    }
+    fallback := Text {
+        visible: !editor.has-focus && !picture.visible;
+        text: root.latex == "" ? @tr("Формула LaTeX") : root.latex;
+        width: parent.width;
+        height: parent.height;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: char-wrap;
+        font-family: "monospace";
+        font-size: Metrics.body;
+        color: root.latex == "" ? Theme.muted : Theme.text;
+    }
+    editor := NoteInput {
+        width: parent.width;
+        height: parent.height;
+        opacity: self.has-focus ? 1 : 0;
+        accessible-label: @tr("Формула LaTeX");
+        file: root.file; live-file:root.live-file; live-block:root.live-block;
+        block-id: root.block.id;
+        code: true;
+        model-text: root.latex;
+        font-size: Metrics.body;
+        parts: [{id:root.block.id, text:root.latex}];
+        activated => { root.activated(); }
+        edited(value) => { root.edited("text", value); }
+    }
+}

@@ -1,0 +1,50 @@
+import { Geometry, Metrics, Theme } from "@uikit";
+import { BlockRow } from "block-model.slint";
+import { SectionButton } from "shell.slint";
+
+export component ReadOnlyBlock inherits Text {
+    in property <BlockRow> block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+    text: root.block.label;
+    color: Theme.text;
+    font-size: Metrics.body;
+    wrap: word-wrap;
+}
+
+export component DocumentLinkBlock inherits VerticalLayout {
+    in property <BlockRow> block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+
+    SectionButton {
+        label: root.block.label;
+        touch: root.touch;
+        label-alignment: left;
+        glyph: @image-url("icons/file-text.svg");
+        tooltip: !root.touch;
+        selectable: false;
+        activated => {
+            root.activated();
+            root.edited("open-link", "");
+        }
+    }
+}
+
+export component DividerBlock inherits Rectangle {
+    in property <BlockRow> block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+    min-height: Geometry.xxs;
+    Rectangle {
+        height: Geometry.hairline;
+        y: (parent.height - self.height) / 2;
+        background: Theme.border;
+    }
+}

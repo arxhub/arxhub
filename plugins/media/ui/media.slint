@@ -1,0 +1,49 @@
+import { BlockRow, EditorControls, MediaControls } from "@compose-ui";
+import { Theme, Geometry, Metrics, UiButton, UiInlineInput, UiSlider, UiStatus } from "@uikit";
+
+export component MediaBlock inherits VerticalLayout {
+    in property <BlockRow> block;
+    in property <string> file;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+    private property <bool> has-file: root.block.rows[0].fields[0].value != "";
+    private property <bool> active: MediaControls.file == root.file && MediaControls.block == root.block.id;
+    min-width: 0px;
+    spacing: Geometry.unit;
+    if root.active && root.block.kind == "video_block" && MediaControls.frame.width > 0: Image {
+        source: MediaControls.frame;
+        horizontal-stretch: 1;
+        min-width: 0px;
+        preferred-width: 0px;
+        height: min(self.width * self.source.height / max(1, self.source.width), Metrics.touch * 6);
+        image-fit: contain;
+    }
+    HorizontalLayout {
+        spacing: Geometry.unit;
+        if root.has-file && MediaControls.supported: UiButton {
+            touch: root.touch;
+            text: root.active && MediaControls.playing ? @tr("Пауза") : @tr("Воспроизвести");
+            clicked => { root.activated(); MediaControls.play(root.file,root.block.id); }
+        }
+        if root.has-file: UiButton { touch: root.touch; text: @tr("Оригинал"); clicked => { root.activated(); root.edited("open-asset",""); } }
+        if root.has-file: Text { text: root.block.label; font-size: Metrics.ui; color: Theme.text; overflow: elide; vertical-alignment:center; }
+        UiButton {
+            touch: root.touch;
+            text: root.has-file ? @tr("Заменить") : root.block.kind == "video_block" ? @tr("Выбрать видео") : @tr("Выбрать аудио");
+            clicked => { root.activated(); EditorControls.choose-asset(root.file, root.block.id); }
+        }
+    }
+    if root.active && MediaControls.duration > 0: UiSlider {
+        touch:root.touch; minimum:0; maximum:MediaControls.duration; value:MediaControls.position;
+        released(value) => { MediaControls.seek(value); }
+    }
+    if root.active && MediaControls.message != "": UiStatus { text: MediaControls.message; wrap: word-wrap; }
+    if root.has-file: UiInlineInput {
+        model-text: root.block.rows[0].fields[1].value;
+        accessible-label: @tr("Подпись");
+        activated => { root.activated(); }
+        edited(value) => { root.edited("caption",value); }
+    }
+}

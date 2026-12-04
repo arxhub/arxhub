@@ -1,0 +1,15 @@
+export struct CellTarget { table: string, id: string, row: int, column: int, rows: int, columns: int, over-menu: bool }
+export struct TableBand { top: length, height: length }
+import { NoteTableRow } from "block-model.slint";
+export global TableControls {
+    in-out property <bool> extending;
+    in-out property <string> file;
+    in-out property <CellTarget> anchor;
+    in-out property <CellTarget> tip;
+    in-out property <int> serial;
+    callback measure(string, string, length, length);
+    pure callback layout(string,[NoteTableRow], length, length, int) -> [TableBand];
+    callback bounds(string, CellTarget, length, length, length, length, length);
+    callback hit(string, length, length) -> CellTarget;
+    callback edit(string, CellTarget, CellTarget, string) -> bool;
+}

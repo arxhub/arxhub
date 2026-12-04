@@ -1,0 +1,194 @@
+import { Metrics, Theme } from "@uikit";
+import { UiButton, UiCard, UiEditor, UiScroll, UiStatus, UiToggle } from "@uikit";
+import { BlockRow } from "block-model.slint";
+import { DocumentView } from "document.slint";
+import { AttachmentRow, Attachments } from "attachments.slint";
+
+export component SharedView inherits Rectangle {
+    in property <bool> touch;
+    in property <bool> connected;
+    in property <bool> sheets-enabled;
+    in property <bool> cache-optional;
+    in property <bool> can-undo;
+    in property <string> heading;
+    in property <string> status;
+    in property <[BlockRow]> blocks;
+    in property <[string]> changes;
+    in property <[AttachmentRow]> attachments;
+    in property <bool> attachment-busy;
+    in property <int> attachment-local;
+    in property <string> attachment-status;
+    private property <bool> show-changes;
+    private property <bool> show-attachments;
+    callback close();
+    callback connect(string, bool);
+    callback edit(string, string, string);
+    callback undo();
+    callback toggle-sheets();
+    callback download(string);
+
+    public function back() {
+        if root.show-changes || root.show-attachments {
+            root.show-changes = false;
+            root.show-attachments = false;
+        } else {
+            root.close();
+        }
+    }
+
+    background: Theme.canvas;
+    TouchArea { clicked => {} }
+
+    VerticalLayout {
+        Rectangle {
+            height: root.touch ? Metrics.app-bar : Metrics.strip;
+            background: Theme.chrome;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+
+                UiButton {
+                    text: @tr("Назад");
+                    touch: root.touch;
+                    clicked => { root.back(); }
+                }
+                Text {
+                    text: @tr("Общие документы");
+                    color: Theme.text;
+                    font-size: root.touch ? Metrics.body : Metrics.ui;
+                    font-weight: 600;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if root.connected && !root.show-changes && !root.show-attachments: UiToggle {
+                    text: @tr("Таблицы");
+                    touch: root.touch;
+                    checked: root.sheets-enabled;
+                    toggled => { root.toggle-sheets(); }
+                }
+                if root.connected: UiButton {
+                    text: root.show-changes ? @tr("Документ") : @tr("Изменения");
+                    touch: root.touch;
+                    clicked => {
+                        root.show-attachments = false;
+                        root.show-changes = !root.show-changes;
+                    }
+                }
+            }
+        }
+
+        if !root.connected: Rectangle {
+            VerticalLayout {
+                width: min(parent.width, 540px);
+                height: self.min-height;
+                y: 0px;
+                padding: 16px;
+                spacing: 12px;
+
+                Text {
+                    text: @tr("Вставьте профиль участника");
+                    color: Theme.text;
+                    font-size: Metrics.body;
+                    wrap: word-wrap;
+                }
+                profile := UiEditor {
+                    accessible-label: @tr("Профиль участника");
+                    touch: root.touch;
+                }
+                cache := UiToggle {
+                    visible: root.cache-optional;
+                    text: @tr("Хранить изменения на этом устройстве");
+                    touch: root.touch;
+                }
+                UiButton {
+                    text: @tr("Подключить");
+                    touch: root.touch;
+                    primary: true;
+                    enabled: profile.text != "";
+                    clicked => { root.connect(profile.text, cache.checked); }
+                }
+            }
+        }
+
+        if root.connected && !root.show-changes && !root.show-attachments: DocumentView {
+            heading: root.heading;
+            touch: root.touch;
+            blocks: root.blocks;
+            vertical-stretch: 1;
+            edited(id, field, value) => { root.edit(id, field, value); }
+        }
+
+        if root.connected && root.show-attachments: Attachments {
+            vertical-stretch: 1;
+            rows: root.attachments;
+            touch: root.touch;
+            busy: root.attachment-busy;
+            browser: root.cache-optional;
+            download(id) => { root.download(id); }
+        }
+
+        if root.connected && root.show-changes: journal := UiScroll {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: items.min-height;
+
+            items := VerticalLayout {
+                width: min(journal.visible-width, 720px);
+                height: self.min-height;
+                x: (journal.visible-width - self.width) / 2;
+                padding: 16px;
+                spacing: 8px;
+
+                if root.changes.length == 0: UiStatus { text: @tr("Пока нет изменений"); }
+                for event in root.changes: UiCard {
+                    VerticalLayout {
+                        padding: 12px;
+                        Text {
+                            text: event;
+                            font-size: Metrics.ui;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+        Rectangle {
+            min-height: Metrics.strip;
+            background: Theme.chrome;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 8px;
+                UiStatus {
+                    text: root.show-attachments
+                        ? (root.attachment-status != "" ? root.attachment-status : @tr("Вложений на устройстве: {} из {}", root.attachment-local, root.attachments.length))
+                        : root.status;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                if root.connected && root.attachments.length > 0: UiButton {
+                    text: root.show-attachments ? @tr("Документ") : @tr("Вложения");
+                    touch: root.touch;
+                    clicked => {
+                        root.show-changes = false;
+                        root.show-attachments = !root.show-attachments;
+                    }
+                }
+                if root.connected && !root.show-changes && !root.show-attachments: UiButton {
+                    text: @tr("Отменить");
+                    touch: root.touch;
+                    enabled: root.can-undo;
+                    clicked => { root.undo(); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,71 @@
+import { Geometry, Metrics, Theme } from "theme.slint";
+import { UiActionRow } from "action-row.slint";
+
+// A group is one keyboard stop. The caller owns the selection and its side effects.
+export component UiChoiceNavigation inherits FocusScope {
+    in property <int> count;
+    in property <int> selected;
+    in property <int> horizontal-step;
+    in property <int> vertical-step;
+    callback choose(int);
+    key-pressed(event) => {
+        if root.count == 0 { return reject; }
+        let step = event.text == Key.LeftArrow ? -root.horizontal-step : event.text == Key.RightArrow ? root.horizontal-step
+            : event.text == Key.UpArrow ? -root.vertical-step : event.text == Key.DownArrow ? root.vertical-step : 0;
+        if step != 0 {
+            root.choose(mod(root.selected + root.count + step, root.count));
+            return accept;
+        }
+        if event.text == Key.Home || event.text == Key.End {
+            root.choose(event.text == Key.Home ? 0 : root.count - 1);
+            return accept;
+        }
+        if event.text == Key.Space || event.text == Key.Return {
+            root.choose(root.selected);
+            return accept;
+        }
+        return reject;
+    }
+}
+
+export component UiChoiceGroup inherits UiChoiceNavigation {
+    in property <[string]> labels;
+    in property <bool> horizontal;
+    in property <bool> touch;
+    in property <length> spacing: Geometry.unit;
+    count: root.labels.length;
+    horizontal-step: root.horizontal ? 1 : 0;
+    vertical-step: root.horizontal ? 0 : 1;
+
+    private property <length> row-height: root.touch ? (root.horizontal ? Metrics.touch : Geometry.xl-plus) : Metrics.control;
+    height: root.horizontal ? root.row-height : root.labels.length * root.row-height + max(0, root.labels.length - 1) * root.spacing;
+    for title[i] in root.labels: UiActionRow {
+        width: root.horizontal ? (root.width - (root.labels.length - 1) * root.spacing) / max(1, root.labels.length) : root.width;
+        height: root.row-height;
+        x: root.horizontal ? i * (self.width + root.spacing) : 0px;
+        y: root.horizontal ? 0px : i * (root.row-height + root.spacing);
+        touch: root.touch;
+        label: title;
+        label-size: root.touch && !root.horizontal ? Metrics.body : Metrics.ui;
+        inset: root.horizontal ? Geometry.unit : Geometry.unit * 3;
+        glyph: root.horizontal ? empty-icon : self.current ? @image-url("icons/radio-on.svg") : @image-url("icons/radio-off.svg");
+        glyph-gap: root.touch ? Geometry.xs-half : Geometry.unit * 2;
+        private property <image> empty-icon;
+        label-alignment: root.horizontal ? center : left;
+        current: i == root.selected;
+        keyboard-focusable: false;
+        border-width: root.has-focus && self.current ? Geometry.focus-ring : 0px;
+        border-color: Theme.focus;
+        activated => {
+            if !root.touch { root.focus(); }
+            root.choose(i);
+        }
+        if root.horizontal && i == root.selected: Rectangle {
+            width: parent.width - Geometry.xs-half;
+            height: Geometry.focus-ring;
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - Geometry.unit;
+            background: Theme.selected-text;
+        }
+    }
+}

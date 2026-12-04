@@ -1,0 +1,100 @@
+import { UiSizeGuide } from "size-guide.slint";
+import { Theme, Geometry, Metrics } from "theme.slint";
+import { UiButton, UiCard, UiEditor, UiField, UiSelect, UiSlider, UiStatus, UiToggle } from "controls.slint";
+
+export component UIKitCatalog inherits VerticalLayout {
+    in property <bool> touch;
+    private property <string> action: @tr("Готово к вводу");
+    private property <int> active-row: 0;
+
+    spacing: Geometry.xs-half;
+
+    UiCard {
+        VerticalLayout {
+            padding: (Geometry.unit * 3);
+            spacing: (Geometry.unit * 3);
+
+            Text {
+                text: @tr("Действия");
+                color: Theme.text;
+                font-weight: 600;
+                font-size: Metrics.body;
+            }
+            HorizontalLayout {
+                spacing: (Geometry.unit * 2);
+
+                UiButton {
+                    text: @tr("Применить");
+                    primary: true;
+                    touch: root.touch;
+                    clicked => { root.action = @tr("Действие выполнено"); }
+                }
+                UiButton {
+                    text: @tr("Недоступно");
+                    enabled: false;
+                    touch: root.touch;
+                }
+            }
+            UiToggle {
+                text: @tr("Переключатель");
+                touch: root.touch;
+                toggled => { root.action = self.checked ? @tr("Включено") : @tr("Выключено"); }
+            }
+            UiStatus { text: root.action; }
+        }
+    }
+
+    UiCard {
+        VerticalLayout {
+            padding: (Geometry.unit * 3);
+            spacing: (Geometry.unit * 3);
+
+            Text {
+                text: @tr("Ввод");
+                color: Theme.text;
+                font-weight: 600;
+                font-size: Metrics.body;
+            }
+            UiField {
+                accessible-label: @tr("Строка");
+                placeholder-text: @tr("Строка");
+                touch: root.touch;
+            }
+            UiEditor {
+                accessible-label: @tr("Текст");
+                text: @tr("Текст с выделением и системной клавиатурой");
+                touch: root.touch;
+            }
+        }
+    }
+
+    UiCard {
+        VerticalLayout {
+            padding: (Geometry.unit * 3);
+            spacing: (Geometry.unit * 2);
+
+            Text {
+                text: @tr("Выбор строки");
+                color: Theme.text;
+                font-weight: 600;
+                font-size: Metrics.body;
+            }
+            for title[index] in [@tr("Личные заметки"), @tr("Общие документы")]: UiButton {
+                text: title;
+                touch: root.touch;
+                checked: root.active-row == index;
+                accessible-checkable: true;
+                clicked => { root.active-row = index; }
+            }
+        }
+    }
+    UiCard {
+        VerticalLayout {
+            padding: Geometry.unit * 3;
+            spacing: Geometry.unit * 2;
+            UiSelect { model: [@tr("В работе"), @tr("Готово")]; touch: root.touch; }
+            UiSlider { value: 50; touch: root.touch; }
+        }
+    }
+    UiSizeGuide { touch: root.touch; }
+}

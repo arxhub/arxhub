@@ -1,0 +1,206 @@
+import { Geometry, Metrics, Theme, UiButton, UiField, UiInlineInput, UiSelect, UiSlider, UiStatus } from "@uikit";
+import { BlockRow } from "block-model.slint";
+import { EditorControls } from "editor-controls.slint";
+import { SectionButton } from "shell.slint";
+
+component BlockSurface inherits VerticalLayout {
+    in property <BlockRow> block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+    min-width: 0px;
+    spacing: Geometry.unit;
+}
+
+export component ExtensionBlock inherits BlockSurface {
+    if root.block.label != "": Text { text: root.block.label; font-size: Metrics.ui; color: Theme.text; wrap: word-wrap; }
+    for row in root.block.rows: HorizontalLayout {
+        spacing: Geometry.unit * 2;
+        for field in row.fields: UiField {
+            touch: root.touch;
+            model-text: field.value;
+            placeholder-text: field.label;
+            edited(value) => { root.activated(); root.edited(field.key, value); }
+        }
+    }
+}
+
+export component SectionBlock inherits BlockSurface {
+    in property <string> file;
+    HorizontalLayout {
+        SectionButton {
+            width: root.touch ? Metrics.touch : Metrics.control;
+            glyph-only: true;
+            label: root.block.collapsed ? @tr("Раскрыть раздел") : @tr("Свернуть раздел");
+            glyph: root.block.collapsed ? @image-url("icons/chevron-right.svg") : @image-url("icons/chevron-down.svg");
+            selectable: false;
+            activated => { root.activated(); root.edited("toggle-section",""); }
+        }
+        UiInlineInput {
+            model-text: root.block.rows[0].fields[0].value;
+            font-size: Metrics.body;
+            font-weight: 600;
+            activated => { root.activated(); }
+            edited(value) => { root.edited("title",value); }
+        }
+    }
+}
+
+export component ChoiceBlock inherits BlockSurface {
+    private property <bool> configuring;
+    HorizontalLayout {
+        spacing: Geometry.unit * 2;
+        UiInlineInput {
+            model-text: root.block.rows[0].fields[0].value;
+            font-size: Metrics.ui;
+            activated => { root.activated(); }
+            edited(value) => { root.edited("label",value); }
+        }
+        if !root.configuring: UiSelect {
+            touch: root.touch;
+            model: EditorControls.choice-labels(root.block.rows[1]);
+            current-index: EditorControls.choice-index(root.block.rows[1]);
+            selected(_) => {
+                root.activated();
+                if self.current-index == self.model.length - 1 { root.configuring = true; }
+                else { root.edited("value", self.current-index > 0 ? root.block.rows[1].fields[self.current-index - 1].key : ""); }
+            }
+        }
+        if root.configuring: UiButton { text: @tr("Готово"); touch: root.touch; clicked => { root.configuring = false; } }
+    }
+    if root.configuring: VerticalLayout {
+        spacing: Geometry.unit;
+        for entry in root.block.rows[1].fields: HorizontalLayout {
+            spacing: Geometry.unit;
+            UiField {
+                model-text: entry.label;
+                touch: root.touch;
+                edited(value) => { root.edited("rename:" + entry.key, value); }
+            }
+            UiButton { text: @tr("Удалить"); touch: root.touch; clicked => { root.edited("remove-option", entry.key); } }
+        }
+        HorizontalLayout {
+            spacing: Geometry.unit;
+            new-option := UiField {
+                placeholder-text: @tr("Новый вариант");
+                touch: root.touch;
+                accepted(value) => { if value != "" { root.edited("add-option", value); self.text = ""; } }
+            }
+            UiButton {
+                text: @tr("Добавить"); enabled: new-option.text != ""; touch: root.touch;
+                clicked => { root.edited("add-option", new-option.text); new-option.text = ""; }
+            }
+        }
+    }
+}
+
+export component AssetBlock inherits BlockSurface {
+    in property <bool> embedded;
+    in property <string> file;
+    private property <string> path: root.block.rows[0].fields[0].value;
+    private property <string> caption: root.block.rows[0].fields[1].value;
+    private property <bool> picture: root.block.kind == "image_block";
+    private property <bool> configuring: root.embedded || (root.file != "" && EditorControls.asset-options.file == root.file && EditorControls.asset-options.block == root.block.id);
+    property <image> empty-image;
+    private property <image> preview: self.picture ? EditorControls.preview(self.file,self.path,EditorControls.preview-revision) : empty-image;
+
+    private property <int> cache-revision: EditorControls.shared-assets-revision;
+    function request() { if root.picture { EditorControls.request-preview(root.file,root.path,root.cache-revision); } }
+    changed cache-revision => { root.request(); }
+    init => { root.request(); }
+    changed path => { root.request(); }
+    changed file => { root.request(); }
+    if root.preview.width > 0: Rectangle {
+        min-width: 0px;
+        preferred-width: 0px;
+        height: photo.height;
+        photo := Image {
+            source: root.preview;
+            x: 0px;
+            y: 0px;
+            width: min(parent.width, self.source.width * 1px) * (root.block.rows[0].fields[3].value.to-float() / 100);
+            height: self.width * self.source.height / max(1,self.source.width);
+            image-fit: contain;
+            if !root.embedded: TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.activated(); root.edited("open-asset",""); }
+            }
+        }
+    }
+    if root.embedded && root.preview.width == 0 && root.path != "": UiStatus {text:root.path; overflow:elide;}
+    if !root.embedded && root.preview.width == 0 && root.path != "": SectionButton {
+        label: root.block.label != "" ? root.block.label : root.path;
+        glyph: @image-url("icons/file-text.svg");
+        touch: root.touch;
+        label-alignment: left;
+        selectable: false;
+        activated => { root.activated(); root.edited("open-asset",""); }
+    }
+    if !root.configuring && root.caption != "": UiInlineInput {
+        model-text: root.caption;
+        text-row-height: root.touch ? 0px : Geometry.unit * 4;
+        font-size: Metrics.meta;
+        text-color: Theme.muted;
+        input-inset: 0px;
+        activated => { root.activated(); }
+        edited(value) => { root.edited("caption",value); }
+    }
+    if root.configuring: VerticalLayout {
+        spacing: Geometry.unit * 2;
+        UiField {
+            touch: root.touch;
+            model-text: root.caption;
+            placeholder-text: @tr("Подпись");
+            edited(value) => { root.edited("caption",value); }
+        }
+        if root.picture: UiField {
+            touch: root.touch;
+            model-text: root.block.rows[0].fields[2].value;
+            placeholder-text: @tr("Описание изображения");
+            edited(value) => { root.edited("alt",value); }
+        }
+        if root.picture: HorizontalLayout {
+            spacing: Geometry.unit * 2;
+            UiStatus { text: @tr("Ширина"); }
+            slider := UiSlider {
+                touch: root.touch;
+                minimum: 10; maximum: 100; step: 5;
+                value: root.block.rows[0].fields[3].value.to-float();
+                released(value) => { root.edited("width", round(value)); }
+            }
+            UiStatus { text: round(slider.value) + " %"; }
+        }
+        if !root.embedded: HorizontalLayout { alignment: end; UiButton {
+            text: @tr("Готово"); touch: root.touch;
+            clicked => { EditorControls.asset-options = {file:"",block:""}; }
+        } }
+    }
+    if !root.embedded && root.path == "": SectionButton {
+        label: EditorControls.shared-file(root.file)
+            ? (root.picture ? @tr("Добавить изображение в общее хранилище…") : @tr("Добавить файл в общее хранилище…"))
+            : (root.picture ? @tr("Выбрать изображение…") : @tr("Выбрать файл…"));
+        glyph: @image-url("icons/folders.svg");
+        touch: root.touch;
+        label-alignment: left;
+        selectable: false;
+        activated => { root.activated(); EditorControls.choose-asset(root.file,root.block.id); }
+    }
+}
+
+
+export component ConflictBlock inherits BlockSurface {
+    Text { text: @tr("Две версии блока"); font-size: Metrics.body; font-weight: 600; color: Theme.text; }
+    for side in root.block.rows[0].fields: VerticalLayout {
+        spacing: Geometry.unit;
+        UiStatus { text: side.label; }
+        Text { text: side.value; wrap: word-wrap; color: Theme.text; font-size: Metrics.body; }
+    }
+    FlexboxLayout {
+        spacing: Geometry.unit;
+        for option in [{id:"local",label:@tr("Оставить свою")},{id:"remote",label:@tr("Оставить другую")},{id:"both",label:@tr("Оставить обе")}]: UiButton {
+            text: option.label; touch: root.touch;
+            clicked => { root.activated(); root.edited("resolve-conflict",option.id); }
+        }
+    }
+}

@@ -1,177 +1,239 @@
 # ArxHub
 
-> A modular, offline-first personal knowledge management system.
+Запуск из корня репозитория с Rust 1.94 или новее:
 
-ArxHub is a local-first knowledge hub built as a **plugin platform**. A small core
-orchestrates a lifecycle of independent plugins, talking to each other only through
-typed extensions — so editors, file explorers, sync backends and UI panels can be
-added, swapped or disabled without touching the rest of the system. It runs the same
-codebase as a **Tauri desktop app**, a **web SPA**, and a **headless Node server**.
-
-- **Local-first & offline** — files live in a Virtual File System; an encrypted sync
-  engine (Rabin content-defined chunking + snapshots) reconciles changes when online.
-- **Plugin/extension architecture** — every feature is a plugin; plugins never import
-  each other, they communicate through registered extensions.
-- **One codebase, many targets** — desktop (Tauri 2.x), browser SPA, and server.
-- **Vue 3 UI** — a VSCode-style shell with draggable panels/tabs, a file explorer,
-  a ProseMirror + CodeMirror editor, and a Radix Colors design system.
-
----
-
-## Architecture
-
-ArxHub uses a plugin-based hexagonal architecture. The **Core** ([`@arxhub/core`](packages/core/))
-owns nothing but the plugin lifecycle and the extension registry; all real features
-are plugins.
-
-**Lifecycle:** `create → configure → start → stop`
-
-1. **create** — a plugin initializes and registers the extensions it provides.
-2. **configure** — plugins look up *other* plugins' extensions and wire themselves in
-   (e.g. add an HTTP route, contribute a settings section, mount a UI panel).
-3. **start** — long-running work begins (HTTP server, sync loop, …).
-4. **stop** — graceful shutdown and cleanup.
-
-> **Key invariant:** Extensions are the *only* inter-plugin communication channel.
-> Plugins are never allowed to import one another directly.
-
-See [docs/concepts/plugin-system.md](docs/concepts/plugin-system.md) for the full
-narrative, [docs/guide/creating-a-plugin.md](docs/guide/creating-a-plugin.md) to build
-your own, and [docs/adr/](docs/adr/) for the architecture decision records (VFS design,
-panels, event bus, drag-and-drop, …).
-
-## Monorepo layout
-
-A pnpm + TypeScript workspace. Packages build individually with `tsc && vite build`
-(there is no root build).
-
-```
-arxhub/
-├── packages/          # Publishable libraries
-│   ├── core/          # Plugin/extension lifecycle orchestrator — start here
-│   ├── stdlib/        # Cross-cutting utilities (collections, fs, record, crypto)
-│   ├── errors/        # AppError base + HTTP error schemas
-│   ├── events/        # Typed global EventBus
-│   ├── http/          # Thin HTTP client wrapper
-│   ├── config/        # TOML-backed config read/write + ConfigForm UI
-│   ├── vfs/           # Virtual File System contract + generic implementation
-│   ├── vfs-node/      # Node.js VFS backend
-│   ├── vfs-tauri/     # Tauri (native filesystem) VFS backend
-│   ├── vfs-http/      # HTTP VFS client + server (serve any VFS over HTTP)
-│   ├── sync/          # Offline-first sync engine (Rabin chunking + snapshots)
-│   ├── uikit/         # Vue 3 UI library — @arxhub/uikit/core, /hooks
-│   ├── theme-preset/  # Radix Colors CSS variables + design tokens
-│   ├── crypto/        # Browser crypto shim
-│   └── path/          # Browser path shim
-├── plugins/           # Feature plugins
-│   ├── shell/         # Desktop layout shell (header, sidebar, footer, mini-app shell)
-│   ├── panels/        # VSCode-style draggable panels & tabs
-│   ├── explorer/      # File tree explorer with hand-rolled action menus
-│   ├── editor/        # ProseMirror rich-text editor
-│   ├── codemirror/    # CodeMirror code editor
-│   ├── settings/      # Settings registry (VSCode/Obsidian-style sections)
-│   ├── sync/          # Sync status UI (footer)
-│   ├── vfs/           # Wires a VFS backend into the plugin system
-│   └── gateway/       # Elysia HTTP server plugin
-├── instances/         # Runnable apps (each registers its own plugins)
-│   ├── app/           # Tauri desktop app + web SPA
-│   ├── server/        # Headless Node.js API server
-│   ├── client/        # Pure static SPA build
-│   └── dev/           # Combined dev stand: Vite HMR + Elysia in one process
-├── toolchains/        # Shared build config: vite/, tsconfig/, biome/
-├── themes/default/    # Default theme (Cyan + Slate)
-└── docs/              # adr/, concepts/, guide/
+```sh
+cargo run --locked -p arx-demo
 ```
 
-## Getting started
+[Прежняя версия на TypeScript и Vue](deprecated/README.md) доступна для сверки поведения.
 
-**Prerequisites:** [pnpm](https://pnpm.io/), a recent Node.js (the workspace targets
-`@types/node` 25.x), and — for the desktop build — the
-[Tauri 2.x prerequisites](https://tauri.app/start/prerequisites/) (Rust toolchain).
+В приложении есть локальный пример и общее пространство. В локальном примере можно отредактировать абзац и B2, отключить плагин таблиц, сохранить заметку и вернуть таблицу после перезапуска. В общем пространстве два участника могут одновременно редактировать заметку и связанную книгу. Разделы «Документы» и «Настройки» появляются из вкладов плагинов. На компьютере они в боковой панели, на телефоне — в нижней. Можно выделить текст в заметке, открыть «Настройки», сменить тему и вернуться к редактированию.
 
-```bash
-# Install all workspace dependencies
-pnpm install
+## Настройки
 
-# Run the combined dev stand (Vite SPA on :3000, Elysia API on :3001 with HMR)
-pnpm --filter @arxhub/dev dev
+Откройте «Настройки» в левой полосе на компьютере или в нижней навигации телефона. Компьютер показывает список и выбранную страницу рядом. На телефоне нажмите название раздела, чтобы открыть его. «Назад» возвращает к списку. В «Оформлении» можно сменить тему и проверить её в каталоге UIKit.
+
+В «Горячих клавишах» выберите область и команду, нажмите новое сочетание и подтвердите назначение. Сочетания для текста, выделенных блоков, диапазона ячеек и диалогов настраиваются отдельно. Можно снять назначение или вернуть исходное. Изменения хранятся на устройстве. Плагины добавляют команды через [Rust SDK горячих клавиш](hotkeys/README.md).
+
+В «Данные → Хранилища» выберите хранилище, чтобы посмотреть состояние обмена или открыть его в Документах. «Создать хранилище» и «Подключить общее» ведут к соответствующим действиям Документов. В «Данные → Вложения» выберите ручное скачивание или предел **автоскачивания одного файла на этом устройстве** в байтах, КиБ или МиБ. Общая полоса изменений позволяет применить или отменить введённый порог и после перехода в другую секцию. В «Плагинах» переключатель «Таблицы» сразу меняет доступность редактора таблиц и запоминается на устройстве. Документы и их черновики сохраняются своей командой в «Документах».
+
+## Хранилища и импорт из SiYuan
+
+В «Документах» меню **⋯** в заголовке дерева позволяет создать локальное хранилище, подключить общее по профилю или выбрать **Импортировать ZIP**. Подходит ZIP из SiYuan → **Export Data**. После предварительного просмотра нажмите «Далее», выберите доступное для записи хранилище или введите имя нового, затем нажмите «Импортировать». Меню на строке хранилища заранее выбирает его как назначение. «Рабочая папка» содержит сохранённый локальный пример. Для своих документов создайте именованное хранилище или подключите совместное.
+
+Блокноты и вложенные страницы появляются в дереве под именем назначения. На телефоне нажмите на файл для открытия и «Назад» для возврата к дереву. На компьютере откройте два файла и разделите группу вкладок. Одноимённые документы из разных хранилищ можно редактировать рядом. В подключённом пространстве изменения передаются его участникам. После перезапуска известные совместные хранилища остаются в списке, для подключения снова нужен профиль участника.
+
+При выборе ZIP в браузере нужна память для сжатого архива целиком. Вложения распаковываются и записываются порциями. Нативное приложение и CLI читают ZIP с диска. [Ограничения импортёра и поддерживаемые элементы SiYuan](siyuan/README.md)
+
+Команда `arx-space inspect-siyuan EXPORT.zip` выводит сводку без содержимого заметок. Для импорта в рабочую папку из терминала используйте `arx-space import-siyuan PROFILE VAULT DEVICE_STATE EXPORT.zip`, затем штатную команду `sync` для доставки. Вложения совместных хранилищ передаются через зашифрованный LFS; локальные копии автономного хранилища принадлежат этому устройству.
+
+## Редакторы
+
+**ArxCompose** — редактор блочных документов `.arx`. **ArxSource** — редактор Markdown, обычного текста и исходного кода.
+
+В дереве нажмите **⋯** рядом с именем своего хранилища и выберите **Создать файл**. Для текста Markdown введите имя с расширением `.md`. В режиме «Визуально» нажатие на строку раскрывает её разметку. Для выделения сразу нескольких строк откройте «Исходник». На компьютере оба режима находятся в заголовке панели, на телефоне — в меню **⋯** открытого документа. Файлы `.txt`, `.rs`, `.json` и другие зарегистрированные текстовые форматы сразу открываются в исходнике.
+
+В пустом абзаце ArxCompose наберите `/заг`, выберите стрелками «Заголовок 1», «Заголовок 2» или «Заголовок 3» и нажмите Enter. Напечатайте название раздела. Enter в конце заголовка начинает обычный абзац. Команда `/таб` вставляет таблицу и ставит каретку в первую ячейку. На компьютере наведите курсор на блок и нажмите ручку из шести точек слева, чтобы открыть его действия. На телефоне коснитесь блока, затем **⋯** в шапке. Пункт «Вставить блок…» открывает список типов. Там же в меню блока доступны перемещение и копирование. Так же редактируются заметки, импортированные из SiYuan.
+
+Enter разделяет абзац, Shift+Enter добавляет перенос внутри него. Между соседними текстовыми абзацами можно двигаться стрелками и выделять текст с Shift. В списке Enter продолжает пункт, Enter на пустом пункте выводит на уровень выше, Tab и Shift+Tab меняют вложенность. В таблице Tab и Shift+Tab переходят по ячейкам, Ctrl/Cmd+Enter возвращает к тексту под таблицей. Отмена и повтор действуют в открытом документе. Изменения записывает «Сохранить», на компьютере — «Сохранить всё».
+
+У выделенного текста появляется панель начертания, подсветки и ссылки. По Ctrl/Cmd+K можно найти другую заметку по имени или вставить URL. Через `/` также доступны цитата, выноска, разделитель, сворачиваемый раздел, выпадающий список, изображение и вложение. Имя блока в меню вводится по-русски. Чтобы изменить свойства страницы, откройте сведения о файле, на телефоне коснитесь его названия. [Контракт плагинов ArxCompose](issue-board/plans/rust-editor-kernels.md#расширение-arxcompose). [Внешний Rust-плагин с собственным Slint-компонентом](compose/README.md).
+
+В новом абзаце с физической клавиатуры наберите `#`, `##` или `###` и нажмите пробел, чтобы начать заголовок. Аналогично `-` создаёт список, `1.` — нумерованный список, `[]` — задачу, `>` — сворачиваемый раздел, а `"` — цитату. Отмена сразу после пробела возвращает введённые символы. У существующего заголовка уровень можно изменить через меню блока.
+
+Команда `/колон` создаёт две колонки. На широком листе их можно редактировать рядом, на узком они идут друг за другом. На компьютере тяните разделитель, чтобы изменить ширину колонок, или ручку блока, чтобы перенести его в соседнюю колонку или на страницу. Команда «Убрать колонки» возвращает содержимое на страницу в порядке чтения.
+
+Команда `/форм` вставляет блочную формулу LaTeX. Напишите, например, `v=\frac{s}{t}`, затем нажмите Ctrl/Cmd+Enter, чтобы продолжить абзац под формулой. При касании формулы снова открывается её исходник. Для формулы внутри предложения выделите исходник и выберите «Формула LaTeX» в контекстном меню.
+
+## Два файла рядом на компьютере
+
+В локальном примере на компьютере откройте `План.arxs` из дерева рядом с уже открытой `Заметка.arx`, затем нажмите «Разделить вправо» в конце полосы вкладок. Выберите B2 и измените значение в поле над таблицей. Встроенный диапазон в заметке покажет ту же правку. Его ячейки также можно редактировать прямо в тексте. Стрелка отмены действует на файл своей панели. После изменений в шапке окна появляется «Сохранить всё». Эта команда записывает оба файла. Переключатель «Таблицы» на компьютере находится в «Настройки» → «Плагины». Вкладка книги показывает до 20 строк и 8 столбцов активного листа; подпись указывает фактический размер листа.
+
+## Общее пространство и рабочая папка
+
+Выполните из корня репозитория в первом терминале:
+
+```sh
+cargo build --locked -p arx-relay -p arx-space
+mkdir -p target/shared-example
+target/debug/arx-relay 127.0.0.1:4180 target/shared-example/relay.json
 ```
 
-`instances/dev` is the recommended day-to-day development entry point: it boots the
-full plugin set with hot-reload and proxies API routes (`/vfs`, `/healthcheck`) to the
-embedded Elysia server.
+Во втором терминале создайте пространство и пригласите участника. На разных устройствах передаются файлы `address.json` и `boris.pub`. В `anna.json` и `boris.json` находятся **закрытые ключи** соответствующих устройств. Храните эти файлы вне рабочей папки и каталога веб-сервера.
 
-### Running each target
-
-```bash
-# Desktop app (Tauri)
-pnpm --filter app tauri dev
-
-# Desktop app — web SPA dev server
-pnpm --filter app dev
-
-# Headless server (Vite-driven dev)
-pnpm --filter @arxhub/server dev
+```sh
+cd target/shared-example
+../debug/arx-space create http://127.0.0.1:4180/commands anna.json
+../debug/arx-space address anna.json > address.json
+../debug/arx-space device address.json boris.json > boris.pub
+../debug/arx-space grant anna.json boris.pub
+mkdir -p vault-a
+cp ../../editor/fixtures/*.arx ../../editor/fixtures/*.arxs vault-a/
+../debug/arx-space sync anna.json vault-a device-a
+../debug/arx-space sync boris.json vault-b device-b
+../debug/arx-space watch anna.json vault-a device-a
 ```
 
-### Building
+`watch` подхватывает внешние изменения и повторяет обмен после восстановления сети. Для разовой синхронизации достаточно `sync`. Каталог `device-a` хранит настройки устройства, а `vault-a/.arxhub` — историю и сведения, необходимые для сопоставления файлов с объектами. При неоднозначном переименовании команда сообщает конфликт и сохраняет исходные данные. Для `.arx` и `.arxs` передаётся структура JSON. При первом создании файла на другом устройстве отступы и порядок ключей могут отличаться.
 
-```bash
-# Build any package / plugin
-pnpm --filter @arxhub/core build
-pnpm --filter @arxhub/uikit build
+Откройте «Общие документы» («Общие» на телефоне) в двух экземплярах приложения или двух профилях браузера. В каждом вставьте JSON своего тестового профиля и нажмите «Подключить». Браузер может сохранить локальную копию документа на этом устройстве при выборе соответствующей опции. Измените абзац в одном окне и ячейку в другом. Журнал показывает правки, ожидающие доставки, и подтверждения от сервера.
 
-# Build the targets
-pnpm --filter app build          # web SPA bundle
-pnpm --filter app tauri build    # desktop binary
-pnpm --filter @arxhub/client build
-pnpm --filter @arxhub/server build && pnpm --filter @arxhub/server start
+Участник может подписать запрос дополнительного устройства. Владелец подтверждает его, а отзыв участника закрывает доступ всем его устройствам. Обмен бинарными вложениями, ограничения размеров и модель доверия описаны в [руководстве по реле](relay/README.md).
+
+```sh
+../debug/arx-space device address.json boris-phone.json > phone.pub
+../debug/arx-space bind-device boris.json phone.pub > phone.binding
+../debug/arx-space grant-device anna.json phone.binding
 ```
 
-### Testing, linting & formatting
+Для отзыва доступа после завершения примера выполните `../debug/arx-space revoke anna.json boris.pub`.
 
-Tests run per-package with [Vitest](https://vitest.dev/) (there is no root test runner).
+## Локальный поиск и бюджет из Rust
 
-```bash
-# Run a package's tests
-pnpm --filter @arxhub/sync test
-pnpm --filter @arxhub/stdlib test
-pnpm --filter @arxhub/vfs-node test
+После сборки `cargo build --locked -p arx-space` CLI работает с рабочей папкой офлайн. Для нового пространства владельца инициализация сохраняет закрытый профиль по указанному пути и привязывает папку к публичному ID. Тот же профиль позднее принимает команда `create` для подключения к реле. В уже синхронизированной папке можно сразу запускать поиск.
 
-# Lint & format (Biome — not ESLint/Prettier)
-pnpm biome check --write .
+```sh
+arx-space init-local http://127.0.0.1:4180/commands owner.json vault device
+arx-space budget-account vault device budget.arxb карта RUB
+arx-space budget-buy vault device budget.arxb покупка-1 purchase.json
+arx-space search vault device вокзал
+arx-space search vault device вокзал budget place
+arx-space budget-report vault/budget.arxb
 ```
 
-## Conventions
+`purchase.json` для покупки на 450 ₽ в новом месте выглядит так. Сумма задана в копейках. Повторный запуск с тем же ID черновика и теми же данными учитывает расход один раз.
 
-- **Formatter/linter:** [Biome](https://biomejs.dev/) — single quotes, no semicolons,
-  trailing commas, 144-char line width. Run `biome check --write` to fix.
-- **Imports:** workspace packages via `@arxhub/*`; never import from a package's
-  `dist/` inside the monorepo — always from its `src`.
-- **Errors:** extend `AppError` from [`@arxhub/errors`](packages/errors/) and set an
-  `httpStatusCode`.
-- **Strict TypeScript:** no `as any` / `@ts-ignore`.
-- **UIKit:** no root export — import from `@arxhub/uikit/core` (primitives) or
-  `@arxhub/uikit/hooks` (composables).
-- **Colors:** use the Radix palette CSS variables (`var(--gray-N)`, `var(--accent-N)`,
-  …) from `@arxhub/theme-preset`; never hardcode hex/rgb.
-- **Dependency versions** are pinned in [pnpm-workspace.yaml](pnpm-workspace.yaml)
-  catalogs (`catalog:client`, `catalog:server`, `catalog:shared`, `catalog:toolchain`,
-  `catalog:tauri`) — reference the catalog instead of pinning manually.
+```json
+{"account":"карта","amount":{"minor":45000,"currency":"RUB"},"date":"2026-12-01","place":{"New":{"id":"station","name":"Кафе у вокзала","category":"Еда"}},"category":null}
+```
 
-## Tech stack
+Каждое совпадение содержит `target`. Передайте этот JSON целиком в `arx-space resolve vault device '…'` для открытия той же записи после правки, обмена или переименования. Для недоступной записи команда выводит `null`. Источники Documents, Sheets, Budget и Attachments регистрируются в Runtime. Поиск по вложениям читает имя и размер из локальной ссылки. [Контракт плагинов поиска](query/src/search.rs) · [Сквозной тест](space/tests/clients.rs)
 
-| Area | Tooling |
-|------|---------|
-| Language / monorepo | TypeScript, pnpm workspaces, Vite (single dev runner) |
-| UI | Vue 3, Ark UI (leaf primitives), Radix Colors, lucide icons |
-| Editor | ProseMirror (rich text), CodeMirror 6 (code) |
-| Drag & drop | `@atlaskit/pragmatic-drag-and-drop` |
-| Server | Elysia (Node adapter) |
-| Sync | Rabin content-defined chunking (`rabin-rs`), SignalDB, fflate |
-| Desktop | Tauri 2.x |
-| Test / lint | Vitest, Biome |
+`arx-space import-local LEGACY_DIR` проверяет прежний `workspace.json`, переносит заметку и книгу вместе с их связью и настройкой Sheets в локальный снимок и возвращает ID. Чтобы добавить эти объекты в выбранную рабочую папку, укажите её явно, например `arx-space import-local LEGACY_DIR vault device`. Совпадение пути с чужим объектом останавливает перенос. При повторном импорте сохраняются прежние ID.
 
-## License
+Для собственного PRQL-запроса используйте `arx-space query vault device places.prql`. Таблица `units` содержит по одной строке на публичный адрес. Колонки `space_id`, `plugin_id`, `object_id` и `part_id` задают адрес. `kind`, `label`, `context` и `body` поставляет плагин-владелец. Например, содержимое `places.prql` для выборки мест:
 
-AGPL-3.0-or-later
+```prql
+from units
+filter (kind == "place")
+select {label, part_id}
+```
+
+## Вложения и локальный порог загрузки
+
+Файл `.arxlfs` в рабочей папке ссылается на конкретную версию вложения. Размер вложения не ограничен настройкой ArxHub. Манифест содержит страницы по 256 ссылок на чанки. Для чтения диапазона клиент проверяет нужные страницы и скачивает соответствующие чанки. При вставке или удалении данных FastCDC позволяет использовать сохранившиеся чанки прежней версии. Совпадающие чанки разных файлов также хранятся однократно в пространстве и эпохе ключа. Для полной локальной копии требуется свободное место, в вебе действует также квота хранилища браузера.
+
+В приложении откройте «Настройки» и задайте «Автоскачивание вложений, байт» на текущем устройстве. После подключения к общему пространству откройте «Вложения». Для файла выше порога видны имя, размер и кнопка «Скачать». В браузере можно сохранить копию, на Android и Linux приложение показывает путь к полученному файлу. [Проверка загрузки в браузере после обрыва связи](app/web/check-lfs.mjs)
+
+В следующих командах текущий каталог — `target/shared-example`. Команда `lfs-stage` сохраняет локальную копию исходника и работает без сети. Следующий `sync` или `watch` публикует версию. Повторная подготовка того же пути создаёт новую версию. Старая ссылка по-прежнему указывает на прежнее содержимое.
+
+```sh
+../debug/arx-space lfs-stage anna.json vault-a device-a recording.mp4 media/recording.mp4.arxlfs
+../debug/arx-space sync anna.json vault-a device-a
+../debug/arx-space lfs-policy vault-b device-b 1048576
+../debug/arx-space sync boris.json vault-b device-b
+../debug/arx-space lfs-fetch boris.json vault-b/media/recording.mp4.arxlfs recording-copy.mp4 device-b
+```
+
+Порог задаётся в байтах включительно. Значение `1048576` разрешает автоматическую загрузку до 1 МиБ, `1073741824` — до 1 ГиБ. Начальное значение `0` оставляет вложения для загрузки по запросу. Ссылка приходит при любом пороге. Настройка хранится в каталоге устройства. `lfs-local PROFILE POINTER DEVICE_STATE` выводит путь к проверенной локальной копии после автозагрузки. Для чтения диапазона добавьте к `lfs-fetch` смещение и длину в байтах. Скачанные чанки можно повторно использовать при восстановлении соединения. [Модель хранения и протокол](relay/README.md)
+
+## Linux
+
+Для сборки и проверки воспроизведения видео на Debian/Ubuntu нужны `pkg-config`, `libfontconfig1-dev`, `libxkbcommon-dev`, `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev`, `gstreamer1.0-plugins-base` и `gstreamer1.0-plugins-good`.
+
+Из корня репозитория:
+
+```sh
+cargo run --locked -p arx-demo
+```
+
+Демо начинает с [заметки](editor/fixtures/Заметка.arx), которая ссылается на [книгу](editor/fixtures/План.arxs). При сохранении оба документа и состояние плагина Sheets записываются в один локальный снимок. Исходные файлы остаются образцами для следующего чистого запуска. Каталог выбирается через `ARX_DEMO_DIR`, затем `$XDG_DATA_HOME/arxhub-slint-demo`, затем `~/.arxhub-slint-demo`. Для независимого экземпляра укажите другой `ARX_DEMO_DIR`. На Android используется закрытый каталог приложения.
+
+## Веб
+
+Для браузерных проверок установите инструменты отдельно:
+
+```sh
+pnpm --dir app/web install --frozen-lockfile
+pnpm --dir app/web exec playwright install chromium
+```
+
+Нужны Rust 1.94+, Python 3, таргет `wasm32-unknown-unknown` и CLI `wasm-bindgen` версии из Cargo.lock (0.2.130). Скрипт принимает путь к CLI через `WASM_BINDGEN`. Веб-демо собирается в режиме release. Для Slint 1.18.1 скрипт применяет к сборочной копии backend исправление из 1.19.1: запрос перерисовки сразу попадает в `requestAnimationFrame` браузера. [Исправление в Slint](https://docs.rs/crate/i-slint-backend-winit/1.19.1/source/frame_throttle.rs)
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install --locked wasm-bindgen-cli --version 0.2.130
+app/web/build.sh
+python3 -m http.server 4176 --bind 127.0.0.1 --directory target/site
+```
+
+Откройте [локальное демо](http://127.0.0.1:4176/). При открытии клиент выбирает компоновку по ширине экрана. Заметка и книга сохраняются вместе в локальном хранилище браузера. Каждый URL origin имеет свою копию.
+
+Чтобы посмотреть телефонный интерфейс в Chromium, включите эмуляцию телефона и обновите страницу. При доступном сервере команда `node app/web/check-touch.mjs` проверяет касания в трёх плотностях экрана через Playwright из `app/web`.
+
+После сборки веб-приложения команда `node app/web/check-compose.mjs http://127.0.0.1:4176/` проверяет форматирование, блоки, вложения и свойства страницы. Для сквозного теста общего вложения соберите CLI и запустите сценарий с временными профилями и собственным локальным сервером:
+
+```sh
+cargo build --locked -p arx-space -p arx-relay
+python3 app/web/check-compose-share.py
+```
+
+На настольном стенде с аппаратным WebGL и частотой 60 Гц запустите `node app/web/check-frame-time.mjs http://127.0.0.1:4176/ 1`. Последний аргумент задаёт DPR. Проверка выводит драйвер, частоту кадров с командами WebGL при прокрутке книги рядом с заметкой и задержку от ввода текста или выбора вкладки до первой команды рисования. Для регрессионной проверки требуется не менее 55 кадров/с и 95-й процентиль интервала между кадрами меньше 20 мс.
+
+## Android
+
+Для сборки нужны Android SDK, NDK, JDK, Python 3, `cargo-apk` и Rust-таргеты для arm64 и x86_64.
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install --locked cargo-apk
+app/android/build.sh
+adb install -r target/debug/apk/arx-demo.apk
+```
+
+Один debug APK содержит обе архитектуры. Сборочная обёртка передаёт действие экранной клавиатуры Enter обработчику клавиш Slint для многострочных полей. Первая сборка Android-бэкенда Slint загружает зависимости Skia. На телефоне документ занимает одну колонку. После правок снизу появляется команда сохранения. Плагин таблиц включается в настройках. Настольная версия показывает документ рядом с навигацией.
+
+## Как подключается плагин
+
+- Секцию настроек плагин добавляет через `ctx.contribute` с типом `settings::Section`. Вклад задаёт порядок и привязывает собственные контролы к данным плагина. ID и Slint-компонент встроенной секции объявляются в `app/build.rs`. Обе оболочки показывают секции, собранные плагином Settings. [Пример оформления](app/src/appearance.rs) · [Сборка секций и тест окна](app/src/settings.rs)
+- `core/` запускает выбранные плагины в порядке зависимостей. Плагин объявляет входные и выходные сервисы через `requires` и `provides`. Для расширяемого реестра поставщик объявляет `contributes::<T>()` и регистрирует именованный обработчик через `ctx.contribute(id, value)`. Потребитель с `collects::<T>()` стартует после поставщиков и видит вклад каждого успешно запущенного плагина. Примеры — [тест порядка запуска](core/tests/runtime.rs) и [регистрация таблицы расходов](budget/src/query.rs).
+- `foundation/` поставляет VFS и раздельные настройки пространства и устройства. Нативный исполняемый файл `arx-foundation` позволяет проверить эти сервисы без графической оболочки.
+- `collaboration/` ведёт историю документов в Automerge и сопоставляет текст, строки и ссылки с файлами рабочей папки. `space/` связывает реплику с участником и шифрует отправляемые изменения через `relay/`.
+- Формат реализует `ObjectFormat` и добавляется в сборку через `format_plugin(id, handler)`. Обработчик определяет импорт, запись файла и разбор внешней правки. Пример стороннего формата проходит полный цикл с отключением и повторным включением плагина. [Реестр форматов](collaboration/src/registry.rs) · [Пример и тест](collaboration/tests/formats.rs)
+- `editor/` читает формат .arx v1 и сохраняет неизвестные блоки. Базовые абзацы редактируются как обычный текст. Sheets читает диапазон из связанной книги .arxs и вносит правки в ту же историю отмены.
+- `uikit/` содержит компоненты и семантические токены Slint. `app/` собирает настольную и мобильную оболочки. Sheets регистрирует операции и модель представления при запуске. Для встроенных в поставку плагинов `build.rs` по списку представлений генерирует диспетчер из публичных компонентов Slint.
+- Переключатель «Таблицы» пересобирает состав плагинов для открытого документа в памяти. Сохранение фиксирует выбор для следующего запуска.
+
+Для демо выбран Slint 1.18.1, совместимый с установленным Rust 1.94. Внутри этого релиза Slint использует Parley для раскладки текста. В прикладном API редактора зависимости от Parley нет.
+
+## Budget и PRQL
+
+`budget/` хранит счета, покупки и переводы. Операция задаётся неизменяемым ID, сумма — в минимальных единицах валюты. `query/` компилирует PRQL и выполняет запрос к типизированным таблицам плагинов в оперативной памяти через GlueSQL. Пример из корня репозитория показывает расходы по категориям до и после обмена двух реплик:
+
+```sh
+cargo run --locked -p arx-query --example budget_prql
+```
+
+## Отдельная проверка PGlite
+
+Веб-проверка использует пакет Electric PGlite из `app/web`. Выполните в корне репозитория:
+
+```sh
+node pglite-probe/package-web.mjs
+node pglite-probe/check-browser.mjs http://127.0.0.1:4176/pglite.html
+```
+
+[Страница проверки](http://127.0.0.1:4176/pglite.html) записывает две строки в IndexedDB и ищет «Hôtel» после повторного открытия с помощью `pg_trgm` и `unaccent`. Для Linux тот же SQL запускается с локальной БД отдельного Cargo-пакета:
+
+```sh
+cargo run --locked --manifest-path pglite-probe/Cargo.toml
+```
+
+Проверка PGlite самостоятельная. Заметка в демо сохраняется также при недоступности SQL. Нативный пробник pglite-oxide 0.5.1 на Android 29 дошёл до открытия БД и вернул ошибку файловой блокировки.
+
+```sh
+cargo test --locked --workspace
+```
+
+[Результаты миграции](issue-board/issues/0025-rust-workspace.md) · [Приёмка первого демо](issue-board/issues/0022-rust-slint-demo.md)

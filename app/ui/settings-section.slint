@@ -1,0 +1,70 @@
+import { Geometry, Metrics, UiScroll } from "@uikit";
+import { SectionButton } from "shell.slint";
+
+export struct SettingsEntry { id: string, label: string }
+
+export struct SettingsNavItem { glyph: image, description: string }
+
+export global SettingsControls {
+    in property <int> pending;
+    in property <bool> invalid;
+    in property <string> status;
+    in-out property <bool> editing;
+    callback save-all();
+    callback discard-all();
+    callback refresh();
+}
+
+export component SettingsSection inherits VerticalLayout {
+    in property <bool> touch;
+    in property <string> page;
+    in-out property <string> vault-id;
+    in property <bool> detail: root.page != "";
+    callback open-detail(string, string);
+    vertical-stretch: 1;
+}
+
+export component SettingsBody inherits UiScroll {
+    in property <bool> touch;
+    content-width: self.visible-width;
+    content-height: content.min-height;
+    vertical-stretch: 1;
+
+    content := VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: min(root.visible-width, 680px);
+        height: self.min-height;
+        padding: root.touch ? Geometry.xs-half : Geometry.xl-half;
+        spacing: (Geometry.unit * 2);
+        @children
+    }
+}
+
+export component SettingsRow inherits SectionButton {
+    height: root.description != "" ? (root.touch ? Geometry.xxxl : Geometry.xl-plus) : root.touch ? Geometry.xl-plus : Metrics.control;
+    inset: Geometry.xs-half;
+    label-size: root.touch ? Metrics.body : Metrics.ui;
+    label-alignment: left;
+}
+
+// Align a body row's first glyph or label to the same guide as headings and fields.
+export component SettingsBodyRow inherits Rectangle {
+    in property <string> label;
+    in property <string> description;
+    in property <image> glyph;
+    in property <bool> touch;
+    callback activated();
+    height: row.height;
+    row := SettingsRow {
+        x: -self.inset;
+        width: parent.width + 2 * self.inset;
+        touch: root.touch;
+        label: root.label;
+        description: root.description;
+        glyph: root.glyph;
+        disclosure: true;
+        selectable: false;
+        activated => { root.activated(); }
+    }
+}

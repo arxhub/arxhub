@@ -1,0 +1,39 @@
+import { Geometry, Theme } from "theme.slint";
+
+export component UiResizeDivider inherits Rectangle {
+    in property <length> frame-height: root.height;
+    in property <brush> idle-color: Theme.chrome;
+    callback resize-by(length);
+    callback released();
+    callback cancelled();
+    width: Geometry.hairline;
+    z: 1;
+    private property <bool> highlighted: drag.has-hover || drag.pressed;
+    background: root.highlighted ? Theme.selected-text : root.idle-color;
+
+    Rectangle {
+        visible: root.highlighted;
+        width: Geometry.unit;
+        height: Geometry.xl-half;
+        x: (parent.width - self.width) / 2;
+        y: min(root.height - self.height, (root.frame-height - self.height) / 2);
+        border-radius: self.width / 2;
+        background: Theme.selected-text;
+    }
+    drag := TouchArea {
+        width: Geometry.unit * 3;
+        x: (parent.width - self.width) / 2;
+        mouse-cursor: ew-resize;
+        moved => {
+            if self.pressed {
+                root.resize-by(self.mouse-x - self.pressed-x);
+            }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.cancel { root.cancelled(); }
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                root.released();
+            }
+        }
+    }
+}

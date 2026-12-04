@@ -1,0 +1,9 @@
+{
+  "name": "arxhub-web-checks",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.4",
+    "@playwright/test": "1.62.0"
+  }
+}

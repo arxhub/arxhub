@@ -1,0 +1,48 @@
+{
+  "Type": "NodeDocument",
+  "ID": "route-plan",
+  "Properties": { "title": "План перехода" },
+  "Children": [
+    { "Type": "NodeParagraph", "ID": "intro", "Children": [
+      { "Type": "NodeText", "Data": "На дневной переход оставим четыре часа, включая обед у воды." }
+    ] },
+    { "Type": "NodeSuperBlock", "ID": "plan", "Children": [
+      { "Type": "NodeSuperBlockOpenMarker" },
+      { "Type": "NodeSuperBlockLayoutMarker", "Data": "col" },
+      { "Type": "NodeSuperBlock", "ID": "route", "Properties": {"style": "flex: 0 1 auto; width: calc(58.9% - 10px)"}, "Children": [
+        { "Type": "NodeSuperBlockOpenMarker" },
+        { "Type": "NodeSuperBlockLayoutMarker", "Data": "row" },
+        { "Type": "NodeHeading", "ID": "path-heading", "HeadingLevel": 2, "Children": [
+          { "Type": "NodeText", "Data": "Маршрут" }
+        ] },
+        { "Type": "NodeParagraph", "ID": "path", "Children": [
+          { "Type": "NodeText", "Data": "От станции пройдём через сосновый бор к старой переправе." }
+        ] },
+        { "Type": "NodeParagraph", "ID": "lunch", "Children": [
+          { "Type": "NodeText", "Data": "Воду пополним у родника." }
+        ] },
+        { "Type": "NodeSuperBlockCloseMarker" }
+      ] },
+      { "Type": "NodeSuperBlock", "ID": "timing", "Properties": {"style": "width: calc(40.1% - 10px);"}, "Children": [
+        { "Type": "NodeSuperBlockOpenMarker" },
+        { "Type": "NodeSuperBlockLayoutMarker", "Data": "row" },
+        { "Type": "NodeHeading", "ID": "pace-heading", "HeadingLevel": 2, "Children": [
+          { "Type": "NodeText", "Data": "Темп группы" }
+        ] },
+        { "Type": "NodeParagraph", "ID": "pace", "Children": [
+          { "Type": "NodeText", "Data": "До переправы 12 км. Для расчёта времени берём среднюю скорость." }
+        ] },
+        { "Type": "NodeMathBlock", "ID": "speed", "Children": [
+          { "Type": "NodeMathBlockOpenMarker" },
+          { "Type": "NodeMathBlockContent", "Data": "v=\\frac{s}{t}" },
+          { "Type": "NodeMathBlockCloseMarker" }
+        ] },
+        { "Type": "NodeSuperBlockCloseMarker" }
+      ] },
+      { "Type": "NodeSuperBlockCloseMarker" }
+    ] },
+    { "Type": "NodeParagraph", "ID": "meeting", "Children": [
+      { "Type": "NodeText", "Data": "Встречаемся в субботу у выхода со станции." }
+    ] }
+  ]
+}

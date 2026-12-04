@@ -1,0 +1,235 @@
+import { Geometry, Metrics, Theme, UiActionRow, UiResizeDivider, UiScroll } from "@uikit";
+
+export enum SectionView { documents, settings }
+export struct ShellSection { id: string, label: string, view: SectionView }
+
+export struct ShellNavigation {
+    sections: [ShellSection],
+    primary: [ShellSection],
+    overflow: [ShellSection],
+    active: string,
+    overflow-selected: bool,
+}
+
+export component SectionButton inherits UiActionRow { }
+
+export global DesktopNavigation {
+    in-out property <length> preferred-width;
+    callback save-width(int);
+
+    public pure function fit(requested: length, available: length) -> length {
+        // Reserve room for the open page even when a native window becomes very narrow.
+        return min(clamp(requested, 176px, 480px), max(0px, available * 0.45));
+    }
+
+    public pure function width-for(available: length) -> length {
+        return self.fit(self.preferred-width > 0px ? self.preferred-width
+            : min(280px, round(available * 0.24 / Geometry.unit) * Geometry.unit), available);
+    }
+}
+
+export component NavigationDivider inherits UiResizeDivider {
+    in property <length> available;
+    resize-by(delta) => {
+        DesktopNavigation.preferred-width = DesktopNavigation.fit(DesktopNavigation.width-for(root.available) + delta, root.available);
+    }
+    released => {
+        if DesktopNavigation.preferred-width > 0px {
+            DesktopNavigation.save-width(round(DesktopNavigation.preferred-width / 1px));
+        }
+    }
+}
+
+component DesktopFrame inherits Rectangle {
+    in property <ShellNavigation> navigation;
+    callback select(string);
+    background: Theme.frame;
+
+    rail := UiScroll {
+        content-width: self.visible-width;
+        content-height: sections.min-height;
+
+        sections := VerticalLayout {
+            width: parent.width;
+            height: self.min-height;
+            for section in root.navigation.sections: SectionButton {
+                height: Metrics.strip;
+                border-radius: 0px;
+                label: section.label;
+                glyph-only: true;
+                glyph-size: Geometry.md-half;
+                tooltip: true;
+                glyph: section.view == SectionView.documents ? @image-url("icons/folder.svg") : @image-url("icons/settings.svg");
+                current: section.id == root.navigation.active;
+                activated => { root.select(section.id); }
+            }
+        }
+    }
+    Rectangle {
+        x: parent.width - self.width;
+        width: Geometry.hairline;
+        height: parent.height;
+        background: Theme.border;
+    }
+}
+
+component MobileDestination inherits SectionButton {
+    stacked-glyph: true;
+    touch: true;
+    height: Metrics.navigation-bar - Geometry.xs-half;
+}
+
+component MobileFrame inherits Rectangle {
+    in property <ShellNavigation> navigation;
+    in property <bool> more;
+    callback select(string);
+    callback toggle-more();
+    background: Theme.frame;
+
+    HorizontalLayout {
+        padding-left: (Geometry.unit * 2);
+        padding-right: (Geometry.unit * 2);
+        padding-top: (Geometry.unit * 2);
+        padding-bottom: (Geometry.unit * 2);
+        spacing: Geometry.unit;
+
+        for section in root.navigation.primary: MobileDestination {
+            label: section.label;
+            glyph: section.view == SectionView.documents ? @image-url("icons/folder.svg") : @image-url("icons/settings.svg");
+            current: section.id == root.navigation.active;
+            activated => { root.select(section.id); }
+        }
+        if root.navigation.overflow.length > 0: MobileDestination {
+            label: @tr("Ещё");
+            glyph: @image-url("icons/ellipsis.svg");
+            current: root.navigation.overflow-selected;
+            raised: root.more;
+            activated => { root.toggle-more(); }
+        }
+    }
+}
+
+export component MobileMenuSheet inherits Rectangle {
+    callback dismiss();
+    background: Theme.scrim;
+    TouchArea { clicked => { root.dismiss(); } }
+    Rectangle {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: min(parent.height * 0.75, choices.min-height);
+        background: Theme.canvas;
+        TouchArea { }
+        menu := UiScroll {
+            content-width: self.visible-width;
+            content-height: choices.min-height;
+            choices := VerticalLayout {
+                width: menu.visible-width;
+                height: self.min-height;
+                padding: (Geometry.unit * 2);
+                spacing: Geometry.unit;
+                @children
+            }
+        }
+    }
+}
+
+export component BackScope inherits FocusScope {
+    callback back() -> bool;
+    callback shortcut(KeyEvent) -> bool;
+
+    @children
+
+    key-pressed(event) => {
+        if root.shortcut(event) { return accept; }
+        if event.text == Key.Back {
+            return root.back() ? accept : reject;
+        }
+        return reject;
+    }
+}
+
+export component ShellFrame inherits Rectangle {
+    in property <bool> mobile;
+    in property <bool> keyboard-open;
+    in property <bool> framed;
+    in property <length> details-width;
+    out property <length> navigation-available: root.width - root.sidebar-width;
+    in property <ShellNavigation> navigation;
+    out property <length> stage-width: stage.width;
+    out property <length> stage-height: stage.height;
+    private property <length> sidebar-width: Metrics.strip;
+    private property <length> navigation-height: root.mobile && !root.keyboard-open && root.navigation.primary.length > 0 ? Metrics.navigation-bar : 0px;
+    in-out property <bool> more;
+    callback select(string);
+
+    public function dismiss-more() -> bool {
+        if root.more {
+            root.more = false;
+            return true;
+        }
+        return false;
+    }
+
+    changed navigation => {
+        if root.navigation.overflow.length == 0 { root.more = false; }
+    }
+
+    stage := Rectangle {
+        background: root.framed ? Theme.canvas : transparent;
+        x: root.mobile ? 0px : root.sidebar-width;
+        y: root.framed ? Geometry.hairline : 0px;
+        width: parent.width - self.x - (root.framed ? Metrics.strip + root.details-width + Geometry.hairline : 0px);
+        height: parent.height - 2 * self.y - (root.navigation-height > 0px ? root.navigation-height + Geometry.hairline : 0px);
+        @children
+    }
+
+    if root.framed: Rectangle {
+        x: stage.x - Geometry.hairline;
+        width: stage.width + 2 * Geometry.hairline;
+        height: parent.height;
+        border-width: Geometry.hairline;
+        border-color: Theme.border;
+    }
+
+    if !root.mobile: DesktopFrame {
+        x: 0px;
+        y: 0px;
+        width: root.sidebar-width;
+        height: parent.height;
+        navigation: root.navigation;
+        select(id) => { root.select(id); }
+    }
+    if root.mobile && root.more: MobileMenuSheet {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height - root.navigation-height;
+        dismiss => { root.more = false; }
+        for section in root.navigation.overflow: SectionButton {
+            touch: true;
+            label: section.label;
+            current: section.id == root.navigation.active;
+            activated => { root.more = false; root.select(section.id); }
+        }
+    }
+    if root.navigation-height > 0px: Rectangle {
+        x: 0px;
+        y: parent.height - root.navigation-height - Geometry.hairline;
+        width: parent.width;
+        height: Geometry.hairline;
+        background: Theme.border;
+    }
+    if root.navigation-height > 0px: MobileFrame {
+        x: 0px;
+        y: parent.height - root.navigation-height;
+        width: parent.width;
+        height: root.navigation-height;
+        navigation: root.navigation;
+        more: root.more;
+        select(id) => {
+            root.more = false;
+            root.select(id);
+        }
+        toggle-more => { root.more = !root.more; }
+    }
+}

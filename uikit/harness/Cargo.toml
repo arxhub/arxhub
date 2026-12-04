@@ -1,0 +1,21 @@
+[package]
+name = "arx-uikit-harness"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[test]]
+name = "components"
+path = "tests/components.rs"
+
+[dev-dependencies]
+slint = { workspace = true, features = ["renderer-femtovg"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+i-slint-renderer-software = "=1.18.1"
+
+[build-dependencies]
+arx-uikit = { path = ".." }
+slint-build = "=1.18.1"

@@ -1,0 +1,68 @@
+import { Geometry, Metrics, Theme } from "@uikit";
+import { InlineRun } from "block-model.slint";
+import { EditorControls } from "editor-controls.slint";
+
+export component InlineRuns inherits VerticalLayout {
+    in property <[InlineRun]> runs;
+    in property <length> font-size: Metrics.body;
+    in property <bool> heading;
+    in property <float> line-height-factor: 1;
+    in property <string> file;
+    in property <string> block-id;
+    private property <image> empty-image;
+    min-width: 0px;
+
+    for line in EditorControls.inline-lines(root.runs): FlexboxLayout {
+        min-width: 0px;
+        min-height: root.line-height-factor == 1 ? root.font-size : Metrics.document-body-line;
+        cross-axis-alignment: start;
+        cross-axis-line-alignment: start;
+        for word in line.words: Rectangle {
+            private property <image> equation: word.formula ? EditorControls.equation(word.text, false, word.link ? Theme.selected-text : Theme.text) : root.empty-image;
+            private property <bool> typeset: self.equation.width > 0;
+            width: min(root.width, self.typeset ? self.equation.width * root.font-size / 48 : measure.preferred-width);
+            height: self.typeset ? max(root.font-size, self.equation.height * root.font-size / 48)
+                : root.line-height-factor != 1 && measure.preferred-width <= root.width ? Metrics.document-body-line : label.preferred-height;
+            if self.typeset: Image {
+                width: parent.width;
+                height: parent.height;
+                image-fit: contain;
+                source: parent.equation;
+            }
+            background: word.highlight ? Theme.highlight : transparent;
+            measure := Text {
+                visible: false;
+                text: label.text;
+                font-size: label.font-size;
+                font-family: label.font-family;
+                font-italic: label.font-italic;
+                font-weight: label.font-weight;
+            }
+            label := Text {
+                visible: !parent.typeset;
+                width: parent.width;
+                text: word.text.ends-with(" ") ? word.text + "\u{2060}" : word.text;
+                font-size: root.font-size;
+                font-family: word.code ? "monospace" : "";
+                font-weight: word.bold || root.heading ? 600 : 400;
+                font-italic: word.italic;
+                color: word.link ? Theme.selected-text : word.muted ? Theme.muted : Theme.text;
+                line-height-factor: root.line-height-factor;
+                wrap: char-wrap;
+            }
+            if word.strike || word.underline || word.link: Rectangle {
+                height: Geometry.hairline;
+                y: (label.preferred-height - measure.preferred-height) / 2 + label.font-metrics.ascent
+                    + (word.strike ? -label.font-metrics.x-height / 2 : Geometry.hairline);
+                background: label.color;
+            }
+            if root.file != "" && (word.link-number > 0 || word.external-url != ""): TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    if word.link-number > 0 { EditorControls.open-inline-link(root.file, root.block-id, word.link-number); }
+                    else { EditorControls.open-web-link(word.external-url); }
+                }
+            }
+        }
+    }
+}

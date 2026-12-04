@@ -1,0 +1,80 @@
+import { Geometry, Metrics, Theme, UiInlineInput, UiRowIcon } from "@uikit";
+import { BlockRow } from "../block-model.slint";
+
+export component SheetsView inherits VerticalLayout {
+    in property <BlockRow> block;
+    in property <bool> touch;
+    in property <bool> compact;
+    callback activated();
+    callback edited(string, string);
+
+    layout := VerticalLayout {
+        padding-bottom: 8px;
+        spacing: 8px;
+
+        property <string> selected-cell;
+        HorizontalLayout {
+            height: Geometry.xl-half;
+            spacing: 8px;
+
+            UiRowIcon {
+                source: @image-url("../icons/file-spreadsheet.svg");
+                size: Geometry.xs-half;
+                colorize: Theme.text;
+            }
+            Text {
+                text: root.block.label;
+                horizontal-stretch: 1;
+                font-size: Metrics.ui;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.touch && layout.selected-cell != "": Text {
+                text: layout.selected-cell;
+                color: Theme.muted;
+                font-size: Metrics.meta;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            for row[r] in root.block.rows: grid-row := Rectangle {
+                property <bool> heading-row: r == 0 && row.fields.length > 0 && row.fields[0].label == "A1";
+                height: root.touch ? Metrics.touch : Metrics.control;
+                background: self.heading-row ? Theme.chrome : transparent;
+
+                Rectangle {
+                    x: 0px;
+                    y: parent.height - self.height;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border;
+                }
+
+                HorizontalLayout {
+                    for field[c] in row.fields: UiInlineInput {
+                        accessible-label: @tr("Ячейка {}", field.label);
+                        preferred-width: 0px;
+                        horizontal-stretch: c == 0 ? 2 : 1;
+                        horizontal-alignment: field.value.is-float()
+                            || (grid-row.heading-row && root.block.rows.length > 1
+                                && c < root.block.rows[1].fields.length
+                                && root.block.rows[1].fields[c].value.is-float())
+                            ? right : left;
+                        text-color: grid-row.heading-row ? Theme.muted : Theme.text;
+                        model-text: field.value;
+                        height: grid-row.height;
+                        font-size: root.touch ? Metrics.body : Metrics.ui;
+                        changed has-focus => {
+                            if !self.has-focus && layout.selected-cell == field.label { layout.selected-cell = ""; }
+                        }
+                        activated => { layout.selected-cell = field.label; root.activated(); }
+                        edited(text) => { root.edited(field.key, text); }
+                    }
+                }
+            }
+        }
+    }
+
+}

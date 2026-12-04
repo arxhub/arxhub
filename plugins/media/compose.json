@@ -1,0 +1,7 @@
+{
+  "crate": "arx_compose_media",
+  "blocks": [
+    {"kind":"audio_block","rust":"Audio","component":"MediaBlock","file":"ui/media.slint"},
+    {"kind":"video_block","rust":"Video","component":"MediaBlock","file":"ui/media.slint"}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "plugins": { "arxhub.sheets.embed": 1 },
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "Распределим время на подготовку демо." }]
+      },
+      {
+        "type": "spreadsheet_embed",
+        "attrs": { "path": "План.arxs", "sheet": "План", "range": "A1:B4" }
+      },
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "После проверки обновим план." }]
+      }
+    ]
+  }
+}

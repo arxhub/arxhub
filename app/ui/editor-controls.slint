@@ -1,0 +1,78 @@
+import { MarkdownCaret, VaultChoice } from "vault-model.slint";
+import { ColumnRange, ColumnSize, FieldRow, FormatStyle, InlineLine, InlineRun, ParagraphPart } from "block-model.slint";
+
+export struct DocHit { note: string, block: string, label: string, context: string, depth: int, start: int, end: int, matched: string, search-text: string }
+export struct LinkTarget { label: string, href: string }
+export struct BlockActionEntry { id: string, label: string, insertion: bool }
+export struct EditorMenu { file: string, block: string, markdown: bool, current: string, actions: [BlockActionEntry] }
+export struct BlockFocus { file: string, block: string, anchor: int, cursor: int }
+export struct BlockRangeFocus { file: string, anchor-block: string, anchor: int, cursor-block: string, cursor: int }
+export struct ParagraphCaret { block: string, value: string, offset: int, base: int }
+export struct MarkBox { x: length, y: length, width: length, height: length }
+export struct MarkFragment { bounds: MarkBox, run: InlineRun, selected: bool }
+export struct ActiveMarks { fragments: [MarkFragment], caret: MarkBox, caret-color: color }
+export struct ActiveParagraph { file: string, block: string }
+export global EditorControls {
+    pure callback column-sizes([ColumnRange], float, float) -> [ColumnSize];
+    callback resize-columns(string, string, [ColumnRange], [ColumnSize], int, float) -> bool;
+    pure callback drag-block(string, string, string, [string]) -> data-transfer;
+    pure callback can-drop-block(data-transfer, string, string, string) -> bool;
+    callback move-block(data-transfer, string, string, bool) -> bool;
+    pure callback choice-labels(FieldRow) -> [string];
+    pure callback choice-index(FieldRow) -> int;
+    pure callback active-marks([ParagraphPart]) -> ActiveMarks;
+    pure callback selection-style([ParagraphPart], int, int) -> FormatStyle;
+    pure callback equation(string, bool, color) -> image;
+    pure callback inline-lines([InlineRun]) -> [InlineLine];
+    callback open-web-link(string);
+    callback open-inline-link(string, string, int);
+    in-out property <int> preview-revision;
+    in-out property <int> shared-assets-revision;
+    in-out property <ActiveParagraph> asset-options;
+    callback doc-hits(string, string, string, string) -> [DocHit];
+    pure callback filter-doc-hits([DocHit], string) -> [DocHit];
+    callback live-history(string, string, bool) -> bool;
+    callback visit-hit(string, string, DocHit) -> bool;
+    callback bind-live(string, string, DocHit) -> bool;
+    callback edit-live-table(string, string, string, string, string, string, string) -> bool;
+    callback edit-live-field(string, string, string, string, string, string, string) -> bool;
+    callback edit-live(string, string, string, string, string) -> bool;
+    callback open-live(string, string) -> bool;
+    callback copy-block-href(string, string) -> string;
+    callback link-targets(string, string) -> [LinkTarget];
+    pure callback current-link(string, string, int, int) -> string;
+    callback page-property(string, string, int, string, string) -> bool;
+    pure callback shared-file(string) -> bool;
+    callback choose-asset(string, string);
+    callback request-preview(string, string, int);
+    pure callback preview(string, string, int) -> image;
+    in-out property <EditorMenu> phone-menu;
+    public function dismiss-menu() { self.phone-menu = {file: "", block: "", markdown: false, current: "", actions: []}; }
+    public function choose-action(id: string) {
+        let target = self.phone-menu;
+        self.dismiss-menu();
+        if target.markdown { self.set-visual(target.file, id == "visual"); }
+        else { self.run-block-action(target.file, target.block, id); }
+    }
+    in property <string> file-error;
+    callback vault-choice(string) -> VaultChoice;
+    callback set-visual(string, bool);
+    callback edit-file(string, string, string) -> bool;
+    callback edit-markdown-line(string, string, int, string) -> bool;
+    pure callback markdown-caret(string, int) -> MarkdownCaret;
+    callback redo-file(string);
+    callback create-file(string, string) -> bool;
+    callback block-actions(string, string) -> [BlockActionEntry];
+    callback run-block-action(string, string, string);
+    callback block-key(string, string, string, string, int, int) -> bool;
+    in-out property <BlockFocus> block-focus;
+    in-out property <BlockRangeFocus> range-focus;
+    in-out property <int> focus-serial;
+    in-out property <int> handled-focus;
+    pure callback paragraph-caret([ParagraphPart], int) -> ParagraphCaret;
+    pure callback paragraph-base([ParagraphPart], string) -> int;
+    callback edit-paragraphs(string, [ParagraphPart], string, int, bool) -> ParagraphCaret;
+    callback paragraph-range-key(string, [ParagraphPart], int, int, string) -> bool;
+    callback note-history(string, bool) -> bool;
+    in-out property <ActiveParagraph> active-paragraph;
+}
