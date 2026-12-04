@@ -56,7 +56,8 @@ android:
     - mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
     - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH" ANDROID_NDK="$ANDROID_NDK_ROOT"
     - bash -c 'yes | sdkmanager --licenses >/dev/null'
-    - sdkmanager "platforms;android-35" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "ndk;26.1.10909125" platform-tools
+    # cargo-apk needs a platform supported by NDK r26, the manifest targets 35, and Slint compiles against 36.
+    - sdkmanager "platforms;android-34" "platforms;android-35" "platforms;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS_VERSION" "ndk;26.1.10909125" platform-tools
     - rustup target add aarch64-linux-android x86_64-linux-android
     - cargo install --locked cargo-apk --version '=0.10.0'
   script:

@@ -53,10 +53,11 @@ try {
   await ready(page)
   await page.mouse.click(300, 52) // Vault actions
   await ready(page)
+  // Chromium enables file chooser interception asynchronously when the listener is added.
+  const chooser = page.waitForEvent('filechooser')
   await page.mouse.click(560, 328) // Import ZIP
   await expect.poll(() => pixelAt(page, 976, 730)).toEqual([0, 83, 219])
   const footer = await pixelAt(page, 620, 738)
-  const chooser = page.waitForEvent('filechooser')
   await page.mouse.click(930, 738)
   await (await chooser).setFiles(zip)
   await expect.poll(() => pixelAt(page, 834, 738)).not.toEqual(footer)
