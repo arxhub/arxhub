@@ -30,8 +30,8 @@ pub use format::Worksheet;
 pub use notes::{NoteBlock, NoteContents};
 pub use registry::{
     FormatContribution, FormatRead, FormatRegistry, FormatWrite, ObjectFormat, arx_format_plugin,
-    arxs_format_plugin, format_plugin, format_registry_plugin, text_file_extensions,
-    text_format_plugins,
+    arxs_format_plugin, extension as file_extension, format_plugin, format_registry_plugin,
+    text_file_extensions, text_format_plugins,
 };
 pub use text::{TextBuffer, TextFile, TextSource, changed_range};
 
@@ -84,6 +84,7 @@ pub struct Revision {
 
 pub struct Replica {
     doc: AutoCommit,
+    displayed_source: Option<text::SourceRevision>,
     formats: FormatRegistry,
     undo: std::collections::VecDeque<undo::Edit>,
     redo: std::collections::VecDeque<undo::Edit>,
@@ -104,6 +105,7 @@ impl Replica {
         Self {
             doc: AutoCommit::new_with_encoding(TextEncoding::UnicodeCodePoint),
             formats,
+            displayed_source: None,
             undo: Default::default(),
             redo: Default::default(),
         }
@@ -118,6 +120,7 @@ impl Replica {
         Ok(Self {
             doc: AutoCommit::load_with_options(bytes, options)?,
             formats,
+            displayed_source: None,
             undo: Default::default(),
             redo: Default::default(),
         })
@@ -135,6 +138,7 @@ impl Replica {
         Self {
             doc: self.doc.fork(),
             formats: self.formats.clone(),
+            displayed_source: None,
             undo: Default::default(),
             redo: Default::default(),
         }
@@ -144,6 +148,7 @@ impl Replica {
         Ok(Self {
             doc: self.doc.fork_at(heads)?,
             formats: self.formats.clone(),
+            displayed_source: None,
             undo: Default::default(),
             redo: Default::default(),
         })

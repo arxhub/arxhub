@@ -77,7 +77,7 @@ impl FormatRegistry {
         formats
             .register(format::Workbook)
             .expect("unique workbook format");
-        for &(_, extension) in TEXT_FORMATS {
+        for extension in text_file_extensions() {
             formats
                 .register(TextFile(extension))
                 .expect("unique text format");
@@ -170,18 +170,109 @@ const TEXT_FORMATS: &[(&str, &str)] = &[
     ("sql-source-format", "sql"),
 ];
 
+// These are UTF-8 repository formats. The highlight catalog also contains ambiguous
+// extensions (e.g. binary signatures), so it cannot decide what the vault imports.
+const CODE_EXTENSIONS: &[&str] = &[
+    "c",
+    "h",
+    "cc",
+    "cpp",
+    "cxx",
+    "hpp",
+    "hh",
+    "hxx",
+    "cs",
+    "go",
+    "java",
+    "kt",
+    "kts",
+    "swift",
+    "m",
+    "mm",
+    "dart",
+    "scala",
+    "groovy",
+    "gradle",
+    "rb",
+    "php",
+    "phtml",
+    "lua",
+    "pl",
+    "pm",
+    "r",
+    "jl",
+    "pyw",
+    "mjs",
+    "cjs",
+    "jsx",
+    "mts",
+    "cts",
+    "tsx",
+    "vue",
+    "htm",
+    "xml",
+    "xsd",
+    "xsl",
+    "scss",
+    "sass",
+    "less",
+    "bash",
+    "zsh",
+    "ksh",
+    "ps1",
+    "psm1",
+    "ini",
+    "properties",
+    "dockerfile",
+    "cmake",
+    "diff",
+    "patch",
+    "proto",
+    "wat",
+    "wast",
+    "clj",
+    "cljs",
+    "hs",
+    "fs",
+    "erl",
+    "ml",
+];
+
 pub fn text_format_plugins() -> impl Iterator<Item = ServicePlugin> {
+    let code = ServicePlugin::new("source-code-formats", |context| {
+        for &extension in CODE_EXTENSIONS {
+            context.contribute(extension, FormatContribution::new(TextFile(extension)))?;
+        }
+        Ok(())
+    })
+    .contributes::<FormatContribution>();
     TEXT_FORMATS
         .iter()
         .map(|&(id, extension)| format_plugin(id, TextFile(extension)))
+        .chain(std::iter::once(code))
 }
 
 pub fn text_file_extensions() -> impl Iterator<Item = &'static str> {
-    TEXT_FORMATS.iter().map(|&(_, extension)| extension)
+    TEXT_FORMATS
+        .iter()
+        .map(|&(_, extension)| extension)
+        .chain(CODE_EXTENSIONS.iter().copied())
 }
 
-pub(crate) fn extension(path: &str) -> Option<&str> {
-    let (_, extension) = path.rsplit('/').next()?.rsplit_once('.')?;
+pub fn extension(path: &str) -> Option<&str> {
+    let name = path.rsplit('/').next()?;
+    match name {
+        "Dockerfile" => return Some("dockerfile"),
+        "Jenkinsfile" => return Some("groovy"),
+        "PKGBUILD" | ".bashrc" | ".zshrc" => return Some("sh"),
+        _ => {}
+    }
+    let (_, extension) = name.rsplit_once('.')?;
+    if extension.bytes().any(|b| b.is_ascii_uppercase())
+        && let Some(known) = text_file_extensions().find(|ext| ext.eq_ignore_ascii_case(extension))
+    {
+        return Some(known);
+    }
     valid_extension(extension).then_some(extension)
 }
 

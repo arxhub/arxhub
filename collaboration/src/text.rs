@@ -1,7 +1,7 @@
 use crate::{Error, FormatRead, FormatWrite, ObjectFormat, Replica, Result};
 use automerge::{ObjId, ObjType, ReadDoc, transaction::Transactable};
 use std::ops::Range;
-use unicode_segmentation::UnicodeSegmentation;
+use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
 const CONTENT: &str = "file-text";
 
@@ -62,6 +62,12 @@ pub(crate) struct TextAddress {
     pub(super) block: Option<String>,
 }
 
+pub(super) struct SourceRevision {
+    target: TextAddress,
+    heads: Vec<automerge::ChangeHash>,
+    text: String,
+}
+
 impl From<TextSource<'_>> for TextAddress {
     fn from(source: TextSource<'_>) -> Self {
         match source {
@@ -87,11 +93,10 @@ impl<'a> TextBuffer<'a> {
     }
 
     pub fn is_boundary(self, offset: usize) -> bool {
-        offset == self.0.len()
-            || self
-                .0
-                .grapheme_indices(true)
-                .any(|(index, _)| index == offset)
+        self.0.is_char_boundary(offset)
+            && GraphemeCursor::new(offset, self.0.len(), true)
+                .is_boundary(self.0, 0)
+                .unwrap_or(false)
     }
 
     pub fn previous_boundary(self, offset: usize) -> Option<usize> {
@@ -132,22 +137,32 @@ impl<'a> TextBuffer<'a> {
 
 /// Smallest single splice between two source snapshots, at whole grapheme boundaries.
 pub fn changed_range<'a>(before: &str, after: &'a str) -> (Range<usize>, &'a str) {
-    let start = common_bytes(before.graphemes(true), after.graphemes(true));
-    let end = common_bytes(
-        before[start..].graphemes(true).rev(),
-        after[start..].graphemes(true).rev(),
-    );
-    (start..before.len() - end, &after[start..after.len() - end])
-}
-
-fn common_bytes<'a>(
-    left: impl Iterator<Item = &'a str>,
-    right: impl Iterator<Item = &'a str>,
-) -> usize {
-    left.zip(right)
+    let old = TextBuffer::new(before);
+    let new = TextBuffer::new(after);
+    let prefix = before
+        .bytes()
+        .zip(after.bytes())
         .take_while(|(a, b)| a == b)
-        .map(|(text, _)| text.len())
-        .sum()
+        .count();
+    let mut start = before.floor_char_boundary(prefix);
+    while !old.is_boundary(start) || !new.is_boundary(start) {
+        start = before.floor_char_boundary(start - 1);
+    }
+    let suffix = before[start..]
+        .bytes()
+        .rev()
+        .zip(after[start..].bytes().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut end = before.ceil_char_boundary(before.len() - suffix);
+    let mut new_end = after.len() - (before.len() - end);
+    // Identical suffix bytes may join different graphemes on either side of the edit.
+    while !old.is_boundary(end) || !new.is_boundary(new_end) {
+        let n = before[end..].chars().next().unwrap().len_utf8();
+        end += n;
+        new_end += n;
+    }
+    (start..end, &after[start..new_end])
 }
 
 impl Replica {
@@ -178,6 +193,33 @@ impl Replica {
         self.splice_current_source(source, &value, range, insert)
     }
 
+    /// Returns false if the displayed revision is stale. An accepted no-op also matches.
+    pub fn splice_source_if_current(
+        &mut self,
+        source: TextSource<'_>,
+        expected: &str,
+        range: Range<usize>,
+        insert: &str,
+    ) -> Result<bool> {
+        let target = TextAddress::from(source);
+        let heads = self.heads();
+        let mut text = match self.displayed_source.take() {
+            Some(revision) if revision.target == target && revision.heads == heads => revision.text,
+            _ => self.read_source(source)?,
+        };
+        if text != expected {
+            return Ok(false);
+        }
+        self.splice_current_source(source, &text, range.clone(), insert)?;
+        text.replace_range(range, insert);
+        self.displayed_source = Some(SourceRevision {
+            target,
+            heads: self.heads(),
+            text,
+        });
+        Ok(true)
+    }
+
     fn splice_current_source(
         &mut self,
         source: TextSource<'_>,
@@ -203,7 +245,7 @@ impl Replica {
             },
         };
         let start = value[..range.start].chars().count();
-        let delete = value[range].chars().count();
+        let delete = crate::undo::Deletion::Source(&value[range]);
         self.splice_managed_text(address, text, start, delete, insert, "edit source text")?;
         Ok(true)
     }
@@ -220,6 +262,88 @@ impl Replica {
         match &address.block {
             Some(block) => self.find_editable_text(&address.object, block),
             None => self.file_text_object(&address.object).map(Some),
+        }
+    }
+}
+
+#[cfg(test)]
+mod diff_tests {
+    use super::*;
+    #[test]
+    fn cached_source_checks_the_file_and_heads_before_splicing() -> Result<()> {
+        let mut replica = Replica::new();
+        let id = replica.create("notes.txt", "🙂".as_bytes())?;
+        let other_id = replica.create("second.txt", "🙂".as_bytes())?;
+        let source = TextSource::File(&id);
+        let other = TextSource::File(&other_id);
+        assert!(replica.splice_source_if_current(source, "🙂", 4..4, "а")?);
+        assert!(!replica.splice_source_if_current(other, "🙂а", 4..6, "в")?);
+        assert_eq!(replica.read_source(other)?, "🙂");
+        assert!(replica.splice_source_if_current(source, "🙂а", 4..6, "а")?);
+        let mut peer = replica.fork();
+        peer.replace_source(source, "🙂б")?;
+        replica.merge(&mut peer)?;
+        assert!(!replica.splice_source_if_current(source, "🙂а", 4..6, "в")?);
+        assert!(replica.splice_source_if_current(source, "🙂б", 4..6, "в")?);
+        assert!(replica.undo_local_for(&id)?);
+        assert!(!replica.splice_source_if_current(source, "🙂в", 4..6, "г")?);
+        assert_eq!(replica.read_source(source)?, "🙂б");
+        Ok(())
+    }
+
+    #[test]
+    fn fast_splice_matches_whole_grapheme_diff() {
+        let texts = [
+            "",
+            "a",
+            "b",
+            "\r",
+            "\n",
+            "\r\n",
+            "е",
+            "ё",
+            "e\u{301}",
+            "\u{301}",
+            "🇩",
+            "🇪🇪",
+            "🇪🇪🇪",
+            "👩\u{200d}💻",
+            "\u{200d}💻",
+            "नमस्ते",
+            "🙂",
+        ];
+        for head in texts {
+            for a in texts {
+                for b in texts {
+                    let before = format!("{head}{a}🇪🇪\r\n");
+                    let after = format!("{head}{b}🇪🇪\r\n");
+                    let same = |a: &str, b: &str, reverse| {
+                        if reverse {
+                            a.graphemes(true)
+                                .rev()
+                                .zip(b.graphemes(true).rev())
+                                .take_while(|(a, b)| a == b)
+                                .map(|(s, _)| s.len())
+                                .sum::<usize>()
+                        } else {
+                            a.graphemes(true)
+                                .zip(b.graphemes(true))
+                                .take_while(|(a, b)| a == b)
+                                .map(|(s, _)| s.len())
+                                .sum()
+                        }
+                    };
+                    let start = same(&before, &after, false);
+                    let suffix = same(&before[start..], &after[start..], true);
+                    assert_eq!(
+                        changed_range(&before, &after),
+                        (
+                            start..before.len() - suffix,
+                            &after[start..after.len() - suffix]
+                        )
+                    );
+                }
+            }
         }
     }
 }

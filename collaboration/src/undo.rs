@@ -51,6 +51,11 @@ struct Removal {
     marks: Vec<Mark>,
 }
 
+pub(super) enum Deletion<'a> {
+    Count(usize),
+    Source(&'a str),
+}
+
 impl Replica {
     pub fn can_undo_local(&self) -> bool {
         !self.undo.is_empty()
@@ -201,7 +206,7 @@ impl Replica {
             },
             self.paragraph_id(note, block)?,
             index,
-            delete,
+            Deletion::Count(delete),
             insert,
             "edit paragraph",
         )
@@ -212,7 +217,7 @@ impl Replica {
         address: TextAddress,
         target: ObjId,
         index: usize,
-        delete: usize,
+        delete: Deletion<'_>,
         insert: &str,
         message: &str,
     ) -> Result<()> {
@@ -248,7 +253,7 @@ impl Replica {
             },
             target,
             index,
-            delete,
+            Deletion::Count(delete),
             insert,
         )
     }
@@ -265,9 +270,13 @@ impl Replica {
         address: TextAddress,
         target: ObjId,
         index: usize,
-        delete: usize,
+        deletion: Deletion<'_>,
         insert: &str,
     ) -> Result<Option<Edit>> {
+        let delete = match deletion {
+            Deletion::Count(count) => count,
+            Deletion::Source(text) => text.chars().count(),
+        };
         let len = self.doc.length(&target);
         if index > len || delete > len - index {
             return Err(Error::invalid("text splice is outside source"));
@@ -277,11 +286,21 @@ impl Replica {
         }
         let mut removed = Vec::new();
         if delete != 0 {
-            let before: Vec<_> = self.doc.text(&target)?.chars().collect();
+            let chars: Vec<_> = match deletion {
+                Deletion::Source(text) => text.chars().collect(),
+                Deletion::Count(_) => self
+                    .doc
+                    .text(&target)?
+                    .chars()
+                    .skip(index)
+                    .take(delete)
+                    .collect(),
+            };
             removed.push(self.text_removal(
                 &target,
                 index..index + delete,
-                &before,
+                &chars,
+                len,
                 &self.doc.marks(&target)?,
             )?);
         }
@@ -301,10 +320,14 @@ impl Replica {
         &self,
         target: &ObjId,
         range: Range<usize>,
-        before: &[char],
+        chars: &[char],
+        length: usize,
         marks: &[Mark],
     ) -> Result<Removal> {
-        let anchor = if range.end == before.len() {
+        if range.len() != chars.len() {
+            return Err(Error::invalid("invalid text removal range"));
+        }
+        let anchor = if range.end == length {
             self.doc.get_cursor(target, CursorPosition::End, None)?
         } else {
             self.doc.get_cursor(target, range.end, None)?
@@ -321,7 +344,8 @@ impl Replica {
             })
             .collect();
         let text = range
-            .map(|pos| Ok((self.doc.get_cursor(target, pos, None)?, before[pos])))
+            .zip(chars)
+            .map(|(pos, &ch)| Ok((self.doc.get_cursor(target, pos, None)?, ch)))
             .collect::<Result<_>>()?;
         Ok(Removal {
             anchor,
@@ -393,7 +417,13 @@ impl Replica {
             let before: Vec<_> = self.doc.text(&target)?.chars().collect();
             let marks = self.doc.marks(&target)?;
             for range in ranges.into_iter().rev() {
-                removed.push(self.text_removal(&target, range.clone(), &before, &marks)?);
+                removed.push(self.text_removal(
+                    &target,
+                    range.clone(),
+                    &before[range.clone()],
+                    before.len(),
+                    &marks,
+                )?);
                 self.doc
                     .splice_text(&target, range.start, range.len() as isize, "")?;
             }

@@ -16,6 +16,25 @@ fn a_contributed_utf8_extension_uses_the_same_text_editor() {
 }
 
 #[test]
+fn named_source_files_and_uppercase_suffixes_roundtrip_through_the_vault() {
+    let mut replica = Replica::new();
+    for (path, format) in [
+        ("ci/Dockerfile", "dockerfile"),
+        ("ci/Jenkinsfile", "groovy"),
+        (".bashrc", "sh"),
+        ("ui/View.TSX", "tsx"),
+    ] {
+        let id = replica.create(path, "ёж🙂\r\n".as_bytes()).unwrap();
+        assert_eq!(replica.object(&id).unwrap().format, format);
+        assert_eq!(
+            replica.read_source(TextSource::File(&id)).unwrap(),
+            "ёж🙂\r\n"
+        );
+    }
+    assert!(replica.create("unmanaged", b"text").is_err());
+}
+
+#[test]
 fn text_formats_roundtrip_utf8_and_reject_invalid_bytes() {
     let source = "\u{feff}тест\r\n";
     let mut replica = Replica::new();
