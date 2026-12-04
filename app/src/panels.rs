@@ -34,15 +34,22 @@ impl Group {
 #[derive(Debug)]
 pub struct Panels {
     groups: Vec<Group>,
+    recent: Vec<String>,
     active_group: usize,
 }
 
 impl Panels {
     pub fn new(note: impl Into<String>) -> Self {
+        let note = note.into();
         Self {
-            groups: vec![Group::new(note.into())],
+            recent: vec![note.clone()],
+            groups: vec![Group::new(note)],
             active_group: 0,
         }
+    }
+
+    pub fn recent(&self) -> &[String] {
+        &self.recent
     }
 
     pub fn groups(&self) -> &[Group] {
@@ -62,6 +69,7 @@ impl Panels {
         if self.focus(&id) {
             return;
         }
+        self.recent.push(id.clone());
         if let Some(group) = self.groups.get_mut(self.active_group) {
             group.selected = group.tabs.len();
             group.tabs.push(id);
@@ -74,6 +82,10 @@ impl Panels {
         let Some((group, tab)) = self.locate(id) else {
             return false;
         };
+        if self.recent.last().is_none_or(|last| last != id) {
+            self.recent.retain(|file| file != id);
+            self.recent.push(id.to_owned());
+        }
         self.active_group = group;
         self.groups[group].selected = tab;
         true
@@ -83,6 +95,7 @@ impl Panels {
         let Some((group, tab)) = self.locate(id) else {
             return false;
         };
+        self.recent.retain(|file| file != id);
         self.groups[group].remove(tab);
         if self.groups[group].tabs.is_empty() {
             self.groups.remove(group);
@@ -157,6 +170,18 @@ mod tests {
         assert_eq!(panels.active_group(), 1);
         assert!(!panels.focus("missing.arx"));
         assert_eq!(panels.active(), Some("workbook.arxs"));
+    }
+
+    #[test]
+    fn recent_files_follow_visits_without_reordering_desktop_tabs() {
+        let mut p = Panels::new("one");
+        p.open("two");
+        p.open("three");
+        p.open("one");
+        assert_eq!(p.recent(), ["two", "three", "one"]);
+        assert_eq!(p.groups()[0].tabs(), ["one", "two", "three"]);
+        p.close("two");
+        assert_eq!(p.recent(), ["three", "one"]);
     }
 
     #[test]

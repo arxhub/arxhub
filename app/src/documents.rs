@@ -26,9 +26,12 @@ mod page_properties;
 #[path = "slash.rs"]
 mod slash;
 
+const PHONE_FILE: &str = "arxhub.device.phone-document";
+
 pub const DEMO: &str = "demo";
 pub struct Documents {
     pub demo_edited: bool,
+    retry: Option<PhoneAction>,
     pub local: BTreeMap<String, LocalVault>,
     pub shared: Option<SharedSpaces>,
     toggled: BTreeSet<String>,
@@ -45,6 +48,7 @@ impl Documents {
     pub fn load(store: &Store, formats: &FormatRegistry) -> Result<Self> {
         Ok(Self {
             demo_edited: false,
+            retry: None,
             local: LocalVault::load_all(store, formats)?,
             shared: None,
             toggled: Default::default(),
@@ -148,6 +152,54 @@ impl Folder {
 }
 
 impl Session {
+    fn remember_phone_file(&self, ui: &MainWindow) -> Result<()> {
+        if ui.get_mobile() {
+            let key = match self.panels.active() {
+                Some(id) if id == self.workspace.note_id => "demo/note",
+                Some(id) if id == self.workspace.workbook_id => "demo/workbook",
+                key => key.unwrap_or(""),
+            };
+            self.app
+                .services()
+                .get::<Store>()?
+                .set_device_value(PHONE_FILE, key)?;
+        }
+        Ok(())
+    }
+
+    fn restore_phone_file(&mut self, ui: &MainWindow) -> Result<()> {
+        let Some(key) = self
+            .app
+            .services()
+            .get::<Store>()?
+            .device_value(PHONE_FILE)?
+        else {
+            return Ok(());
+        };
+        let key = match key.as_str() {
+            "demo/note" => &self.workspace.note_id,
+            "demo/workbook" => &self.workspace.workbook_id,
+            "" => return Ok(()),
+            _ => &key,
+        };
+        if let Ok(entry) = self.entry(key)
+            && entry.view != FileView::Unavailable
+        {
+            let space = address(key).0;
+            let mut path = entry.path.as_str();
+            while let Some((folder, _)) = path.rsplit_once('/') {
+                self.documents
+                    .toggled
+                    .insert(format!("folder:{space}:/{folder}"));
+                path = folder;
+            }
+            self.panels.open(key);
+            ui.set_active_vault(space.into());
+            ui.invoke_show_mobile_file();
+        }
+        Ok(())
+    }
+
     pub(super) fn create_vault(&mut self, ui: &MainWindow, name: &str) -> Result<String> {
         let mut vault =
             LocalVault::new(name, self.app.services().get::<FormatRegistry>()?.clone())?;
@@ -175,6 +227,32 @@ impl Session {
             .as_ref()
             .ok_or(arx_i18n::tr!("Not connected"))?
             .with_replica(space, read)
+    }
+
+    fn commit_action<T>(
+        &mut self,
+        space: &str,
+        edit: impl FnOnce(&mut Replica) -> Result<T>,
+    ) -> Result<T> {
+        if space == DEMO {
+            // The committed heads exclude manual drafts, even those in this same note.
+            let mut branch = self.workspace.replica.fork_at(&self.saved_heads)?;
+            let result = edit(&mut branch)?;
+            std::mem::swap(&mut self.workspace.replica, &mut branch);
+            let saved = Self::snapshot(&self.workspace).and_then(|data| self.save_workspace(data));
+            std::mem::swap(&mut self.workspace.replica, &mut branch);
+            saved?;
+            self.workspace.replica.merge_local_edit(&mut branch)?;
+            return Ok(result);
+        }
+        if let Some(vault) = self.documents.local.get_mut(space) {
+            return vault.commit_action(self.app.services().get::<Store>()?, edit);
+        }
+        self.documents
+            .shared
+            .as_ref()
+            .ok_or(arx_i18n::tr!("Not connected"))?
+            .commit_action(space, edit)
     }
 
     fn change_replica<T>(
@@ -268,6 +346,7 @@ impl Session {
         }
         let mut rows = vec![];
         let mut choices = vec![];
+        let mut library = vec![];
         for (space, name, shared, writable, ready) in roots {
             let expanded = !self.documents.toggled.contains(&space);
             rows.push(VaultTreeRow {
@@ -281,7 +360,7 @@ impl Session {
             });
             choices.push(VaultChoice {
                 id: space.as_str().into(),
-                label: name.into(),
+                label: name.as_str().into(),
                 shared,
                 writable,
                 ready,
@@ -295,19 +374,34 @@ impl Session {
                     .unwrap_or_default()
                     .into(),
             });
-            if !ready || !expanded {
+            if !ready || (!expanded && !ui.get_mobile()) {
                 continue;
             }
             let mut folder = Folder::default();
+            let mut add = |path: &str, key: String, view| {
+                if ui.get_mobile() {
+                    library.push(FileEntry {
+                        id: key.as_str().into(),
+                        path: path.into(),
+                        label: path.into(),
+                        vault_name: name.as_str().into(),
+                        view,
+                        ..Default::default()
+                    });
+                }
+                if expanded {
+                    folder.insert(path, key, view);
+                }
+            };
             self.with_replica(&space, |r| {
                 for o in r.objects()? {
-                    folder.insert(&o.path, qualified(&space, &o.id), self.viewer(&o.format));
+                    add(&o.path, qualified(&space, &o.id), self.viewer(&o.format));
                 }
                 Ok(())
             })?;
             if let Some(v) = self.documents.local.get(&space) {
                 for path in v.assets.keys() {
-                    folder.insert(
+                    add(
                         path,
                         qualified(&space, &format!("asset:{path}")),
                         FileView::Unavailable,
@@ -315,6 +409,9 @@ impl Session {
                 }
             }
             folder.rows(&mut rows, &space, "", 1, &self.documents.toggled);
+        }
+        if ui.get_mobile() && !ui.get_phone_library().iter().eq(library.iter().cloned()) {
+            ui.set_phone_library(model(library));
         }
         if !ui.get_vaults().iter().eq(choices.iter().cloned()) {
             ui.set_vaults(model(choices));
@@ -482,6 +579,17 @@ impl Session {
                 entry.label = format!("{} · {context}", entry.label).into();
             }
         }
+        if ui.get_mobile() {
+            let recent = self
+                .panels
+                .recent()
+                .iter()
+                .filter_map(|id| entries.get(id).cloned())
+                .collect::<Vec<_>>();
+            if !ui.get_phone_recent().iter().eq(recent.iter().cloned()) {
+                ui.set_phone_recent(model(recent));
+            }
+        }
         let mut panels = vec![];
         for group in self.panels.groups() {
             if let Some(key) = group.active() {
@@ -645,6 +753,14 @@ fn focus(state: &mut Session, ui: &MainWindow, key: &str) -> bool {
         .iter()
         .any(|g| g.active() == Some(key))
     {
+        if ui.get_mobile() && state.panels.recent().last().is_some_and(|last| last != key) {
+            let mut rows = ui.get_phone_recent().iter().collect::<Vec<_>>();
+            if let Some(index) = rows.iter().position(|row| row.id == key) {
+                let current = rows.remove(index);
+                rows.push(current);
+                ui.set_phone_recent(model(rows));
+            }
+        }
         state.panels.focus(key);
         ui.set_focused_group(state.panels.active_group() as i32);
         true
@@ -653,9 +769,98 @@ fn focus(state: &mut Session, ui: &MainWindow, key: &str) -> bool {
     }
 }
 
+fn resolve_conflict(r: &mut Replica, note: &str, block: String, value: &str) -> Result<()> {
+    use arx_collaboration::{BlockCommand, ConflictChoice};
+    let choice = match value {
+        "local" => ConflictChoice::Local,
+        "remote" => ConflictChoice::Remote,
+        "both" => ConflictChoice::Both,
+        _ => return Err(arx_i18n::tr!("Unknown resolution option").into()),
+    };
+    r.execute_block(note, BlockCommand::ResolveConflict { block, choice })?;
+    Ok(())
+}
+
+// Use the same browser lock as manual saves. A failed operation stays available for retry.
+type PhoneAction = Rc<dyn Fn(&mut Session, &MainWindow) -> Result<()>>;
+
+fn run_phone_action(
+    state: &Rc<RefCell<Session>>,
+    window: &slint::Weak<MainWindow>,
+    action: PhoneAction,
+) -> bool {
+    let state = state.clone();
+    let window = window.clone();
+    let run = move |locked: Result<()>| {
+        let Some(ui) = window.upgrade() else {
+            return false;
+        };
+        let mut s = state.borrow_mut();
+        let result = locked.and_then(|()| action(&mut s, &ui));
+        if result.is_err() {
+            s.documents.retry = Some(action.clone());
+        } else if s
+            .documents
+            .retry
+            .as_ref()
+            .is_some_and(|pending| Rc::ptr_eq(pending, &action))
+        {
+            s.documents.retry = None;
+        }
+        ui.set_phone_action_failed(s.documents.retry.is_some());
+        let refreshed = s.refresh_documents(&ui).and_then(|_| s.sync_status(&ui));
+        let success = result.is_ok() && refreshed.is_ok();
+        if !success || s.documents.retry.is_none() {
+            finish_save(&ui, result.and(refreshed));
+        }
+        success
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        run(Ok(()))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) =
+                arx_space::browser_lock::with_exclusive_lock(legacy::LOCAL_WORKSPACE_LOCK, || {
+                    run(Ok(()))
+                })
+                .await
+            {
+                run(Err(error.into()));
+            }
+        });
+        true
+    }
+}
+
 pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
+    let retry_state = session.clone();
+    let retry_window = ui.as_weak();
+    ui.on_retry_phone_action(move || {
+        let action = retry_state.borrow().documents.retry.clone();
+        if let Some(action) = action {
+            run_phone_action(&retry_state, &retry_window, action);
+        }
+    });
+    ui.on_find_phone_files(|files, query| {
+        let query = query.trim().to_lowercase();
+        model(
+            files
+                .iter()
+                .filter(|entry| {
+                    entry.label.to_lowercase().contains(&query)
+                        || entry.vault_name.to_lowercase().contains(&query)
+                })
+                .collect(),
+        )
+    });
     ui.set_vault_browser_enabled(true);
     ui.set_active_vault(DEMO.into());
+    if ui.get_mobile() {
+        session.borrow_mut().restore_phone_file(ui)?;
+    }
     session.borrow().refresh_tree(ui)?;
     session.borrow().refresh_documents(ui)?;
     note_navigation::wire(ui, session.clone());
@@ -728,15 +933,25 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
             return shared.download(space, id, ui);
         }
         ui.set_active_vault(space.into());
-        if focus(s, ui, key) {
-            return s.sync_status(ui);
+        if !focus(s, ui, key) {
+            s.panels.open(key);
+            s.refresh_documents(ui)?;
         }
-        s.panels.open(key);
-        s.refresh_documents(ui)?;
+        if ui.get_mobile() {
+            ui.invoke_show_mobile_file();
+        }
+        s.remember_phone_file(ui)?;
         s.sync_status(ui)
     }));
     ui.on_close_tab(handle(|s, ui, key| {
         s.panels.close(key);
+        if let Some(id) = s.panels.active() {
+            ui.set_active_vault(address(id).0.into());
+        }
+        if ui.get_mobile() && s.panels.active().is_none() {
+            ui.invoke_reveal_tree();
+        }
+        s.remember_phone_file(ui)?;
         s.refresh_documents(ui)
     }));
     ui.on_undo_file(handle(|s, ui, key| editors::history(s, ui, key, false)));
@@ -745,6 +960,36 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
         s.refresh_documents(ui)
     });
     ui.on_split_right(move || split("".into()));
+    let state = session.clone();
+    let win = ui.as_weak();
+    ui.global::<EditorControls>()
+        .on_commit_field(move |file, block, field, value| {
+            let Some(ui) = win.upgrade() else { return };
+            if !focus(&mut state.borrow_mut(), &ui, &file) {
+                return;
+            }
+            run_phone_action(
+                &state,
+                &win,
+                Rc::new(move |s, _| {
+                    let (space, id) = address(&file);
+                    let block_id = editors::block_id(id, &block)?;
+                    let views = shared::views(s.app.services());
+                    let style = if space == DEMO {
+                        shared::BlockStyle::Local
+                    } else {
+                        shared::BlockStyle::Shared
+                    };
+                    s.commit_action(space, |r| {
+                        if field == "resolve-conflict" {
+                            resolve_conflict(r, id, block_id, &value)
+                        } else {
+                            shared::edit_block(r, &block, &field, &value, &views, style)
+                        }
+                    })
+                }),
+            );
+        });
     let edit = |workbook: bool| {
         let state = session.clone();
         let win = ui.as_weak();
@@ -812,24 +1057,8 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
                     return Err(arx_i18n::tr!("Command unavailable").into());
                 }
                 if !workbook && field == "resolve-conflict" {
-                    use arx_collaboration::{BlockCommand, ConflictChoice};
                     let block_id = editors::block_id(id, &block)?;
-                    let choice = match value.as_str() {
-                        "local" => ConflictChoice::Local,
-                        "remote" => ConflictChoice::Remote,
-                        "both" => ConflictChoice::Both,
-                        _ => return Err(arx_i18n::tr!("Unknown resolution option").into()),
-                    };
-                    s.change_replica(space, |r| {
-                        r.execute_block(
-                            id,
-                            BlockCommand::ResolveConflict {
-                                block: block_id,
-                                choice,
-                            },
-                        )?;
-                        Ok(())
-                    })?;
+                    s.change_replica(space, |r| resolve_conflict(r, id, block_id, &value))?;
                     s.refresh_documents(&ui)?;
                     return s.sync_status(&ui);
                 }
@@ -967,8 +1196,12 @@ pub fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) -> Result<()> {
         }
         if let Some((_, previous, block)) = s.documents.link_history.pop() {
             s.documents.target.insert(previous.clone(), block);
+            ui.set_active_vault(address(&previous).0.into());
             s.panels.open(previous);
-            if let Err(e) = s.refresh_documents(&ui) {
+            if let Err(e) = s
+                .refresh_documents(&ui)
+                .and_then(|_| s.remember_phone_file(&ui))
+            {
                 ui.set_activity(e.to_string().into());
             }
             return true;
@@ -1093,6 +1326,7 @@ impl Session {
             .insert(key.clone(), serde_json::to_string(&(id, block))?);
         ui.set_active_vault(space.into());
         self.panels.open(key);
+        self.remember_phone_file(ui)?;
         self.refresh_documents(ui)
     }
 }

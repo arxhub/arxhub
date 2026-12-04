@@ -159,9 +159,9 @@ fn main() {
     for (kind, component, _, requires_rows) in VIEWS {
         let condition = view_condition(kind, *requires_rows);
         let file = match *component {
-            "LiveBlock" | "AssetBlock" | "SectionBlock" | "ParagraphView" | "FormulaView" => {
-                "file: root.file;"
-            }
+            "AssetBlock" => "file: root.file; commit-file: root.file;",
+            "ChoiceBlock" | "ConflictBlock" => "commit-file: root.file;",
+            "LiveBlock" | "SectionBlock" | "ParagraphView" | "FormulaView" => "file: root.file;",
             "NoteTableView" => {
                 "file: root.file; edited-child(id, field, value) => { root.edited-child(id, field, value); }"
             }

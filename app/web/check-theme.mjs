@@ -44,7 +44,7 @@ try {
   await page.mouse.move(1000, 650) // Sample the resting rail independently of the initial pointer location.
   await expectLayers([246, 246, 246], light, [231, 230, 226], selected)
   await expect.poll(() => pixelAt(page, 5, 52)).toEqual(selected)
-  await page.mouse.click(420, 176)
+  await page.mouse.click(420, 192)
   await page.keyboard.press('Control+a')
   await page.emulateMedia({ colorScheme: 'dark' })
   await expectLayers([40, 40, 40], dark, [55, 55, 55], [8, 44, 54])
@@ -88,7 +88,7 @@ try {
   await page.reload()
   await ready(page)
   await expectTheme(dark)
-  await page.mouse.click(420, 176)
+  await page.mouse.click(420, 192)
   await page.keyboard.press('Control+a')
   await openSettings(page)
   await selectSettings(page, 'about')
@@ -194,31 +194,31 @@ try {
   })
   await narrow.goto(url)
   await ready(narrow)
-  await narrow.touchscreen.tap(240, 608)
+  await openSettings(narrow, true)
   await ready(narrow)
   await capture(narrow, 'mobile-settings-dark')
-  await expect.poll(() => pixelAt(narrow, 5, 559)).toEqual([55, 55, 55]) // Divider above the 80 px bar
-  await narrow.touchscreen.tap(120, 176)
+  await expect.poll(() => pixelAt(narrow, 5, 560)).toEqual([55, 55, 55]) // Divider at the top of the 80 px navigation row
+  await narrow.touchscreen.tap(120, 108)
   await ready(narrow)
   // The vault row label starts at the 16 px page inset.
-  await expect.poll(async () => (await pixelAt(narrow, 17, 112))[0]).toBeGreaterThan(80)
+  await expect.poll(async () => (await pixelAt(narrow, 17, 48))[0]).toBeGreaterThan(80)
   await capture(narrow, 'mobile-data-dark')
   // The last pixel of the first two-line row opens the vault list.
-  await narrow.touchscreen.tap(120, 151)
+  await narrow.touchscreen.tap(120, 70)
   await ready(narrow)
   await capture(narrow, 'mobile-vaults-dark')
   await settingsBack(narrow, true)
   await settingsBack(narrow, true)
   // The last pixel of the third 72 px row still opens Plugins.
-  await narrow.touchscreen.tap(300, 64 + 3 * 72 - 1)
+  await narrow.touchscreen.tap(300, 3 * 72 - 1)
   await ready(narrow)
   await toggleSheets(narrow, true)
   await expect.poll(() => sheetsPreference(narrow)).toBe('false')
   await settingsBack(narrow, true)
-  await narrow.touchscreen.tap(110, 100)
+  await narrow.touchscreen.tap(110, 36)
   await ready(narrow)
   await capture(narrow, 'mobile-theme-cards-320')
-  await narrow.touchscreen.tap(235, 260)
+  await narrow.touchscreen.tap(235, 196)
   await expect.poll(() => choice(narrow)).toBe('slate')
   await narrow.close()
 
@@ -227,10 +227,10 @@ try {
   phone.on('pageerror', (error) => phoneErrors.push(error.message))
   await phone.goto(url)
   await ready(phone)
-  await phone.touchscreen.tap(130, 136) // Open the demo note from the tree.
-  await expect.poll(() => pixelAt(phone, 180, 812)).toEqual(selected)
+  await phone.touchscreen.tap(130, 76) // Open the demo note from the tree.
+  await expect.poll(() => pixelAt(phone, 80, 812)).toEqual(selected)
   await openSettings(phone, true)
-  await expect.poll(() => pixelAt(phone, 378, 812)).toEqual(selected)
+  await expect.poll(() => pixelAt(phone, 248, 812)).toEqual(selected)
   await capture(phone, 'mobile-settings')
   if (screenshots) {
     await selectSettings(phone, 'plugins', true)
@@ -239,18 +239,18 @@ try {
   }
   await selectSettings(phone, 'appearance', true)
   await capture(phone, 'mobile-appearance')
-  await phone.touchscreen.tap(100, 255)
+  await phone.touchscreen.tap(100, 199)
   await expect.poll(() => choice(phone)).toBe('dark')
   await settingsBack(phone, true)
   await selectSettings(phone, 'about', true)
-  await expect.poll(async () => (await pixelAt(phone, 17, 164))[0]).toBeGreaterThan(dark[0] + 64)
+  await expect.poll(async () => (await pixelAt(phone, 17, 100))[0]).toBeGreaterThan(dark[0] + 64)
   await capture(phone, 'mobile-about')
   await openUIKit(phone, true)
   await expect.poll(() => pixelAt(phone, 375, 700)).toEqual(dark)
   await settingsBack(phone, true) // Catalog -> About
   await settingsBack(phone, true) // About -> Settings list
   await selectSettings(phone, 'appearance', true)
-  await phone.touchscreen.tap(290, 135)
+  await phone.touchscreen.tap(290, 79)
   await expect.poll(() => choice(phone)).toBe('light')
   await settingsBack(phone, true) // Appearance -> Settings list
   await selectSettings(phone, 'attachments', true)
@@ -270,9 +270,9 @@ try {
   await expect.poll(() => attachmentLimit(phone)).toBe(String(limit))
   await settingsBack(phone, true)
   await settingsBack(phone, true) // Settings list -> note
-  await expect.poll(() => pixelAt(phone, 180, 812)).toEqual(selected)
+  await expect.poll(() => pixelAt(phone, 80, 812)).toEqual(selected)
   await expect.poll(() => pixelAt(phone, 380, 640)).toEqual(light)
-  await phone.touchscreen.tap(75, 105)
+  await phone.touchscreen.tap(75, 48)
   await focused(phone)
   await phone.reload()
   await ready(phone)

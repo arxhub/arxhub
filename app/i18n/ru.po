@@ -1363,6 +1363,9 @@ msgstr "Вернуть по умолчанию"
 msgid "Row inserted"
 msgstr "Добавлена строка"
 
+msgid "Retry"
+msgstr "Повторить"
+
 msgid "Save"
 msgstr "Сохранить"
 
@@ -1800,3 +1803,9 @@ msgstr "Увеличить отступ"
 
 msgid "Outdent"
 msgstr "Уменьшить отступ"
+
+msgid "Find document"
+msgstr "Найти документ"
+
+msgid "More actions"
+msgstr "Другие действия"

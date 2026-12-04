@@ -1,7 +1,7 @@
 import { Geometry, Metrics, Theme, UiButton, UiScroll, UiStatus } from "@uikit";
 import { SettingsNavigation, SettingsView } from "@settings-ui/settings-view.slint";
 import { SettingsControls, SettingsEntry, SettingsNavItem, SettingsRow } from "settings-section.slint";
-import { DesktopNavigation, NavigationDivider, SectionButton } from "shell.slint";
+import { DesktopNavigation, NavigationDivider, MobileSheetSurface, SectionButton } from "shell.slint";
 
 component SettingsHeader inherits Rectangle {
     in property <string> title;
@@ -30,7 +30,7 @@ component SettingsHeader inherits Rectangle {
         Text {
             text: root.title;
             color: Theme.text;
-            font-size: root.touch ? Metrics.heading : Metrics.ui;
+            font-size: root.touch ? Metrics.body : Metrics.ui;
             font-weight: 600;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -47,7 +47,8 @@ component SettingsList inherits UiScroll {
     callback select(string);
 
     content-width: self.visible-width;
-    content-height: rows.min-height;
+    out property <length> rows-height: rows.min-height;
+    content-height: self.rows-height;
     accessible-role: navigation;
     accessible-label: @tr("Settings sections");
 
@@ -85,7 +86,7 @@ component SettingsPage inherits VerticalLayout {
     in-out property <string> vault-id;
 
     for entry in root.sections: VerticalLayout {
-        if entry.id == root.selected: SettingsHeader {
+        if !root.touch && entry.id == root.selected: SettingsHeader {
             title: root.vault-id != "" ? @tr("Vault") : root.detail != "" && (root.touch || root.selected != "data") ? root.detail-title : entry.label;
             touch: root.touch;
             back-visible: root.touch || (root.detail != "" && root.selected != "data") || root.vault-id != "";
@@ -100,6 +101,7 @@ component SettingsPage inherits VerticalLayout {
         vault-id <=> root.vault-id;
         open-detail(id,title) => { root.open-detail(id,title); }
     }
+
 }
 
 component SettingsChanges inherits Rectangle {
@@ -147,6 +149,7 @@ export component SettingsPanel inherits Rectangle {
     in property <bool> touch;
     in property <[SettingsEntry]> sections;
     in-out property <string> selected-section;
+    in-out property <bool> sections-open;
     in-out property <string> detail-section;
     in-out property <string> vault-id;
     private property <string> detail-title;
@@ -158,6 +161,7 @@ export component SettingsPanel inherits Rectangle {
 
     function select(id: string) {
         root.detail-section = "";
+        root.vault-id = "";
         root.selected-section = id;
     }
 
@@ -198,15 +202,9 @@ export component SettingsPanel inherits Rectangle {
             }
         }
 
-        if root.touch && root.selected-section == "": VerticalLayout {
+        if root.touch && root.selected-section == "": SettingsList {
             vertical-stretch: 1;
-            SettingsHeader {
-                title: @tr("Settings");
-                touch: true;
-                back-visible: true;
-                back => { root.close(); }
-            }
-            SettingsList { touch: true; sections: root.sections; select(id) => { root.select(id); } }
+            touch: true; sections: root.sections; select(id) => { root.select(id); }
         }
 
         if root.touch && root.selected-section != "": SettingsPage {
@@ -223,6 +221,33 @@ export component SettingsPanel inherits Rectangle {
 
         if SettingsControls.pending > 0 || SettingsControls.status != "" || (root.touch && SettingsControls.editing): SettingsChanges {
             touch: root.touch;
+        }
+        if root.touch && root.selected-section == "": SettingsHeader {
+            title: @tr("Settings"); touch: true; back-visible: true; back => { root.close(); }
+        }
+        if root.touch && root.selected-section != "": VerticalLayout {
+            for entry in root.sections: VerticalLayout {
+                if entry.id == root.selected-section: SettingsHeader {
+                    title: root.vault-id != "" ? @tr("Vault") : root.detail-section != "" ? root.detail-title : entry.label;
+                    touch: true; back-visible: true; back => { root.close(); }
+                }
+            }
+        }
+    }
+
+    if root.touch && root.sections-open: MobileSheetSurface {
+        sheet-height: sections-list.rows-height + Metrics.touch;
+        dismiss => { root.sections-open = false; }
+        VerticalLayout {
+            SectionButton {
+                height: Metrics.touch; touch: true; label: @tr("Settings sections");
+                glyph: @image-url("icons/x.svg"); selectable: false;
+                activated => { root.sections-open = false; }
+            }
+            sections-list := SettingsList {
+                touch: true; sections: root.sections; selected: root.selected-section;
+                select(id) => { root.select(id); root.sections-open = false; }
+            }
         }
     }
 }

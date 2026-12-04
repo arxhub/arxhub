@@ -23,76 +23,77 @@ export component VaultTree inherits Rectangle {
     callback show-open-files();
 
     background: root.touch ? Theme.canvas : Theme.chrome;
-    VerticalLayout {
-        header := TouchArea {
-            height: root.touch ? Metrics.app-bar : Metrics.strip - Geometry.hairline;
-            Rectangle { background: Theme.chrome; }
-            HorizontalLayout {
-                padding-left: root.touch ? 16px : 12px;
-                Text {
-                    text: @tr("Vaults");
-                    font-size: root.touch ? Metrics.heading : Metrics.ui;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                }
-                if root.touch && root.has-open-files: SectionButton {
-                    width: Metrics.touch;
-                    touch: true;
-                    glyph-only: true;
-                    label: @tr("Open files");
-                    glyph: @image-url("icons/folders.svg");
-                    glyph-size: 24px;
-                    selectable: false;
-                    activated => { root.show-open-files(); }
-                }
-                VaultMenuButton {
-                    reveal-action: header.has-hover;
-                    touch: root.touch;
-                    label: @tr("Vault actions");
-                    activated => { root.show-actions(""); }
-                }
+    header := TouchArea {
+        y: root.touch ? root.height - self.height : 0px;
+        height: root.touch ? Metrics.app-bar : Metrics.strip - Geometry.hairline;
+        Rectangle { background: Theme.chrome; }
+        HorizontalLayout {
+            padding-left: root.touch ? 16px : 12px;
+            Text {
+                text: @tr("Vaults");
+                font-size: root.touch ? Metrics.body : Metrics.ui;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
             }
-        }
-        Rectangle { height: Geometry.hairline; background: root.touch ? Theme.border : Theme.chrome; }
-        ListView {
-            vertical-stretch: 1;
-            for entry in root.rows: HorizontalLayout {
-                primary := SectionButton {
-                    label: entry.label;
-                    touch: root.touch;
-                    min-height: root.touch ? Metrics.touch : 28px;
-                    border-radius: 0px;
-                    inset: min(entry.depth, 6) * (root.touch ? 12px : 14px) + 32px;
-                    label-alignment: left;
-                    glyph-size: root.touch ? 20px : 14px;
-                    glyph: entry.folder ? (entry.expanded ? @image-url("icons/folder-open.svg") : @image-url("icons/folder.svg"))
-                        : entry.view == FileView.workbook ? @image-url("icons/file-spreadsheet.svg") : @image-url("icons/file-text.svg");
-                    tooltip: !root.touch;
-                    selectable: !entry.folder;
-                    accessible-expanded: entry.folder && entry.expanded;
-                    current: !entry.folder && entry.id == root.current-file;
-                    activated => {
-                        if entry.folder { root.toggle-folder(entry.id); }
-                        else { root.open-file(entry.id); }
-                    }
-                    if entry.folder: UiRowIcon {
-                        x: min(entry.depth, 6) * (root.touch ? 12px : 14px) + 8px;
-                        size: root.touch ? Geometry.sm-half : Geometry.xxs-half;
-                        colorize: Theme.muted;
-                        source: entry.expanded ? @image-url("icons/chevron-down.svg") : @image-url("icons/chevron-right.svg");
-                        accessible-role: none;
-                    }
-                }
-                if entry.root-node: VaultMenuButton {
-                    reveal-action: primary.hover || primary.has-keyboard-focus;
-                    touch: root.touch;
-                    min-height: root.touch ? Metrics.touch : 28px;
-                    label: @tr("Actions: {}", entry.label);
-                    activated => { root.show-actions(entry.vault); }
-                }
+            if root.touch && root.has-open-files: SectionButton {
+                width: Metrics.touch;
+                touch: true;
+                glyph-only: true;
+                label: @tr("Open files");
+                glyph: @image-url("icons/folders.svg");
+                glyph-size: 24px;
+                selectable: false;
+                activated => { root.show-open-files(); }
+            }
+            VaultMenuButton {
+                reveal-action: header.has-hover;
+                touch: root.touch;
+                label: @tr("Vault actions");
+                activated => { root.show-actions(""); }
             }
         }
     }
-}
+    Rectangle { y: root.touch ? header.y : header.height; height: Geometry.hairline; background: root.touch ? Theme.border : Theme.chrome; }
+    ListView {
+        y: root.touch ? 0px : header.height + Geometry.hairline;
+        height: root.height - header.height - Geometry.hairline;
+        for entry in root.rows: HorizontalLayout {
+            primary := SectionButton {
+                label: entry.label;
+                label-size: Metrics.ui;
+                touch: root.touch;
+                min-height: root.touch ? Metrics.touch : 28px;
+                border-radius: 0px;
+                inset: min(entry.depth, 6) * (root.touch ? 12px : 14px) + 32px;
+                label-alignment: left;
+                glyph-size: root.touch ? 20px : 14px;
+                glyph: entry.folder ? (entry.expanded ? @image-url("icons/folder-open.svg") : @image-url("icons/folder.svg"))
+                    : entry.view == FileView.workbook ? @image-url("icons/file-spreadsheet.svg") : @image-url("icons/file-text.svg");
+                tooltip: !root.touch;
+                selectable: !entry.folder;
+                accessible-expanded: entry.folder && entry.expanded;
+                current: !entry.folder && entry.id == root.current-file;
+                activated => {
+                    if entry.folder { root.toggle-folder(entry.id); }
+                    else { root.open-file(entry.id); }
+                }
+                if entry.folder: UiRowIcon {
+                    x: min(entry.depth, 6) * (root.touch ? 12px : 14px) + 8px;
+                    size: root.touch ? Geometry.sm-half : Geometry.xxs-half;
+                    colorize: Theme.muted;
+                    source: entry.expanded ? @image-url("icons/chevron-down.svg") : @image-url("icons/chevron-right.svg");
+                    accessible-role: none;
+                }
+            }
+            if entry.root-node: VaultMenuButton {
+                reveal-action: primary.hover || primary.has-keyboard-focus;
+                touch: root.touch;
+                min-height: root.touch ? Metrics.touch : 28px;
+                label: @tr("Actions: {}", entry.label);
+                activated => { root.show-actions(entry.vault); }
+            }
+        }
+    }
+    }

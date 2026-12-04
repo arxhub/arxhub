@@ -253,6 +253,40 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     let state = session.clone();
     let win = ui.as_weak();
     controls.on_edit_live_field(move |file, encoded, expected, stamp, child, key, value| {
+        if child.is_empty()
+            && matches!(
+                key.as_str(),
+                "checked" | "value" | "add-option" | "remove-option" | "width"
+            )
+            && win.upgrade().is_some_and(|ui| ui.get_mobile())
+        {
+            return run_phone_action(
+                &state,
+                &win,
+                Rc::new(move |s, _| {
+                    let (space, owner) = address(&file);
+                    let (id, node) = s.with_replica(space, |r| {
+                        source(r, owner, &live_node(r, owner, &encoded)?)
+                    })?;
+                    if serde_json::to_string(&(&id, &node.id))? != expected.as_str()
+                        || revision(&node) != stamp.as_str()
+                    {
+                        return Err(arx_i18n::tr!("Source block changed. Retry the edit").into());
+                    }
+                    let views = shared::views(s.app.services());
+                    let style = if space == DEMO {
+                        shared::BlockStyle::Local
+                    } else {
+                        shared::BlockStyle::Shared
+                    };
+                    s.commit_action(space, |r| {
+                        shared::edit_block(r, &expected, &key, &value, &views, style)
+                    })?;
+                    s.documents.live_history = Some((file.to_string(), id));
+                    Ok(())
+                }),
+            );
+        }
         editors::update(&state, &win, |s, ui| {
             let views = shared::views(s.app.services());
             let style = if address(&file).0 == DEMO {
@@ -281,19 +315,9 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                             return Err(arx_i18n::tr!("Source paragraph unavailable").into());
                         }
                         r.edit_text_block_by_id(id, &child_id, &value)?;
-                    } else if node.kind == "task_item" && key == "checked" {
-                        r.execute_block(
-                            id,
-                            BlockCommand::SetAttributes {
-                                block: node.id,
-                                attrs: [("checked".into(), json!(value == "true"))]
-                                    .into_iter()
-                                    .collect(),
-                            },
-                        )?;
                     } else if matches!(
                         node.kind.as_str(),
-                        "section" | "select" | "image_block" | "attachment"
+                        "section" | "select" | "image_block" | "attachment" | "task_item"
                     ) {
                         shared::edit_block(r, &expected, &key, &value, &views, style)?;
                     } else {

@@ -10,7 +10,7 @@ try {
   const page = await browser.newPage({locale: 'ru-RU', viewport: { width: 1060, height: 740 }, colorScheme: 'dark' })
   await page.goto(url)
   await ready(page)
-  await expect.poll(() => copyAt(page, 420, 176)).toBe('Распределим время на подготовку демо.')
+  await expect.poll(() => copyAt(page, 420, 192)).toBe('Распределим время на подготовку демо.')
   await openSettings(page)
   await selectSettings(page, 'about')
   await openUIKit(page)
@@ -25,7 +25,7 @@ try {
     .toEqual([213, 237, 244])
   await focused(page)
   await page.keyboard.insertText('Back restored the selection')
-  await expect.poll(() => copyAt(page, 420, 176)).toBe('Back restored the selection')
+  await expect.poll(() => copyAt(page, 420, 192)).toBe('Back restored the selection')
   const widthKey = 'arxhub.device.navigation-width'
   const savedWidth = () => page.evaluate(key => localStorage.getItem(key), widthKey)
   const chrome = [243, 244, 247]

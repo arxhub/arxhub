@@ -91,7 +91,7 @@ export component VaultDialogs inherits Rectangle {
                         text: root.import-open
                             ? (root.import-complete ? @tr("Import complete") : root.destination-step ? @tr("Import destination") : @tr("Import ZIP"))
                             : root.dialog == "file" ? @tr("New file") : root.dialog == "create" ? @tr("New vault") : @tr("Vaults");
-                        font-size: root.touch ? Metrics.heading : Metrics.ui;
+                        font-size: root.touch ? Metrics.body : Metrics.ui;
                         font-weight: 600;
                         color: Theme.text;
                         vertical-alignment: center;

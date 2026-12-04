@@ -105,7 +105,7 @@ try {
   })
   await phone.goto(url)
   await ready(phone)
-  await phone.touchscreen.tap(130, 136)
+  await phone.touchscreen.tap(130, 76)
   await ready(phone)
   const narrow = await highlight(phone, yellow)
   assert.ok(narrow.bottom - narrow.top > 35, 'long imported mark wraps on a phone')

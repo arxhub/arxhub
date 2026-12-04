@@ -26,8 +26,8 @@ try {
     await page.goto(url)
     await ready()
     // Visible centers in the Slint canvas at this viewport.
-    const openNote = () => page.touchscreen.tap(130, 136)
-    const save = () => page.touchscreen.tap(275, 747)
+    const openNote = () => page.touchscreen.tap(130, 76)
+    const save = () => page.touchscreen.tap(346, 756)
     await openNote()
     await toggleSheetsSetting(page, true)
     await expect.poll(() => sheetsPreference(page)).toBe('false')
@@ -38,10 +38,10 @@ try {
     assert.equal(await sheetsPreference(page), 'false')
     await toggleSheetsSetting(page, true)
     await expect.poll(() => sheetsPreference(page)).toBe('true')
-    await page.touchscreen.tap(75, 105) // First paragraph
+    await page.touchscreen.tap(75, 48) // First paragraph
     await expect(page.locator('input:focus')).toHaveCount(1)
     await expectPageFits()
-    await page.touchscreen.tap(340, 244) // B2
+    await page.touchscreen.tap(340, 188) // B2
     await expect(page.locator('input:focus')).toHaveCount(1)
     await expectPageFits()
     await page.setViewportSize({ width: 390, height: 500 })

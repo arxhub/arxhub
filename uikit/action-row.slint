@@ -28,6 +28,7 @@ export component UiActionRow inherits Rectangle {
     in property <length> glyph-size: root.touch ? Geometry.xl-half : Geometry.xs-half;
     in property <bool> glyph-only;
     in property <bool> stacked-glyph;
+    in property <string> glyph-badge;
     in property <bool> keyboard-focusable: true;
     out property <bool> has-keyboard-focus: keys.has-focus;
     in property <int> label-weight: 400;
@@ -85,17 +86,28 @@ export component UiActionRow inherits Rectangle {
         spacing: Geometry.unit;
         if root.stacked-glyph: HorizontalLayout {
             alignment: center;
-            Image {
+            Rectangle {
                 width: root.glyph-size;
                 height: root.glyph-size;
-                source: root.glyph;
-                colorize: root.current ? Theme.selected-text : Theme.text;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.glyph;
+                    colorize: root.current ? Theme.selected-text : Theme.text;
+                }
+                if root.glyph-badge != "": Text {
+                    x: parent.width + Geometry.unit / 2; y: -Geometry.unit;
+                    text: root.glyph-badge; font-size: root.label-size; color: Theme.muted;
+                    accessible-role: none;
+                }
             }
         }
         Text {
             text: root.label;
             font-size: root.label-size;
             font-weight: root.label-weight;
+            min-height: root.stacked-glyph ? max(Geometry.xs-half, self.preferred-height) : self.preferred-height;
+            vertical-alignment: center;
             color: !root.enabled ? Theme.disabled : root.current && !root.quiet-current ? Theme.selected-text : Theme.text;
             horizontal-alignment: root.label-alignment;
             overflow: elide;

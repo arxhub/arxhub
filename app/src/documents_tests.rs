@@ -725,3 +725,96 @@ fn syntax_roles_match_across_files_fences_and_note_blocks() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn phone_commits_a_linked_task_without_saving_either_text_draft() -> Result<()> {
+    headless()?;
+    let temp = tempfile::tempdir()?;
+    let store = Store {
+        dir: temp.path().into(),
+    };
+    let session = Rc::new(RefCell::new(Session::open(store.clone())?));
+    let ui = MainWindow::new()?;
+    ui.set_mobile(true);
+    wire(&ui, session.clone())?;
+    let space = session.borrow_mut().create_vault(&ui, "Phone")?;
+    let paragraph = serde_json::json!({"type":"paragraph","attrs":{"arxId":"p"},"content":[{"type":"text","text":"saved"}]});
+    let document = |content| {
+        serde_json::to_vec(&serde_json::json!({"version":1,"doc":{"type":"doc","content":content}}))
+    };
+    let (source, host) = {
+        let mut s = session.borrow_mut();
+        let v = s.documents.local.get_mut(&space).unwrap();
+        let source = v.replica.create("Shopping.arx", &document(serde_json::json!([
+            paragraph, {"type":"task_list","content":[{"type":"task_item","attrs":{"arxId":"task","checked":false},"content":[{"type":"paragraph"}]}]}
+        ]))?)?;
+        let host = v.replica.create(
+            "Recipe.arx",
+            &document(serde_json::json!([paragraph,
+                {"type":"live_block","attrs":{"arxId":"embed","object":source,"block":"task"}}
+            ]))?,
+        )?;
+        v.dirty = true;
+        v.save(&store)?;
+        (source, host)
+    };
+    let panel = || ui.get_vault_panels().row_data(0).unwrap();
+    for id in [&source, &host] {
+        ui.invoke_open_file(format!("{space}/{id}").into());
+        ui.invoke_edit_vault_block(
+            panel().current.id,
+            panel().blocks.row_data(0).unwrap().id,
+            "text".into(),
+            "draft".into(),
+        );
+    }
+    let linked = || {
+        panel()
+            .blocks
+            .iter()
+            .find(|row| row.kind == "live_block")
+            .unwrap()
+    };
+    let embed = linked();
+    let files = store
+        .dir
+        .join("vaults")
+        .join(format!("arxhub.vault.v1.{space}"));
+    let moved = store.dir.join("temporarily-unavailable");
+    std::fs::rename(&files, &moved)?;
+    assert!(!ui.global::<EditorControls>().invoke_edit_live_field(
+        panel().current.id,
+        embed.id,
+        embed.live_source,
+        embed.live_revision,
+        "".into(),
+        "checked".into(),
+        "true".into()
+    ));
+    assert!(ui.get_phone_action_failed());
+    assert!(!linked().live_checked);
+    std::fs::rename(&moved, &files)?;
+    ui.invoke_retry_phone_action();
+    assert!(!ui.get_phone_action_failed());
+    assert!(linked().live_checked);
+    let restored = Session::open(store)?;
+    let durable = &restored.documents.local[&space].replica;
+    for id in [&source, &host] {
+        assert_eq!(durable.open_note_block(id, "p")?.unwrap().text, "saved");
+        assert_eq!(
+            session.borrow().documents.local[&space]
+                .replica
+                .open_note_block(id, "p")?
+                .unwrap()
+                .text,
+            "draft"
+        );
+    }
+    assert_eq!(
+        durable.open_note_block(&source, "task")?.unwrap().raw["attrs"]["checked"],
+        true
+    );
+    ui.invoke_undo_file(panel().current.id);
+    assert!(!linked().live_checked);
+    Ok(())
+}

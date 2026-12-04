@@ -107,10 +107,10 @@ try {
   await phone.addInitScript((seed) => localStorage.setItem('arxhub.slint-demo.v1', seed), state)
   await phone.goto(url)
   await ready(phone)
-  await phone.touchscreen.tap(130, 136)
+  await phone.touchscreen.tap(130, 76)
   await ready(phone)
   if (screenshots) await phone.screenshot({ path: join(screenshots, 'equation-mobile-dark.png') })
-  await phone.touchscreen.tap(190, 155)
+  await phone.touchscreen.tap(190, 99)
   await focused(phone)
   await phone.keyboard.press('Control+a')
   const phoneSource = await phone.evaluate(() => {

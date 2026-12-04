@@ -52,6 +52,18 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     let win = ui.as_weak();
     ui.global::<EditorControls>()
         .on_page_property(move |file, key, index, expected, value| {
+            if win.upgrade().is_some_and(|ui| ui.get_mobile())
+                && !matches!(key.as_str(), "key" | "value")
+            {
+                return run_phone_action(
+                    &session,
+                    &win,
+                    Rc::new(move |s, _| {
+                        let (space, note) = address(&file);
+                        s.commit_action(space, |r| edit(r, note, &key, index, &expected, &value))
+                    }),
+                );
+            }
             editors::update(&session, &win, |s, ui| {
                 if !focus(s, ui, &file) {
                     return Ok(false);

@@ -176,6 +176,7 @@ struct Session {
     workspace: LocalWorkspace,
     saved: SavedNote,
     authority: Authority,
+    saved_heads: Vec<arx_collaboration::ChangeHash>,
 }
 
 impl Session {
@@ -229,6 +230,7 @@ impl Session {
             app,
             navigation,
             panels,
+            saved_heads: workspace.replica.heads(),
             workspace,
             saved,
             authority,
@@ -289,13 +291,14 @@ impl Session {
         if let Some(row) = selected {
             ui.set_active_view(row.view);
         }
-        ui.set_overflow_selected(
-            shell
-                .mobile()
-                .overflow
-                .iter()
-                .any(|row| Some(row.id) == self.navigation.selected()),
-        );
+        let sections = ui.get_shell_sections();
+        let primary = self
+            .navigation
+            .mobile_row()
+            .iter()
+            .filter_map(|id| sections.iter().find(|row| row.id == *id))
+            .collect();
+        ui.set_shell_primary(model(primary));
         ui.set_active_section(selected.map_or("", |row| row.id).into());
     }
 
@@ -324,10 +327,7 @@ impl Session {
                     .collect(),
             )
         };
-        let mobile = shell.mobile();
         ui.set_shell_sections(rows(shell.sections()));
-        ui.set_shell_primary(rows(mobile.primary));
-        ui.set_shell_overflow(rows(mobile.overflow));
         self.sync_selection(ui, shell);
         Ok(())
     }
@@ -340,30 +340,36 @@ impl Session {
         Ok(())
     }
 
+    fn save_workspace(&mut self, data: SavedNote) -> Result<()> {
+        match &mut self.authority {
+            Authority::Legacy(previous) => {
+                let raw = serde_json::to_string(&data)?;
+                self.app
+                    .services()
+                    .get::<Store>()?
+                    .write(previous.as_deref(), &raw)?;
+                *previous = Some(raw);
+            }
+            Authority::Migrated => {
+                #[cfg(not(target_arch = "wasm32"))]
+                let result = self
+                    .workspace
+                    .save_dir(&self.app.services().get::<Store>()?.dir);
+                #[cfg(target_arch = "wasm32")]
+                let result = self.workspace.save_browser_locked();
+                result.map_err(|error| error.to_string())?;
+            }
+        }
+        self.saved = data;
+        self.saved_heads = self.workspace.replica.heads();
+        Ok(())
+    }
+
     fn save(&mut self) -> Result<()> {
         let data = Self::snapshot(&self.workspace)?;
         let has_vault_drafts = self.documents.local.values().any(|v| v.dirty);
         if self.saved != data || !has_vault_drafts {
-            match &mut self.authority {
-                Authority::Legacy(previous) => {
-                    let raw = serde_json::to_string(&data)?;
-                    self.app
-                        .services()
-                        .get::<Store>()?
-                        .write(previous.as_deref(), &raw)?;
-                    *previous = Some(raw);
-                }
-                Authority::Migrated => {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let result = self
-                        .workspace
-                        .save_dir(&self.app.services().get::<Store>()?.dir);
-                    #[cfg(target_arch = "wasm32")]
-                    let result = self.workspace.save_browser_locked();
-                    result.map_err(|error| error.to_string())?;
-                }
-            }
-            self.saved = data;
+            self.save_workspace(data)?;
             self.documents.demo_edited = false;
         }
         let store = self.app.services().get::<Store>()?;
@@ -797,9 +803,7 @@ mod tests {
                 Ok(matches!(result, WindowEventDispatchResult::Accepted))
             };
             assert_eq!(ui.get_shell_sections().row_count(), 5);
-            assert_eq!(ui.get_shell_primary().row_count(), 4);
-            let extra = ui.get_shell_overflow().row_data(0).unwrap();
-            assert_eq!(extra.id, "fifth");
+            assert_eq!(ui.get_shell_primary().row_count(), 1);
             if mobile {
                 click(350., 810.); // «Ещё» in the bottom bar
                 assert!(back()?);
@@ -810,10 +814,9 @@ mod tests {
                 click(20., 212.); // fifth entry in the desktop rail
             }
             assert_eq!(ui.get_active_section(), "fifth", "mobile={mobile}");
-            assert!(ui.get_overflow_selected());
+            assert_eq!(ui.get_shell_primary().row_data(1).unwrap().id, "fifth");
             assert!(back()?);
             assert_eq!(ui.get_active_section(), "documents");
-            assert!(!ui.get_overflow_selected());
             assert!(!ui.invoke_back());
             if mobile {
                 assert!(!back()?, "Android owns Back at the root");
@@ -823,7 +826,7 @@ mod tests {
             session.borrow().sync_sections(&ui)?;
             assert_eq!(ui.get_active_section(), "documents");
             assert_eq!(ui.get_shell_sections().row_count(), 2);
-            assert_eq!(ui.get_shell_overflow().row_count(), 0);
+            assert_eq!(ui.get_shell_primary().row_count(), 1);
         }
         Ok(())
     }

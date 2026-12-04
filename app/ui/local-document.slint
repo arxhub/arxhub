@@ -5,8 +5,68 @@ import { BlockActions } from "block-actions.slint";
 import { BlockRow } from "block-model.slint";
 import { PageProperties } from "page-properties.slint";
 import { DocumentView } from "document.slint";
-import { SectionButton } from "shell.slint";
+import { MobileObjectBar, SectionButton } from "shell.slint";
 import { EditorControls } from "editor-controls.slint";
+
+export component MobileSaveBar inherits VerticalLayout {
+    in property <string> status;
+    in property <bool> save-enabled;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    callback undo();
+    callback redo();
+    callback save();
+
+    vertical-stretch: 0;
+    Rectangle { height: Geometry.hairline; background: Theme.border; }
+
+    Rectangle {
+        height: commands.preferred-height;
+        background: Theme.chrome;
+
+        commands := HorizontalLayout {
+            padding-left: Geometry.unit * 3;
+            padding-right: Geometry.unit * 3;
+            padding-top: Geometry.unit;
+            padding-bottom: Geometry.unit;
+            spacing: Geometry.unit * 2;
+            UiStatus {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.status;
+                wrap: word-wrap;
+            }
+            SectionButton {
+                width: Metrics.touch;
+                touch: true;
+                glyph-only: true;
+                glyph-size: 24px;
+                selectable: false;
+                enabled: root.can-undo;
+                label: @tr("Undo edit");
+                glyph: @image-url("icons/undo-2.svg");
+                activated => { root.undo(); }
+            }
+            if root.can-redo: SectionButton {
+                width: Metrics.touch;
+                touch: true;
+                glyph-only: true;
+                glyph-size: 24px;
+                selectable: false;
+                label: @tr("Redo edit");
+                glyph: @image-url("icons/redo-2.svg");
+                activated => { root.redo(); }
+            }
+            UiButton {
+                text: @tr("Save all");
+                touch: true;
+                primary: true; enabled: root.save-enabled;
+                horizontal-stretch: 1;
+                clicked => { root.save(); }
+            }
+        }
+    }
+}
 
 export component LocalDocument inherits VerticalLayout {
     in property <[BlockRow]> blocks;
@@ -15,7 +75,10 @@ export component LocalDocument inherits VerticalLayout {
     in property <bool> can-undo;
     in property <bool> dirty;
     in property <bool> shared-available;
-    in property <bool> show-up;
+    in property <bool> typing;
+    in property <bool> hosted;
+    out property <string> active-block: BlockSelectionControls.file == root.file && BlockSelectionControls.ids.length > 0
+        ? BlockSelectionControls.ids[0] : document.active-block;
     in property <string> target;
     in property <string> file;
     in property <bool> can-redo;
@@ -26,73 +89,9 @@ export component LocalDocument inherits VerticalLayout {
     callback undo();
     callback save();
     callback shared();
-    callback up();
 
-    Rectangle {
-        height: Metrics.app-bar;
-        background: Theme.chrome;
 
-        HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 4px;
-            padding-bottom: 4px;
-            spacing: 8px;
-
-            if root.show-up: SectionButton {
-                width: Metrics.touch;
-                touch: true;
-                glyph-only: true;
-                glyph-size: 24px;
-                label: @tr("Back to document tree");
-                glyph: @image-url("icons/arrow-left.svg");
-                selectable: false;
-                activated => { if root.show-properties { root.show-properties = false; } else { root.up(); } }
-            }
-            if root.file != "": SectionButton {
-                label: root.show-properties ? @tr("Page properties") : root.document-title;
-                label-size: Metrics.heading; label-weight: 600; label-alignment: left;
-                inset: 0px; touch: true; disclosure: true; selectable: false;
-                activated => { root.show-properties = !root.show-properties; }
-            }
-            if root.file == "": Text {
-                text: root.document-title;
-                font-size: Metrics.heading;
-                font-weight: 600;
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                overflow: elide;
-            }
-            if !root.dirty: UiStatus {
-                text: root.status;
-                max-width: parent.width / 3;
-                overflow: elide;
-            }
-            if root.shared-available: UiButton {
-                text: @tr("Shared");
-                touch: true;
-                clicked => { root.shared(); }
-            }
-            if !root.dirty && root.can-undo: SectionButton {
-                width: Metrics.touch; touch: true; glyph-only: true;
-                label: @tr("Undo edit"); glyph: @image-url("icons/undo-2.svg");
-                selectable: false; activated => { root.undo(); }
-            }
-            if !root.dirty && root.can-redo: SectionButton {
-                width: Metrics.touch; touch: true; glyph-only: true;
-                label: @tr("Redo edit"); glyph: @image-url("icons/redo-2.svg");
-                selectable: false; activated => { EditorControls.redo-file(root.file); }
-            }
-            if !root.show-properties && root.file != "" && (document.active-block != "" || (BlockSelectionControls.file == root.file && BlockSelectionControls.ids.length > 0)): BlockActions {
-                file: root.file;
-                block: BlockSelectionControls.file == root.file && BlockSelectionControls.ids.length > 0 ? BlockSelectionControls.ids[0] : document.active-block;
-                touch: true;
-            }
-        }
-    }
-
-    Rectangle { height: 1px; background: Theme.border; }
+    if !root.dirty && root.status != "": UiStatus { text: root.status; wrap: word-wrap; }
 
     Rectangle {
         vertical-stretch: 1;
@@ -122,52 +121,40 @@ export component LocalDocument inherits VerticalLayout {
         }
     }
 
-    if root.dirty: Rectangle { height: 1px; background: Theme.border; }
-
-    if root.dirty: Rectangle {
-        min-height: Metrics.strip;
-        background: Theme.chrome;
-
-        HorizontalLayout {
-            padding-left: Geometry.unit * 3;
-            padding-right: Geometry.unit * 3;
-            padding-top: Geometry.unit * 2;
-            padding-bottom: Geometry.unit * 2;
-            spacing: Geometry.unit * 2;
-            UiStatus {
-                horizontal-stretch: 1;
-                min-width: 0px;
-                text: root.status;
-                wrap: word-wrap;
-            }
-            SectionButton {
-                width: Metrics.touch;
-                touch: true;
-                glyph-only: true;
-                glyph-size: 24px;
-                selectable: false;
-                enabled: root.can-undo;
-                label: @tr("Undo edit");
-                glyph: @image-url("icons/undo-2.svg");
-                activated => { root.undo(); }
-            }
-            if root.can-redo: SectionButton {
-                width: Metrics.touch;
-                touch: true;
-                glyph-only: true;
-                glyph-size: 24px;
-                selectable: false;
-                label: @tr("Redo edit");
-                glyph: @image-url("icons/redo-2.svg");
-                activated => { EditorControls.redo-file(root.file); }
-            }
-            UiButton {
-                text: @tr("Save");
-                touch: true;
-                primary: true;
-                horizontal-stretch: 1;
-                clicked => { root.save(); }
-            }
+    if !root.hosted && !root.typing && !root.dirty: MobileObjectBar {
+        title: root.show-properties ? @tr("Page properties") : root.document-title;
+        glyph: @image-url("icons/file-text.svg");
+        interactive: root.file != "";
+        action-label: root.document-title + " · " + @tr("Page properties");
+        activate-title => { root.show-properties = !root.show-properties; }
+        if root.shared-available: UiButton {
+            text: @tr("Shared");
+            touch: true;
+            clicked => { root.shared(); }
         }
+        if root.can-undo: SectionButton {
+            width: Metrics.touch; touch: true; glyph-only: true;
+            label: @tr("Undo edit"); glyph: @image-url("icons/undo-2.svg");
+            selectable: false; activated => { root.undo(); }
+        }
+        if root.can-redo: SectionButton {
+            width: Metrics.touch; touch: true; glyph-only: true;
+            label: @tr("Redo edit"); glyph: @image-url("icons/redo-2.svg");
+            selectable: false; activated => { EditorControls.redo-file(root.file); }
+        }
+        if !root.show-properties && root.file != "" && root.active-block != "": BlockActions {
+            file: root.file;
+            block: root.active-block;
+            touch: true;
+        }
+    }
+    if !root.hosted && (root.dirty || root.typing): MobileSaveBar {
+        save-enabled: root.dirty;
+        status: root.status;
+        can-undo: root.can-undo;
+        can-redo: root.can-redo;
+        undo => { root.undo(); }
+        redo => { EditorControls.redo-file(root.file); }
+        save => { root.save(); }
     }
 }

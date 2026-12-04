@@ -9,6 +9,7 @@ import { SlashPicker } from "slash-picker.slint";
 export component BlockActions inherits UiActionRow {
     in property <string> file;
     in property <string> block;
+    callback finished();
     private property <[BlockActionEntry]> actions;
     width: root.touch ? Metrics.touch : Metrics.control;
     height: self.width;
@@ -27,6 +28,7 @@ export component BlockActions inherits UiActionRow {
         if root.actions.length > 0 {
             if root.touch {
                 EditorControls.phone-menu = {file: root.file, block: root.block, actions: root.actions};
+                root.finished();
             } else { menu.show({x: 0px, y: root.height}); }
         }
     }
@@ -63,7 +65,10 @@ export component BlockActions inherits UiActionRow {
             triggered => {
                 phone-handle.held = true;
                 if BlockSelectionControls.picking {root.activated();}
-                else {BlockSelectionControls.command(root.file,root.block,"select");}
+                else {
+                    BlockSelectionControls.command(root.file,root.block,"select");
+                    root.finished();
+                }
             }
         }
     }

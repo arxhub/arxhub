@@ -7,6 +7,12 @@ component BlockSurface inherits VerticalLayout {
     in property <BlockRow> block;
     in property <bool> touch;
     in property <bool> compact;
+    in property <string> commit-file;
+    public function commit(field: string, value: string) {
+        if root.touch && root.commit-file != "" {
+            EditorControls.commit-field(root.commit-file, root.block.id, field, value);
+        } else { root.edited(field, value); }
+    }
     callback activated();
     callback edited(string, string);
     min-width: 0px;
@@ -64,7 +70,7 @@ export component ChoiceBlock inherits BlockSurface {
             selected(_) => {
                 root.activated();
                 if self.current-index == self.model.length - 1 { root.configuring = true; }
-                else { root.edited("value", self.current-index > 0 ? root.block.rows[1].fields[self.current-index - 1].key : ""); }
+                else { root.commit("value", self.current-index > 0 ? root.block.rows[1].fields[self.current-index - 1].key : ""); }
             }
         }
         if root.configuring: UiButton { text: @tr("Done"); touch: root.touch; clicked => { root.configuring = false; } }
@@ -78,18 +84,18 @@ export component ChoiceBlock inherits BlockSurface {
                 touch: root.touch;
                 edited(value) => { root.edited("rename:" + entry.key, value); }
             }
-            UiButton { text: @tr("Delete"); touch: root.touch; clicked => { root.edited("remove-option", entry.key); } }
+            UiButton { text: @tr("Delete"); touch: root.touch; clicked => { root.commit("remove-option", entry.key); } }
         }
         HorizontalLayout {
             spacing: Geometry.unit;
             new-option := UiField {
                 placeholder-text: @tr("New option");
                 touch: root.touch;
-                accepted(value) => { if value != "" { root.edited("add-option", value); self.text = ""; } }
+                accepted(value) => { if value != "" { root.commit("add-option", value); self.text = ""; } }
             }
             UiButton {
                 text: @tr("Add"); enabled: new-option.text != ""; touch: root.touch;
-                clicked => { root.edited("add-option", new-option.text); new-option.text = ""; }
+                clicked => { root.commit("add-option", new-option.text); new-option.text = ""; }
             }
         }
     }
@@ -167,7 +173,7 @@ export component AssetBlock inherits BlockSurface {
                 touch: root.touch;
                 minimum: 10; maximum: 100; step: 5;
                 value: root.block.rows[0].fields[3].value.to-float();
-                released(value) => { root.edited("width", round(value)); }
+                released(value) => { root.commit("width", round(value)); }
             }
             UiStatus { text: round(slider.value) + " %"; }
         }
@@ -200,7 +206,7 @@ export component ConflictBlock inherits BlockSurface {
         spacing: Geometry.unit;
         for option in [{id:"local",label:@tr("Keep mine")},{id:"remote",label:@tr("Keep theirs")},{id:"both",label:@tr("Keep both")}]: UiButton {
             text: option.label; touch: root.touch;
-            clicked => { root.activated(); root.edited("resolve-conflict",option.id); }
+            clicked => { root.activated(); root.commit("resolve-conflict",option.id); }
         }
     }
 }

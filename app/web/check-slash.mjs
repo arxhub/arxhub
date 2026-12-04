@@ -159,10 +159,10 @@ try {
     })
     await reader.goto(url)
     await ready(reader)
-    await reader.touchscreen.tap(130, 136)
+    await reader.touchscreen.tap(130, 76)
     await ready(reader)
     await reader.screenshot({path: join(evidence, 'compose-headings-phone.png')})
-    await reader.touchscreen.tap(345, 470) // B2 of the embedded workbook
+    await reader.touchscreen.tap(345, 414) // B2 of the embedded workbook
     await focused(reader)
     await reader.screenshot({path: join(evidence, 'compose-cell-phone.png')})
     await reader.close()
@@ -186,12 +186,14 @@ try {
   track(phone)
   await phone.goto(url)
   await ready(phone)
-  await phone.touchscreen.tap(130, 136) // Demo note in the vault tree
+  await phone.touchscreen.tap(130, 76) // Demo note in the vault tree
   await ready(phone)
-  await expect.poll(() => pixelAt(phone, 28, 85)).toEqual([255, 255, 255]) // Resting paragraph shares the page surface.
-  await phone.touchscreen.tap(75, 105)
+  await expect.poll(() => pixelAt(phone, 28, 24)).toEqual([255, 255, 255]) // Resting paragraph shares the page surface.
+  await phone.touchscreen.tap(75, 48)
   await focused(phone)
-  await phone.touchscreen.tap(350, 32) // Actions on the active paragraph
+  await phone.touchscreen.tap(366, 740) // File menu
+  await ready(phone)
+  await phone.touchscreen.tap(125, 626) // Actions on the active paragraph
   await ready(phone)
   await phone.touchscreen.tap(125, 448) // Insert a block, first row of the block actions sheet
   await ready(phone)
@@ -204,7 +206,7 @@ try {
     ['paragraph', 'Распределим время на подготовку демо.'], ['heading', 'Вставка через меню'],
   ])
   await ready(phone)
-  await phone.touchscreen.tap(75, 105)
+  await phone.touchscreen.tap(75, 48)
   await focused(phone)
   await phone.keyboard.press('Control+a')
   await phone.keyboard.insertText('/заг')

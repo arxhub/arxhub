@@ -379,10 +379,10 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             ui.invoke_edit_vault_block(file, target.into(), "open-link".into(), "".into());
         }
     });
-    let weak = ui.as_weak();
-    controls.on_vault_choice(move |id| {
-        weak.upgrade()
-            .and_then(|ui| ui.get_vaults().iter().find(|v| v.id == id))
+    controls.on_vault_choice(|vaults, id| {
+        vaults
+            .iter()
+            .find(|vault| vault.id == id)
             .unwrap_or_default()
     });
     controls.on_markdown_caret(|value, cursor| text_editors::markdown_caret(&value, cursor));
@@ -502,7 +502,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     controls.on_redo_file(move |key| update(&state, &window, |s, ui| history(s, ui, &key, true)));
     let (state, window) = binding();
     controls.on_create_file(move |space, name| {
-        update(&state, &window, |s, ui| {
+        let create = move |s: &mut Session, ui: &MainWindow| -> Result<()> {
             if !ui.get_vaults().iter().any(|v| v.id == space && v.writable) {
                 return Err(arx_i18n::tr!("Choose a writable vault to create a file").into());
             }
@@ -515,15 +515,29 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 FileView::Text | FileView::Markdown => b"",
                 _ => return Err(arx_i18n::tr!("Enter a supported text extension or .arx").into()),
             };
-            let id = s.change_replica(&space, |r| Ok(r.create(name, initial)?))?;
+            let create = |r: &mut Replica| Ok(r.create(name, initial)?);
+            let id = if ui.get_mobile() {
+                s.commit_action(&space, create)?
+            } else {
+                s.change_replica(&space, create)?
+            };
             ui.set_active_vault(space.clone());
             s.reveal_root(&space);
             s.panels.open(qualified(&space, &id));
+            s.remember_phone_file(ui)?;
             s.refresh_tree(ui)?;
             s.refresh_documents(ui)?;
             s.sync_status(ui)?;
-            Ok(true)
-        })
+            if ui.get_mobile() {
+                ui.invoke_show_mobile_file();
+            }
+            Ok(())
+        };
+        if window.upgrade().is_some_and(|ui| ui.get_mobile()) {
+            run_phone_action(&state, &window, Rc::new(create))
+        } else {
+            update(&state, &window, |s, ui| create(s, ui).map(|()| true))
+        }
     });
     let (state, window) = binding();
     controls.on_contains_file(|files, id| files.iter().any(|file| file == id));

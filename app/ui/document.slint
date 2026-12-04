@@ -136,7 +136,12 @@ component DocumentRow inherits SelectionSurface {
                 height: root.touch ? Metrics.touch : Metrics.control;
                 accessible-label: @tr("Completed");
                 checked: root.item.task == 2;
-                toggled => { root.activated(); root.edited(root.item.id, "toggle-task", ""); }
+                toggled => {
+                    root.activated();
+                    if root.touch && root.file != "" {
+                        EditorControls.commit-field(root.file, root.item.task-block, "checked", self.checked ? "true" : "false");
+                    } else { root.edited(root.item.id, "toggle-task", ""); }
+                }
             }
         }
         if root.item.paragraphs.length == 0: BlockView {

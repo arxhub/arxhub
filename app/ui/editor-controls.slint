@@ -13,6 +13,7 @@ export struct MarkFragment { bounds: MarkBox, run: InlineRun, selected: bool }
 export struct ActiveMarks { fragments: [MarkFragment], caret: MarkBox, caret-color: color }
 export struct ActiveParagraph { file: string, block: string }
 export global EditorControls {
+    callback commit-field(string, string, string, string);
     in property <[string]> dirty-files;
     pure callback contains-file([string], string) -> bool;
     pure callback column-sizes([ColumnRange], float, float) -> [ColumnSize];
@@ -62,7 +63,7 @@ export global EditorControls {
         else { self.run-block-action(target.file, target.block, id); }
     }
     in property <string> file-error;
-    callback vault-choice(string) -> VaultChoice;
+    pure callback vault-choice([VaultChoice], string) -> VaultChoice;
     callback set-visual(string, bool);
     callback indent-source(string, string, bool) -> {anchor: int, cursor: int};
     callback edit-file(string, string, string) -> bool;

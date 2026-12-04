@@ -1,5 +1,5 @@
 use crate::{Result, storage::Store};
-use arx_collaboration::{FormatRegistry, Replica};
+use arx_collaboration::{ChangeHash, FormatRegistry, Replica};
 use arx_relay::{Identity, SpaceId};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,7 @@ pub struct LocalVault {
     pub replica: Replica,
     pub assets: BTreeMap<String, String>,
     version: Option<[u8; 32]>,
+    saved_heads: Vec<ChangeHash>,
     pub dirty: bool,
     pub dirty_objects: std::collections::BTreeSet<String>,
 }
@@ -39,6 +40,7 @@ impl LocalVault {
             replica: Replica::with_formats(formats),
             assets: BTreeMap::new(),
             version: None,
+            saved_heads: vec![],
             dirty: true,
             dirty_objects: Default::default(),
         })
@@ -68,15 +70,15 @@ impl LocalVault {
                     arx_i18n::tr!("Vault identifier does not match the device record").into(),
                 );
             }
+            let mut replica =
+                Replica::load_with_formats(&STANDARD.decode(record.replica)?, formats.clone())?;
             vaults.insert(
                 id,
                 Self {
                     space: record.space,
                     name: record.name,
-                    replica: Replica::load_with_formats(
-                        &STANDARD.decode(record.replica)?,
-                        formats.clone(),
-                    )?,
+                    saved_heads: replica.heads(),
+                    replica,
                     assets: record.assets,
                     version: Some(Sha256::digest(bytes).into()),
                     dirty: false,
@@ -91,12 +93,34 @@ impl LocalVault {
         if !self.dirty {
             return Ok(());
         }
+        let bytes = self.replica.save();
+        self.persist(store, bytes)?;
+        self.saved_heads = self.replica.heads();
+        self.dirty_objects.clear();
+        self.dirty = false;
+        Ok(())
+    }
+
+    pub fn commit_action<T>(
+        &mut self,
+        store: &Store,
+        edit: impl FnOnce(&mut Replica) -> Result<T>,
+    ) -> Result<T> {
+        let mut branch = self.replica.fork_at(&self.saved_heads)?;
+        let result = edit(&mut branch)?;
+        self.persist(store, branch.save())?;
+        self.saved_heads = branch.heads();
+        self.replica.merge_local_edit(&mut branch)?;
+        Ok(result)
+    }
+
+    fn persist(&mut self, store: &Store, replica: Vec<u8>) -> Result<()> {
         let key = format!("{PREFIX}{}", self.id());
         let record = Record {
             space: self.space,
             name: self.name.clone(),
             assets: self.assets.clone(),
-            replica: STANDARD.encode(self.replica.save()),
+            replica: STANDARD.encode(replica),
         };
         let bytes = serde_json::to_vec(&record)?;
         #[cfg(not(target_arch = "wasm32"))]
@@ -117,8 +141,6 @@ impl LocalVault {
         }
         write(store, &key, &bytes)?;
         self.version = Some(Sha256::digest(bytes).into());
-        self.dirty_objects.clear();
-        self.dirty = false;
         Ok(())
     }
 }
@@ -200,6 +222,7 @@ impl LocalVault {
             replica: self.replica.fork(),
             assets: self.assets.clone(),
             version: self.version,
+            saved_heads: self.saved_heads.clone(),
             dirty: true,
             dirty_objects: Default::default(),
         };
@@ -211,6 +234,7 @@ impl LocalVault {
         self.replica.merge(&mut next.replica)?;
         self.assets = next.assets;
         self.version = next.version;
+        self.saved_heads = next.saved_heads;
         self.dirty_objects.clear();
         self.dirty = false;
         Ok(report)

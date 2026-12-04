@@ -42,9 +42,9 @@ try {
     }, fixture)
     await page.goto(url)
     await ready(page)
-    if (mobile) { await page.touchscreen.tap(130,136); await ready(page) }
+    if (mobile) { await page.touchscreen.tap(130,76); await ready(page) }
     const click = async (x,y) => { if (mobile) await page.touchscreen.tap(x,y); else await page.mouse.click(x,y); await ready(page) }
-    if (mobile) await click(80, 119)
+    if (mobile) await click(80, 63)
     else await click(419, 151)
     await focused(page)
     await page.keyboard.press('Control+f')
@@ -124,8 +124,8 @@ try {
       await expect.poll(() => selected(page)).toBe('Обратно идём через сосновый бор. До заката.')
     }
     if (mobile) {
-      await click(116,27)
-      await click(114,84)
+      await click(116,740)
+      await click(114,28)
       await snap(page,'outline-mobile')
       await click(137,40)
       await focused(page)
@@ -154,7 +154,7 @@ try {
   await page.goto(url)
   await ready(page)
   await snap(page,'live-table')
-  await page.mouse.click(812,371)
+  await page.mouse.click(456,374)
   await ready(page)
   await focused(page)
   await page.keyboard.press('Control+a')

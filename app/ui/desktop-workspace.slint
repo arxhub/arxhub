@@ -112,9 +112,6 @@ component FileTabs inherits Rectangle {
                     entry: entry;
                     tooltip: true;
                     inset: 8px;
-                    glyph-size: 14px;
-                    glyph: entry.view == FileView.workbook ? @image-url("icons/file-spreadsheet.svg") : @image-url("icons/file-text.svg");
-                    border-radius: 0px;
                     current: tab.active;
                     activated => { root.open-file(entry.id); }
                 }

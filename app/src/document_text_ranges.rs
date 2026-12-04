@@ -599,10 +599,10 @@ mod tests {
                     .dispatch_event(WindowEvent::PointerReleased { position, button });
             };
             if mobile {
-                click(LogicalPosition::new(130., 136.));
+                click(LogicalPosition::new(130., 76.));
             }
             click(if mobile {
-                LogicalPosition::new(75., 105.)
+                LogicalPosition::new(75., 48.)
             } else {
                 LogicalPosition::new(420., 192.)
             });
@@ -663,7 +663,7 @@ mod tests {
             );
             assert_eq!(blocks()[0].kind, "heading");
             click(if mobile {
-                LogicalPosition::new(75., 105.)
+                LogicalPosition::new(75., 48.)
             } else {
                 LogicalPosition::new(402., 127.)
             });

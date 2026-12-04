@@ -1,7 +1,7 @@
 import { chromium, devices, expect } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ready } from './check-controls.mjs'
+import { openSettings, pixelAt, ready } from './check-controls.mjs'
 
 const [url = 'http://127.0.0.1:4189/', output] = process.argv.slice(2)
 if (output) await mkdir(output, {recursive: true})
@@ -33,23 +33,43 @@ try {
         .doc.content.find(block => block.type === 'task_list').content.map(item => item.attrs.checked))
       await page.goto(url)
       await ready(page)
-      await tap(118, 136)
+      await snap('tree')
+      await tap(118, 76)
       await snap('reading')
-      await tap(25, 272)
-      await tap(25, 324)
+      const fileActions = {clip: {x: width - 96, y: height - 128, width: 96, height: 48}}
+      const beforeChecking = await page.screenshot(fileActions)
+      const border = await pixelAt(page, 4, height - 128)
+      expect(await pixelAt(page, 4, height - 80)).toEqual(border)
+      expect(await pixelAt(page, 4, height - 127)).not.toEqual(border)
+      expect(await pixelAt(page, 4, height - 79)).not.toEqual(border)
+      await tap(25, 216)
+      await tap(25, 268)
       await expect(page.locator('input:focus')).toHaveCount(0)
-      await snap('checked')
-      await tap(width - 48, height - 108)
       await expect.poll(checked).toEqual([true, true, false, true, false])
+      expect((await page.screenshot(fileActions)).equals(beforeChecking)).toBe(true)
+      await snap('checked')
       await page.reload()
       await ready(page)
-      await tap(118, 136)
+      await expect(page.locator('input:focus')).toHaveCount(0)
+      await openSettings(page, true)
+      await tap(width * .25, height - 32)
+      await tap(width * .25, height - 32)
+      // Another tap on the active type dismisses the layer and leaves the page in place.
+      await tap(width * .16, height - 32)
+      const barePage = await page.screenshot()
+      await tap(width * .16, height - 32)
+      expect((await page.screenshot()).equals(barePage)).toBe(false)
+      await snap('open-files')
+      const rowFill = await pixelAt(page, 4, height - 200)
+      expect(await pixelAt(page, width - 4, height - 200)).toEqual(rowFill)
+      expect(await pixelAt(page, 4, height - 152)).not.toEqual(rowFill)
+      await tap(width / 2, height - 200)
       const recipeViewport = {clip: {x: 16, y: 112, width: width - 32, height: 128}}
       const beforeScroll = await page.screenshot(recipeViewport)
       const cdp = await page.context().newCDPSession(page)
       const point = y => [{x: width / 2, y}]
-      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: point(height - 128)})
-      for (let y = height - 144; y > 172; y -= 16) {
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: point(height - 152)})
+      for (let y = height - 168; y > 172; y -= 16) {
         await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: point(y)})
       }
       await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []})
@@ -58,22 +78,51 @@ try {
       await expect(page.locator('input:focus')).toHaveCount(0)
       await expect.poll(checked).toEqual([true, true, false, true, false])
       await snap('recipe')
+      const atRecipe = await page.screenshot(recipeViewport)
+      await openSettings(page, true)
+      await snap('settings')
+      await tap(width / 2, height - 32)
+      await snap('settings-sections')
+      await tap(width / 2, height - 32)
+      await tap(width * .25, height - 32)
+      await expect.poll(async () => (await page.screenshot(recipeViewport)).equals(atRecipe)).toBe(true)
       if (width === 390) {
-        await tap(144, height - 120)
+        await tap(144, height - 168)
         await page.keyboard.press('End')
         await page.keyboard.insertText('!')
         await page.setViewportSize({width, height: 620})
         await ready(page)
-        await tap(60, 620 - 164)
+        await snap('draft-resized')
+        await tap(60, 620 - 160)
+        await expect(page.locator('input:focus')).toHaveCount(1)
         await page.keyboard.press('Home')
         await page.keyboard.insertText('+')
-        await tap(width - 48, 620 - 108)
+        await tap(width - 48, 620 - 104)
         await expect.poll(() => page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem('arxhub.slint-demo.v1')).note)
           .doc.content.at(-1).content[0].text)).toBe('+Заправляйте перед подачей.!')
       }
+      await page.setViewportSize({width, height})
+      // A stale device-local reference returns to the tree. Closing the last tab clears the reference.
+      await page.evaluate(() => localStorage.setItem('arxhub.device.phone-document', 'missing/gone'))
+      await page.reload()
+      await ready(page)
+      await tap(118, 76)
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('arxhub.device.phone-document'))).toBe('demo/note')
+      await tap(width * .25, height - 32)
+      await tap(width - 24, height - 200)
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('arxhub.device.phone-document'))).toBe('')
+      // Search spans the whole vault, including files in the closed root.
+      await tap(80, 24)
+      await tap(width * .16, height - 32)
+      await tap(width / 2, height - 104)
+      await page.keyboard.insertText('пЛаН')
+      await ready(page)
+      await tap(width / 2, height - 200)
+      const lastFile = () => page.evaluate(() => localStorage.getItem('arxhub.device.phone-document'))
+      await expect.poll(lastFile).toBe('demo/workbook')
       expect(errors).toEqual([])
       await page.close()
-      console.log(width, locale, colorScheme, 'touch checklist, save/reopen and scroll')
+      console.log(width, locale, colorScheme, 'second tap, vault finder, checklist, save/reopen and scroll')
     }
   }
 } finally {

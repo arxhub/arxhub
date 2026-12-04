@@ -116,14 +116,14 @@ try {
   phone.on('pageerror', (error) => errors.push(error.message))
   await phone.goto(url)
   await ready(phone)
-  await phone.touchscreen.tap(118, 136)
+  await phone.touchscreen.tap(118, 76)
   await ready(phone)
   await phone.screenshot({ path: join(output, 'mobile.png') })
-  await phone.touchscreen.tap(61, 96)
+  await phone.touchscreen.tap(61, 40)
   assert.equal(await field(phone), 'A\nA2')
-  await phone.touchscreen.tap(25, 232)
+  await phone.touchscreen.tap(25, 150)
   await ready(phone)
-  await phone.touchscreen.tap(270, 748)
+  await phone.touchscreen.tap(346, 756)
   await expect.poll(() => phone.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('arxhub.slint-demo.v1') ?? '{}')
     return saved.note && JSON.parse(saved.note).doc.content[1].content[0].attrs.checked

@@ -27,9 +27,9 @@ try {
     const press = (key) => page.keyboard.press(key)
     const focusNote = async () => {
       if (mobile) {
-        await page.touchscreen.tap(130, 136)
+        await page.touchscreen.tap(130, 76)
         await ready(page)
-        await page.touchscreen.tap(75, 105)
+        await page.touchscreen.tap(75, 48)
       } else {
         await page.mouse.click(420, 193)
       }
@@ -39,7 +39,7 @@ try {
       await press('Control+a')
       return copied(page)
     }
-    const save = () => (mobile ? page.touchscreen.tap(275, 747) : page.mouse.click(998, 20))
+    const save = () => (mobile ? page.touchscreen.tap(346, 756) : page.mouse.click(998, 20))
     await page.goto(url)
     await ready(page)
     await focusNote()

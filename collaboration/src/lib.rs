@@ -8,12 +8,12 @@ mod sheets;
 mod table;
 mod text;
 mod undo;
+pub use automerge::ChangeHash;
 pub use table::{CellArea, CellEdit, NoteTableLayout};
 
 use automerge::transaction::{CommitOptions, Transactable};
 use automerge::{
-    AutoCommit, Change, ChangeHash, LoadOptions, ObjId, ObjType, ROOT, ReadDoc, TextEncoding,
-    Value as AmValue,
+    AutoCommit, Change, LoadOptions, ObjId, ObjType, ROOT, ReadDoc, TextEncoding, Value as AmValue,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -156,6 +156,15 @@ impl Replica {
 
     pub fn merge(&mut self, other: &mut Self) -> Result<()> {
         self.doc.merge(&mut other.doc)?;
+        Ok(())
+    }
+
+    /// Bring a committed local branch back into the editor, including its undo entries.
+    pub fn merge_local_edit(&mut self, branch: &mut Self) -> Result<()> {
+        self.merge(branch)?;
+        for edit in branch.undo.drain(..) {
+            self.remember(edit);
+        }
         Ok(())
     }
 

@@ -1,37 +1,21 @@
-import { Metrics, Theme, UiButton, UiScroll, UiStatus } from "@uikit";
-import { FileView, VaultPanel, VaultTreeRow } from "vault-model.slint";
-import { FileTabButton, SectionButton } from "shell.slint";
+import { Geometry, Metrics, Theme, UiButton, UiField, UiScroll, UiStatus } from "@uikit";
+import { FileEntry, FileView, VaultPanel, VaultTreeRow } from "vault-model.slint";
+import { FileTabButton, MobileObjectBar, MobileMenuSheet, MobileSheetSurface, SectionButton } from "shell.slint";
+import { BlockActions } from "block-actions.slint";
 import { VaultTree } from "vault-tree.slint";
-import { LocalDocument } from "local-document.slint";
+import { LocalDocument, MobileSaveBar } from "local-document.slint";
 import { WorkbookView } from "workbook.slint";
 import { TextFileEditor } from "text-editor.slint";
 import { EditorControls } from "editor-controls.slint";
 
-component MobileTitle inherits HorizontalLayout {
-    in property <string> title;
-    callback up();
-    height: Metrics.app-bar;
-    padding-left: 8px;
-    padding-right: 16px;
-    spacing: 8px;
-    SectionButton {
-        width: Metrics.touch;
-        touch: true;
-        glyph-only: true;
-        glyph-size: 24px;
-        label: @tr("Back to document tree");
-        glyph: @image-url("icons/arrow-left.svg");
-        selectable: false;
-        activated => { root.up(); }
-    }
-    Text {
-        text: root.title;
-        color: Theme.text;
-        font-size: Metrics.heading;
-        font-weight: 600;
-        vertical-alignment: center;
-        overflow: elide;
-    }
+component ObjectAction inherits SectionButton {
+    width: Metrics.touch;
+    touch: true;
+    glyph-only: true;
+    glyph-size: Geometry.xs-half;
+    selectable: false;
+    border-radius: 0px;
+    Rectangle { x: 0px; width: Geometry.hairline; background: Theme.border; }
 }
 
 export component MobileDocuments inherits Rectangle {
@@ -43,8 +27,17 @@ export component MobileDocuments inherits Rectangle {
     in-out property <bool> show-properties;
     in property <string> status;
     in property <bool> dirty;
+    in property <bool> typing;
+    in property <[FileEntry]> recent;
+    in property <[FileEntry]> library;
+    pure callback find-files([FileEntry], string) -> [FileEntry];
+    in property <string> activity;
     private property <VaultPanel> active: root.panels[min(max(0, root.focused-group), max(0, root.panels.length - 1))];
     callback tree();
+    in-out property <bool> tools-open;
+    private property <string> menu-block;
+    in property <bool> can-create;
+    callback create-file();
     callback select-file(string);
     callback close-tab(string);
     callback toggle-folder(string);
@@ -55,7 +48,7 @@ export component MobileDocuments inherits Rectangle {
     callback save();
 
     VaultTree {
-        visible: root.show-tree && !root.show-tabs;
+        visible: root.show-tree;
         rows: root.rows;
         touch: true;
         current-file: root.panels.length > 0 ? root.active.current.id : "";
@@ -66,138 +59,179 @@ export component MobileDocuments inherits Rectangle {
         show-open-files => { root.show-tabs = true; }
     }
 
-    if root.show-tabs: VerticalLayout {
+    if root.panels.length > 0: VerticalLayout {
+        visible: !root.show-tree;
         Rectangle {
-            height: Metrics.app-bar;
-            background: Theme.chrome;
-            MobileTitle { title: @tr("Open files"); up => { root.show-tabs = false; } }
-        }
-        Rectangle { height: 1px; background: Theme.border; }
-        list := UiScroll {
             vertical-stretch: 1;
-            content-width: self.visible-width;
-            content-height: views.min-height;
-            views := VerticalLayout {
-                width: list.visible-width;
-                height: self.min-height;
-                for panel in root.panels: VerticalLayout {
-                    for entry in panel.tabs: HorizontalLayout {
-                        FileTabButton {
-                            entry: entry;
-                            touch: true;
-                            label-alignment: left;
-                            current: root.active.current.id == entry.id;
-                            activated => { root.show-tabs = false; root.select-file(entry.id); }
-                        }
-                        SectionButton {
-                            width: Metrics.touch;
-                            touch: true;
-                            glyph-only: true;
-                            glyph-size: 24px;
-                            label: @tr("Close {}", entry.label);
-                            glyph: @image-url("icons/x.svg");
-                            selectable: false;
-                            activated => { root.close-tab(entry.id); }
-                        }
-                    }
-                }
+            note := LocalDocument {
+                hosted: true;
+                visible: root.active.current.view == FileView.note;
+                typing: root.typing;
+                target: root.active.target;
+                file: root.active.current.id;
+                can-redo: root.active.can-redo;
+                document-title: root.active.current.title;
+                status: root.status;
+                dirty: root.dirty;
+                can-undo: root.active.can-undo;
+                blocks: root.active.blocks;
+                properties: root.active.properties;
+                show-properties <=> root.show-properties;
+
+                undo => { root.undo-file(root.active.current.id); }
+                save => { root.save(); }
+                edited(id, field, value) => { root.edit-note(root.active.current.id, id, field, value); }
             }
-        }
-    }
-
-    if root.panels.length > 0 && root.active.current.view == FileView.note: LocalDocument {
-        visible: !root.show-tree && !root.show-tabs;
-        show-up: true;
-        target: root.active.target;
-        file: root.active.current.id;
-        can-redo: root.active.can-redo;
-        document-title: root.active.current.title;
-        status: root.status;
-        dirty: root.dirty;
-        can-undo: root.active.can-undo;
-        blocks: root.active.blocks;
-        properties: root.active.properties;
-        show-properties <=> root.show-properties;
-        up => { root.tree(); }
-        undo => { root.undo-file(root.active.current.id); }
-        save => { root.save(); }
-        edited(id, field, value) => { root.edit-note(root.active.current.id, id, field, value); }
-    }
-
-    if root.panels.length > 0 && root.active.current.view != FileView.note: VerticalLayout {
-        visible: !root.show-tree && !root.show-tabs;
-        Rectangle {
-            height: Metrics.app-bar;
-            background: Theme.chrome;
-            HorizontalLayout {
-                MobileTitle { horizontal-stretch: 1; title: root.active.current.title; up => { root.tree(); } }
-                if root.active.current.view == FileView.markdown: SectionButton {
-                    width: Metrics.touch;
+            if root.active.current.view != FileView.note: VerticalLayout {
+                if root.active.current.view == FileView.markdown || root.active.current.view == FileView.text: TextFileEditor {
+                    panel: root.active;
                     touch: true;
-                    glyph-only: true;
-                    glyph: @image-url("icons/ellipsis.svg");
-                    label: @tr("Markdown mode");
-                    selectable: false;
-                    activated => {
-                        EditorControls.phone-menu = {
-                            file: root.active.current.id, block: "", markdown: true,
-                            current: root.active.visual ? "visual" : "source",
-                            actions: [{id: "source", label: @tr("Source")}, {id: "visual", label: @tr("Visual")}]
-                        };
-                    }
+                }
+                if root.active.current.view == FileView.workbook: WorkbookView {
+                    touch: true;
+                    rows: root.active.sheet.rows;
+                    columns: root.active.sheet.columns;
+                    sheet-label: root.active.sheet.label;
+                    sheet-size: root.active.sheet.size;
+                    sheet-range: root.active.sheet.range;
+                    sheet-error: root.active.sheet.error;
+                    edit-cell(key, value) => { root.edit-cell(root.active.current.id, key, value); }
+                }
+                if root.active.current.view == FileView.unavailable: UiStatus {
+                    text: @tr("File view unavailable");
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    vertical-stretch: 1;
                 }
             }
         }
-        if root.active.current.view == FileView.markdown || root.active.current.view == FileView.text: TextFileEditor {
-            panel: root.active;
-            touch: true;
+        if root.activity != "" && !root.typing: UiStatus { text: root.activity; wrap: word-wrap; }
+        if !root.typing: MobileObjectBar {
+            title: root.show-properties ? @tr("Page properties") : root.active.current.title;
+            interactive: root.active.current.view == FileView.note;
+            glyph: root.active.current.view == FileView.workbook ? @image-url("icons/file-spreadsheet.svg") : @image-url("icons/file-text.svg");
+            action-label: root.active.current.title + " · " + @tr("Page properties");
+            activate-title => { root.show-properties = !root.show-properties; }
+            if root.can-create && !root.dirty: ObjectAction {
+                label: @tr("Create file"); glyph: @image-url("icons/plus.svg");
+                activated => { root.create-file(); }
+            }
+            ObjectAction {
+                raised: root.tools-open;
+                label: @tr("More actions"); glyph: @image-url("icons/ellipsis.svg");
+                activated => {
+                    root.menu-block = root.active.current.view == FileView.note && !root.show-properties ? note.active-block : "";
+                    root.tools-open = !root.tools-open;
+                }
+            }
+            if root.dirty: UiButton { text: @tr("Save all"); touch: true; primary: true; clicked => { root.save(); } }
         }
-        if root.active.current.view == FileView.workbook: WorkbookView {
-            touch: true;
-            rows: root.active.sheet.rows;
-            columns: root.active.sheet.columns;
-            sheet-label: root.active.sheet.label;
-            sheet-size: root.active.sheet.size;
-            sheet-range: root.active.sheet.range;
-            sheet-error: root.active.sheet.error;
-            edit-cell(key, value) => { root.edit-cell(root.active.current.id, key, value); }
+        if root.typing: MobileSaveBar {
+            save-enabled: root.dirty;
+            status: root.status;
+            can-undo: root.active.can-undo;
+            can-redo: root.active.can-redo;
+            undo => { root.undo-file(root.active.current.id); }
+            redo => { EditorControls.redo-file(root.active.current.id); }
+            save => { root.save(); }
         }
-        if root.active.current.view == FileView.unavailable: UiStatus {
-            text: @tr("File view unavailable");
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-stretch: 1;
+    }
+
+    if root.tools-open: MobileMenuSheet {
+        dismiss => { root.tools-open = false; }
+        if root.menu-block != "": BlockActions {
+            file: root.active.current.id; block: root.menu-block; touch: true;
+            width: parent.width - 4 * Geometry.unit; height: Metrics.touch;
+            glyph-only: false;
+            finished => { root.tools-open = false; }
         }
-        if root.active.current.view != FileView.unavailable: Rectangle {
-            background: Theme.chrome;
-            VerticalLayout {
-                padding: 8px;
-                spacing: 4px;
-                UiStatus { text: root.status; overflow: elide; }
-                HorizontalLayout {
-                    spacing: 8px;
-                    UiButton {
-                        text: @tr("Undo");
-                        touch: true;
-                        horizontal-stretch: 1;
-                        enabled: root.active.can-undo;
-                        clicked => { root.undo-file(root.active.current.id); }
-                    }
-                    if root.active.can-redo: UiButton {
-                        text: @tr("Redo");
-                        touch: true;
-                        clicked => { EditorControls.redo-file(root.active.current.id); }
-                    }
-                    UiButton {
-                        text: @tr("Save");
-                        touch: true;
-                        horizontal-stretch: 1;
-                        primary: true;
-                        enabled: root.dirty;
-                        clicked => { root.save(); }
+        if root.active.current.view == FileView.note: SectionButton {
+            touch: true; label: @tr("Page properties"); selectable: false;
+            activated => { root.tools-open = false; root.show-properties = !root.show-properties; }
+        }
+        if root.active.current.view == FileView.markdown: SectionButton {
+            touch: true; label: @tr("Markdown mode"); selectable: false;
+            activated => {
+                root.tools-open = false;
+                EditorControls.phone-menu = {
+                    file: root.active.current.id, block: "", markdown: true,
+                    current: root.active.visual ? "visual" : "source",
+                    actions: [{id: "source", label: @tr("Source")}, {id: "visual", label: @tr("Visual")}]
+                };
+            }
+        }
+        if root.active.can-undo: SectionButton {
+            touch: true; label: @tr("Undo edit"); selectable: false;
+            activated => { root.tools-open = false; root.undo-file(root.active.current.id); }
+        }
+        if root.active.can-redo: SectionButton {
+            touch: true; label: @tr("Redo edit"); selectable: false;
+            activated => { root.tools-open = false; EditorControls.redo-file(root.active.current.id); }
+        }
+        SectionButton {
+            touch: true; label: @tr("Close {}", root.active.current.label); selectable: false;
+            activated => { root.tools-open = false; root.close-tab(root.active.current.id); }
+        }
+    }
+
+    if root.show-tabs: sheet := MobileSheetSurface {
+        private property <[FileEntry]> files: field.text == "" ? root.recent : root.find-files(root.library, field.text);
+        sheet-height: (3 + max(1, self.files.length)) * Metrics.touch;
+        dismiss => { root.show-tabs = false; }
+        VerticalLayout {
+            header := HorizontalLayout {
+                height: Metrics.touch;
+                Text {
+                    text: @tr("Open files"); color: Theme.text; font-size: Metrics.body; font-weight: 600;
+                    vertical-alignment: center; horizontal-stretch: 1;
+                }
+                if root.dirty: SectionButton {
+                    touch: true; label: @tr("Save all"); selectable: false;
+                    activated => { root.save(); }
+                }
+                SectionButton {
+                    touch: true; glyph-only: true; selectable: false; width: Metrics.touch;
+                    label: @tr("Close"); glyph: @image-url("icons/x.svg");
+                    activated => { root.show-tabs = false; }
+                }
+                padding-left: Geometry.xs-half;
+            }
+            list := UiScroll {
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                content-height: views.min-height;
+                content-y: field.text == "" ? min(0px, self.visible-height - self.content-height) : 0px;
+                views := VerticalLayout {
+                    width: list.visible-width;
+                    height: self.min-height;
+                    if field.text != "" && sheet.files.length == 0: UiStatus { text: @tr("No matches"); height: Metrics.touch; horizontal-alignment: center; }
+                    for entry in sheet.files: tab := Rectangle {
+                        height: Metrics.touch;
+                        private property <bool> active: root.active.current.id == entry.id;
+                        background: self.active ? Theme.selected : transparent;
+                        HorizontalLayout {
+                            FileTabButton {
+                                entry: entry; touch: true; label-alignment: left;
+                                label: field.text == "" ? entry.label : entry.vault-name + " / " + entry.path;
+                                inset: Geometry.xs-half; label-size: Metrics.ui; current: tab.active;
+                                activated => { root.select-file(entry.id); }
+                            }
+                            if field.text == "": SectionButton {
+                                width: Metrics.touch; touch: true; glyph-only: true; selectable: false;
+                                glyph-size: Geometry.md-half; label: @tr("Close {}", entry.label);
+                                glyph: @image-url("icons/x.svg");
+                                activated => { root.close-tab(entry.id); }
+                            }
+                        }
                     }
                 }
             }
+            browse := SectionButton {
+                touch: true; label-alignment: left; inset: Geometry.xs-half; glyph-size: Geometry.md-half;
+                label-size: Metrics.ui; label: @tr("Vaults"); glyph: @image-url("icons/folder.svg");
+                selectable: false; activated => { root.tree(); }
+            }
+            field := UiField { touch: true; placeholder-text: @tr("Find document"); accessible-label: self.placeholder-text; }
         }
     }
 }

@@ -12,17 +12,22 @@ function settingsClick(page, touch, desktop, mobile) {
 }
 
 export async function openSettings(page, touch = false) {
-  await settingsClick(page, touch, [20, 92], [290, 812])
+  if (touch) {
+    const {width, height} = page.viewportSize()
+    await page.touchscreen.tap(width - 24, height - 24)
+    await ready(page)
+    await page.touchscreen.tap(width / 2, height - 112)
+  } else await page.mouse.click(20, 92)
   await ready(page)
 }
 
 export async function selectSettings(page, section, touch = false) {
   const index = ['appearance', 'data', 'plugins', 'hotkeys', 'about', 'language'].indexOf(section === 'attachments' ? 'data' : section)
   if (index < 0) throw new Error(`Unknown settings section: ${section}`)
-  await settingsClick(page, touch, [120, 76 + index * 60], [150, 100 + index * 72])
+  await settingsClick(page, touch, [120, 76 + index * 60], [150, 36 + index * 72])
   await ready(page)
   if (section === 'attachments') {
-    await settingsClick(page, touch, [446, 56], [120, 185])
+    await settingsClick(page, touch, [446, 56], [120, 129])
     await ready(page)
   }
 }
@@ -33,19 +38,19 @@ export async function documents(page, touch = false) {
 }
 
 export async function settingsBack(page, touch = false) {
-  await settingsClick(page, touch, [309, 20], [32, 32])
+  await settingsClick(page, touch, [309, 20], [32, page.viewportSize().height - 108])
   await ready(page)
 }
 
 export async function openUIKit(page, touch = false) {
-  await settingsClick(page, touch, [444, 134], [195, 164])
+  await settingsClick(page, touch, [444, 134], [195, 108])
   await ready(page)
 }
 
 export const sheetsPreference = (page) => page.evaluate(() => localStorage.getItem('arxhub.device.sheets-enabled'))
 
 export async function toggleSheets(page, touch = false) {
-  await settingsClick(page, touch, [380, 80], [35, 104])
+  await settingsClick(page, touch, [380, 80], [35, 48])
   await ready(page)
 }
 
@@ -59,10 +64,10 @@ export async function toggleSheetsSetting(page, touch = false) {
 export const attachmentLimit = (page) => page.evaluate(() => localStorage.getItem('arxhub.slint-demo.attachment-limit'))
 
 export async function editAttachmentLimit(page, value, touch = false) {
-  await settingsClick(page, touch, [404, 202], [110, 224]) // Automatic download.
+  await settingsClick(page, touch, [404, 202], [110, 168]) // Automatic download.
   await ready(page)
-  await settingsClick(page, touch, [834, 269], [242, 300]) // Bytes.
-  await settingsClick(page, touch, [494, 269], [160, 300])
+  await settingsClick(page, touch, [834, 269], [242, 244]) // Bytes.
+  await settingsClick(page, touch, [494, 269], [160, 244])
   await focused(page)
   await page.keyboard.press('Control+a')
   if (value === '') await page.keyboard.press('Backspace')
@@ -72,7 +77,7 @@ export async function editAttachmentLimit(page, value, touch = false) {
 
 export async function finishSettings(page, action, touch = false) {
   const { width, height } = page.viewportSize()
-  await settingsClick(page, touch, [width - (action === 'save' ? 68 : 160), height - 24], [action === 'save' ? 330 : 237, 747])
+  await settingsClick(page, touch, [width - (action === 'save' ? 68 : 160), height - 24], [action === 'save' ? 330 : 237, height - 168])
   await ready(page)
 }
 

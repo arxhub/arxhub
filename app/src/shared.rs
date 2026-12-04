@@ -553,6 +553,24 @@ pub(crate) fn edit_block(
         )?;
         return Ok(());
     }
+    if key == "checked" {
+        let task = replica
+            .open_note_block(&note, &id)?
+            .ok_or(arx_i18n::tr!("Block unavailable"))?;
+        if task.kind != "task_item" {
+            return Err(arx_i18n::tr!("Command unavailable").into());
+        }
+        replica.execute_block(
+            &note,
+            arx_collaboration::BlockCommand::SetAttributes {
+                block: id,
+                attrs: [("checked".into(), serde_json::json!(value == "true"))]
+                    .into_iter()
+                    .collect(),
+            },
+        )?;
+        return Ok(());
+    }
     let contents = replica.note_contents(&note)?;
     let block = contents
         .blocks
@@ -669,6 +687,7 @@ pub(super) fn sync_block_rows(
                     || a.callout != b.callout
                     || a.indent != b.indent
                     || a.marker != b.marker
+                    || a.task_block != b.task_block
                     || a.task != b.task
                     || !a.table_targets.iter().eq(b.table_targets.iter())
                     || !a.table_links.iter().eq(b.table_links.iter())
@@ -887,6 +906,32 @@ impl SharedSpaces {
         edit: impl FnOnce(&mut Replica) -> Result<T>,
     ) -> Result<T> {
         self.edit_session(id, |session| edit(&mut session.local))
+    }
+
+    pub fn commit_action<T>(
+        &self,
+        id: &str,
+        edit: impl FnOnce(&mut Replica) -> Result<T>,
+    ) -> Result<T> {
+        let result = {
+            let mut state = self.0.try_borrow_mut()?;
+            let session = state
+                .sessions
+                .get_mut(id)
+                .filter(|s| s.writable)
+                .ok_or(arx_i18n::tr!("Space unavailable for editing"))?;
+            let mut branch = session.local.fork();
+            let result = edit(&mut branch)?;
+            if let Some(cache) = &session.cache {
+                cache.save(&mut branch, &session.delivered)?;
+            }
+            session.local.merge_local_edit(&mut branch)?;
+            session.cache_dirty = false;
+            state.update_exit_guard();
+            result
+        };
+        self.notify();
+        Ok(result)
     }
 
     fn edit_session<T>(

@@ -140,6 +140,9 @@ impl<'a> Structure<'a> {
             row.drag_scope = list.id.as_str().into();
         }
         if item.kind == "task_item" {
+            row.task_block = serde_json::to_string(&(note, &item.id))
+                .expect("string pair")
+                .into();
             row.task = if item.raw["attrs"]["checked"].as_bool().unwrap_or(false) {
                 2
             } else {

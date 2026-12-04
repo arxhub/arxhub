@@ -27,11 +27,6 @@ pub struct SectionEntry {
 
 pub struct Shell(Vec<SectionEntry>);
 
-pub struct MobileSections<'a> {
-    pub primary: &'a [SectionEntry],
-    pub overflow: &'a [SectionEntry],
-}
-
 pub fn plugin() -> ServicePlugin {
     ServicePlugin::new("shell", |ctx| {
         let mut sections = ctx.contributions::<Section>()?.collect::<Vec<_>>();
@@ -61,11 +56,6 @@ impl Shell {
         &self.0
     }
 
-    pub fn mobile(&self) -> MobileSections<'_> {
-        let (primary, overflow) = self.0.split_at(self.0.len().min(MOBILE_CAPACITY));
-        MobileSections { primary, overflow }
-    }
-
     fn lookup(&self, id: &str) -> Option<&'static str> {
         self.0
             .iter()
@@ -84,6 +74,7 @@ pub enum Selection {
 pub struct Workspace {
     selected: Option<&'static str>,
     history: Vec<&'static str>,
+    opened: Vec<&'static str>,
 }
 
 impl Workspace {
@@ -91,7 +82,31 @@ impl Workspace {
         Self {
             selected: shell.sections().first().map(|section| section.id),
             history: vec![],
+            opened: shell
+                .sections()
+                .first()
+                .map(|section| section.id)
+                .into_iter()
+                .collect(),
         }
+    }
+
+    pub fn mobile_row(&self) -> Vec<&'static str> {
+        let mut row = self
+            .opened
+            .iter()
+            .copied()
+            .take(MOBILE_CAPACITY)
+            .collect::<Vec<_>>();
+        if let Some(active) = self.selected
+            && !row.contains(&active)
+        {
+            if row.len() == MOBILE_CAPACITY {
+                row.pop();
+            }
+            row.push(active);
+        }
+        row
     }
 
     pub fn selected(&self) -> Option<&'static str> {
@@ -104,6 +119,9 @@ impl Workspace {
         };
         if self.selected == Some(id) {
             return Selection::AlreadySelected;
+        }
+        if !self.opened.contains(&id) {
+            self.opened.push(id);
         }
         if let Some(previous) = self.selected.replace(id) {
             self.history.push(previous);
@@ -122,6 +140,7 @@ impl Workspace {
     }
 
     pub fn reconcile(&mut self, shell: &Shell) -> bool {
+        self.opened.retain(|id| shell.lookup(id).is_some());
         self.history.retain(|id| shell.lookup(id).is_some());
         if self.selected.is_some_and(|id| shell.lookup(id).is_some()) {
             return false;
@@ -131,6 +150,11 @@ impl Workspace {
             .history
             .pop()
             .or_else(|| shell.sections().first().map(|section| section.id));
+        if let Some(id) = self.selected
+            && !self.opened.contains(&id)
+        {
+            self.opened.push(id);
+        }
         self.selected != previous
     }
 }
@@ -176,23 +200,20 @@ mod tests {
             ["documents", "budget", "search", "settings", "history"]
         );
         assert_eq!(shell.sections()[1].label, "Бюджет");
-        let mobile = shell.mobile();
+        let mut workspace = Workspace::new(shell);
+        assert_eq!(workspace.mobile_row(), ["documents"]);
+        for section in shell.sections() {
+            workspace.select(shell, section.id);
+        }
         assert_eq!(
-            ids(mobile.primary),
+            workspace.mobile_row(),
+            ["documents", "budget", "search", "history"]
+        );
+        workspace.select(shell, "settings");
+        assert_eq!(
+            workspace.mobile_row(),
             ["documents", "budget", "search", "settings"]
         );
-        assert_eq!(ids(mobile.overflow), ["history"]);
-        assert!(mobile.overflow[0].view == SectionView::Settings);
-
-        let runtime = launch([
-            provide("documents", 10, "Документы"),
-            provide("settings", 40, "Настройки"),
-            provide("search", 20, "Найти"),
-            provide("budget", 20, "Бюджет"),
-        ]);
-        let shell = runtime.services().get::<Shell>().unwrap();
-        assert_eq!(ids(shell.mobile().primary), ids(shell.sections()));
-        assert!(shell.mobile().overflow.is_empty());
     }
 
     #[test]
@@ -241,7 +262,7 @@ mod tests {
         assert_eq!(runtime.failures().len(), 1);
         let empty = runtime.services().get::<Shell>().unwrap();
         assert!(empty.sections().is_empty());
-        assert!(empty.mobile().primary.is_empty());
+        assert!(Workspace::new(empty).mobile_row().is_empty());
         let mut workspace = Workspace::new(empty);
         assert_eq!(workspace.selected(), None);
         assert!(!workspace.back(empty));
