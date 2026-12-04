@@ -23,6 +23,7 @@ export global EditorControls {
     pure callback choice-labels(FieldRow) -> [string];
     pure callback choice-index(FieldRow) -> int;
     pure callback active-marks([ParagraphPart]) -> ActiveMarks;
+    pure callback focused-caret-bottom() -> length;
     pure callback source-marks([ParagraphPart], MarkBox) -> ActiveMarks;
     pure callback selection-style([ParagraphPart], int, int) -> FormatStyle;
     pure callback equation(string, bool, color) -> image;

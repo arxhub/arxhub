@@ -10,6 +10,13 @@ use slint::{ComponentHandle, Model, ModelRc};
 // as its TextInput so pointer selection, the caret and IME keep their native coordinates.
 pub(super) fn wire(ui: &MainWindow) {
     let weak = ui.as_weak();
+    ui.global::<EditorControls>()
+        .on_focused_caret_bottom(move || {
+            weak.upgrade()
+                .and_then(|ui| focused_caret_bottom(&ui))
+                .unwrap_or_default()
+        });
+    let weak = ui.as_weak();
     ui.global::<EditorControls>().on_active_marks(move |parts| {
         weak.upgrade()
             .map(|ui| active_marks(&ui, &parts, None))
@@ -22,6 +29,23 @@ pub(super) fn wire(ui: &MainWindow) {
                 .map(|ui| active_marks(&ui, &parts, Some(viewport)))
                 .unwrap_or_default()
         });
+}
+
+fn focused_caret_bottom(ui: &MainWindow) -> Option<f32> {
+    let win = WindowInner::from_pub(ui.window());
+    let item = win.focus_item.borrow().upgrade()?;
+    let field = item.downcast::<TextInput>()?;
+    let field = field.as_pin_ref();
+    let rect = win
+        .window_adapter()
+        .renderer()
+        .text_input_cursor_rect_for_byte_offset(
+            field,
+            &item,
+            field.cursor_position(&field.text()),
+            field.cursor_position_affinity(),
+        );
+    Some(item.map_to_window(Default::default()).y + rect.max_y())
 }
 
 fn bounds(rect: LogicalRect) -> MarkBox {

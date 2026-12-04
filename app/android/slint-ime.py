@@ -1,4 +1,4 @@
-"""Route explicit Android IME actions through Slint's Return key dispatch."""
+"""Adapt Slint's Android text input and touch selection."""
 
 import hashlib
 import json
@@ -18,6 +18,24 @@ source = Path(backend["manifest_path"]).parent
 
 java = "java/SlintAndroidJavaHelper.java"
 fixes = (
+    # TextInput acquires focus on release. Keep an expired hold until that event
+    # when the timer could not select text in the previously focused item.
+    ("androidwindowadapter.rs", "let Some(current) = adaptor.long_press.take() else { return };",
+     "let Some(position) = adaptor.long_press.borrow().as_ref().map(|hold| hold.position) else { return };", 1),
+    ("androidwindowadapter.rs", "logical_point_from_api(current.position)", "logical_point_from_api(position)", 1),
+    ("androidwindowadapter.rs", "            let (cursor, anchor) = text_input.selection_anchor_and_cursor();",
+     "            adaptor.long_press.take();\n            let (cursor, anchor) = text_input.selection_anchor_and_cursor();", 1),
+    ("androidwindowadapter.rs", "MotionAction::Up => {\n                            self.long_press.take();",
+     "MotionAction::Up => {", 1),
+    ("androidwindowadapter.rs", """                            InputStatus::Handled
+                        }
+                        MotionAction::Move =>""", """                            if self.long_press.borrow().as_ref().is_some_and(|hold| !hold._timer.running()) {
+                                long_press_timeout();
+                            }
+                            self.long_press.take();
+                            InputStatus::Handled
+                        }
+                        MotionAction::Move =>""", 1),
     (java, "outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI;", """outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI;
         if (mMultiline) {
             // Reserve Return for an editor action. commitText still handles all pasted text.

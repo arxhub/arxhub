@@ -191,6 +191,12 @@ with tempfile.TemporaryDirectory() as work, HardwareKeyboard() as keyboard:
     shell("am", "start", "-W", "-n", package + "/android.app.NativeActivity")
     time.sleep(2)
     tap(195, 322)  # Note in the mobile tree.
+    shell("input", "motionevent", "DOWN", "134", "258")  # Hold "native" before the editor has focus.
+    time.sleep(0.8)
+    shell("input", "motionevent", "UP", "134", "258")
+    time.sleep(0.4)
+    keys("c")
+    assert clipboard() == "native", "The first long press should select the touched word"
     tap(340, 245)
     assert "mInputShown=true" in shell("dumpsys", "input_method"), "IME did not open"
     keys("a")

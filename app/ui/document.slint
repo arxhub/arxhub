@@ -8,6 +8,7 @@ import { ParagraphGroup } from "paragraph.slint";
 import { EditorControls } from "editor-controls.slint";
 
 import { BlockSelectionControls } from "block-selection.slint";
+import { BlockClipboard } from "block-clipboard.slint";
 
 component SelectionSurface inherits TouchArea {
     in property <string> file;
@@ -226,7 +227,9 @@ export component DocumentView inherits UiScroll {
 
     pure function row-gap(i: int, item: BlockRow) -> length {
         if i == 0 { return root.show-title ? Geometry.md-half : 0px; }
-        if item.marker != "" && root.blocks[i - 1].marker != "" && item.drag-scope == root.blocks[i - 1].drag-scope { return Geometry.unit; }
+        let previous = root.blocks[i - 1];
+        if item.drag-scope == previous.drag-scope && ((item.marker != "" && previous.marker != "")
+            || (root.touch && item.task != 0 && previous.task != 0)) { return Geometry.unit; }
         if root.blocks[i - 1].kind == "heading" { return item.kind == "heading" ? Geometry.unit * 2 : 0px; }
         return item.kind == "heading" ? Geometry.xl-half : root.touch || root.compact ? Geometry.unit * 3 : Geometry.md-half;
     }
@@ -252,6 +255,18 @@ export component DocumentView inherits UiScroll {
 
     content-width: root.visible-width;
     content-height: document.min-height;
+    private property <length> scroll-range: max(0px, root.content-height - root.visible-height);
+    private property <length> previous-range;
+    changed scroll-range => {
+        if root.touch && root.visible && root.file != "" && root.file == BlockClipboard.editing-file
+            && root.scroll-range > root.previous-range {
+            let overflow = EditorControls.focused-caret-bottom() + Geometry.unit * 2 - root.top - root.visible-height;
+            if overflow > 0px {
+                root.content-y = max(-root.scroll-range, root.content-y - overflow);
+            }
+        }
+        root.previous-range = root.scroll-range;
+    }
 
     if !root.touch && root.file != "": SelectionSurface {
         file: root.file;
