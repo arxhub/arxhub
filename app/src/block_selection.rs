@@ -460,6 +460,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                     r.delete_block_group(note, &ids)?;
                     Ok(Vec::new())
                 }
+                "indent" | "outdent" => Ok(r.indent_list_items(note, &ids, action == "outdent")?),
                 "duplicate" => Ok(r.duplicate_block_group(note, &ids)?),
                 "up" | "down" => {
                     let rows = r.note_blocks(note)?;

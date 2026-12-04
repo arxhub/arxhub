@@ -63,6 +63,7 @@ export global EditorControls {
     in property <string> file-error;
     callback vault-choice(string) -> VaultChoice;
     callback set-visual(string, bool);
+    callback indent-source(string, string, bool) -> {anchor: int, cursor: int};
     callback edit-file(string, string, string) -> bool;
     callback edit-markdown-line(string, string, int, string) -> bool;
     pure callback markdown-caret(string, int) -> MarkdownCaret;

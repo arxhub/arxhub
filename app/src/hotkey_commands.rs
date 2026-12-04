@@ -287,6 +287,23 @@ pub(super) fn plugin() -> ServicePlugin {
         ] {
             add(layer, action, key, label, false);
         }
+        add(
+            "slash",
+            "complete",
+            "Tab",
+            arx_i18n::msgid!("Accept completion"),
+            false,
+        );
+        for layer in ["source", "blocks"] {
+            add(layer, "indent", "Tab", arx_i18n::msgid!("Indent"), false);
+            add(
+                layer,
+                "outdent",
+                "Shift+Tab",
+                arx_i18n::msgid!("Outdent"),
+                false,
+            );
+        }
         for layer in ["navigator", "slash", "menu"] {
             for (action, key, label) in [
                 ("previous", "ArrowUp", arx_i18n::msgid!("Previous item")),

@@ -5,7 +5,7 @@ import { BlockClipboard } from "block-clipboard.slint";
 import { EditorControls } from "editor-controls.slint";
 import { CellTarget, TableControls, TableBand } from "table-controls.slint";
 import { BlockRow } from "block-model.slint";
-import { ParagraphView } from "paragraph.slint";
+import { ParagraphGroup, ParagraphView } from "paragraph.slint";
 import { InlineWordMeasure } from "inline-runs.slint";
 import { SectionButton } from "shell.slint";
 
@@ -87,8 +87,9 @@ export component NoteTableView inherits Rectangle {
                     width: root.ends[cell.column + cell.colspan - 1] - self.x;
                     height: grid.bands[r + cell.rowspan - 1].top + grid.bands[r + cell.rowspan - 1].height - grid.bands[r].top;
                     private property <CellTarget> target: { table:root.block.id,id:cell.id,row:r,column:cell.column,rows:cell.rowspan,columns:cell.colspan };
-                    private property <bool> current: root.active && root.intersects(self.target);
-                    background: self.current ? Theme.selected : cell.header ? Theme.chrome : Theme.canvas;
+                    private property <bool> current: root.active && TableControls.anchor.id != TableControls.tip.id && root.intersects(self.target);
+                    background: cell.header ? Theme.chrome : Theme.canvas;
+                    if box.current: Rectangle { background: Theme.focus.with-alpha(0.12); }
                     private property <{p:Point,w:length,h:length,id:string,layout:string}> bounds: {layout:root.layout-key,p:self.absolute-position,w:self.width,h:self.height,id:cell.id};
                     private property <length> needed: cell-content.min-height;
                     natural := Text {
@@ -122,7 +123,18 @@ export component NoteTableView inherits Rectangle {
                     cell-content := VerticalLayout {
                         padding-left: Geometry.unit * 2;
                         padding-right: Geometry.unit * 2;
-                        for item in cell.paragraphs: ParagraphView {
+                        private property <bool> grouped: root.file != "" && root.live-file == "" && cell.paragraphs.length > 1;
+                        if self.grouped: ParagraphGroup {
+                            table-owner: root.block.id;
+                            block: {id:cell.paragraphs[0].id, paragraphs:cell.paragraphs, paragraph-text:cell.text, paragraph-formatted:true};
+                            text-alignment: cell.align == "right" ? right : cell.align == "center" ? center : left;
+                            strong: cell.header;
+                            file: root.file;
+                            touch: root.touch;
+                            compact: true;
+                            activated => { root.select-cell(box.target); }
+                        }
+                        for item in (cell-content.grouped ? [] : cell.paragraphs): ParagraphView {
                             table-owner: root.block.id;
                             block: {
                                 id: item.id, kind: "paragraph",

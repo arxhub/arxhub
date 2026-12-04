@@ -41,12 +41,12 @@ async function field(target = page) {
 try {
   await page.goto(url)
   await ready(page)
-  assert.equal(await copyAt(page, 420, 176), 'Распределим время на подготовку демо.')
+  assert.equal(await copyAt(page, 420, 193), 'Распределим время на подготовку демо.')
   await slash('таб')
   await page.keyboard.insertText('A')
   await page.keyboard.press('Enter')
   await ready(page)
-  assert.equal(await field(), '')
+  assert.equal(await field(), 'A\n')
   await page.keyboard.insertText('A2')
   await page.keyboard.press('Tab')
   await ready(page)
@@ -54,7 +54,7 @@ try {
   await page.keyboard.insertText('B')
   await page.keyboard.press('Shift+Tab')
   await ready(page)
-  assert.equal(await field(), 'A')
+  assert.equal(await field(), 'A\nA2')
   await page.keyboard.press('Tab')
   await ready(page)
   assert.equal(await field(), 'B')
@@ -85,10 +85,8 @@ try {
   await page.keyboard.insertText('После списка')
   await page.keyboard.press('Tab')
   await ready(page)
-  if (await page.locator('input:focus').count()) {
-    assert.notEqual(await field(), 'После списка', 'Tab in an ordinary paragraph advances focus')
-  }
-  await click(998, 20)
+  assert.equal(await field(), 'После списка\t')
+  await page.keyboard.press('Control+s')
   const saved = () => page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('arxhub.slint-demo.v1') ?? '{}')
     return saved.note ? JSON.parse(saved.note).doc.content : []
@@ -102,10 +100,10 @@ try {
       tasks?.type, tasks?.content?.map(item => text(item.content?.[0])),
       text(after),
     ]
-  }).toEqual(['table', ['A', 'A2'], ['B'], 'task_list', ['Первая', 'Вторая'], 'После списка'])
+  }).toEqual(['table', ['A', 'A2'], ['B'], 'task_list', ['Первая', 'Вторая'], 'После списка\t'])
   await page.reload()
   await ready(page)
-  assert.equal(text((await saved())[2]), 'После списка')
+  assert.equal(text((await saved())[2]), 'После списка\t')
   assert.deepEqual(errors, [])
   await page.screenshot({ path: join(output, 'completed.png') })
   const mobile = await browser.newContext({locale: 'ru-RU',
@@ -122,7 +120,7 @@ try {
   await ready(phone)
   await phone.screenshot({ path: join(output, 'mobile.png') })
   await phone.touchscreen.tap(61, 96)
-  assert.equal(await field(phone), 'A')
+  assert.equal(await field(phone), 'A\nA2')
   await phone.touchscreen.tap(25, 232)
   await ready(phone)
   await phone.touchscreen.tap(270, 748)

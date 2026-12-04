@@ -275,13 +275,7 @@ impl Replica {
         let cell = |kind| json!({"type":kind,"content":[{"type":"paragraph"}]});
         match edit {
             AppendRow => {
-                let cells = vec![cell("table_cell"); grid[0].len()];
-                self.add_subtree(
-                    entry,
-                    json!({"type":"table_row","content":cells}),
-                    tree.fresh_end(table)?,
-                    changes,
-                )?;
+                self.append_table_row(tree, entry, table, grid[0].len(), changes)?;
             }
             AppendColumn => {
                 for (row, cells) in rows.iter().zip(&grid) {
@@ -408,7 +402,7 @@ impl Replica {
                     Ok(result.selection)
                 }
                 StructuralAction::Indent | StructuralAction::Outdent => {
-                    Self::table_tab(tree, table, cell, action)
+                    self.table_tab(note, tree, table, cell, selection, action, changes)
                 }
                 _ => Ok(None),
             };
@@ -428,6 +422,16 @@ impl Replica {
                 }
                 _ => Ok(None),
             };
+        }
+        if matches!(kind, "paragraph" | "heading") {
+            match action {
+                StructuralAction::Indent => {
+                    self.change_text(note, block, start, end - start, "\t", changes)?;
+                    return Ok(caret(block, start + 1));
+                }
+                StructuralAction::Outdent => return Ok(Some(selection.clone())),
+                _ => {}
+            }
         }
         if action != StructuralAction::Enter || !matches!(kind, "heading" | "paragraph") {
             return Ok(None);
@@ -517,53 +521,97 @@ impl Replica {
             StructuralAction::Outdent => false,
             _ => return Ok(None),
         };
-        if indent && selected.is_empty() {
-            self.change_text(note, block, selected.start, 0, "    ", changes)?;
-            return Ok(caret(block, selected.start + 4));
-        }
         let text = self.doc.text(object)?;
-        let chars: Vec<_> = text.chars().collect();
-        let first = chars[..selected.start]
-            .iter()
-            .rposition(|c| matches!(c, '\r' | '\n'))
-            .map_or(0, |at| at + 1);
-        let mut lines = vec![first];
-        for at in first..selected.end {
-            if (chars[at] == '\n' || chars[at] == '\r' && chars.get(at + 1) != Some(&'\n'))
-                && at + 1 < selected.end
-            {
-                lines.push(at + 1);
-            }
-        }
-        let mut anchor = selected.start;
-        let mut head = selected.end;
-        for at in lines.into_iter().rev() {
-            if indent {
-                self.change_text(note, block, at, 0, "    ", changes)?;
-                anchor += usize::from(at <= selected.start) * 4;
-                head += 4;
-            } else {
-                let remove = if chars.get(at) == Some(&'\t') {
-                    1
-                } else {
-                    chars[at..]
-                        .iter()
-                        .take(4)
-                        .take_while(|c| **c == ' ')
-                        .count()
-                };
-                if remove != 0 {
-                    self.change_text(note, block, at, remove, "", changes)?;
-                    anchor -= selected.start.saturating_sub(at).min(remove);
-                    head -= selected.end.saturating_sub(at).min(remove);
-                }
-            }
+        let (edits, range) = crate::indent_lines(&text, selected, !indent)?;
+        for edit in edits.into_iter().rev() {
+            self.change_text(
+                note,
+                block,
+                edit.start,
+                edit.len(),
+                if indent { "\t" } else { "" },
+                changes,
+            )?;
         }
         Ok(Some(BlockSelection::Text {
             block: block.to_owned(),
-            start: anchor,
-            end: head,
+            start: range.start,
+            end: range.end,
         }))
+    }
+
+    /// Reparent adjacent selected items together in a single undo step.
+    pub fn indent_list_items(
+        &mut self,
+        note: &str,
+        ids: &[String],
+        outdent: bool,
+    ) -> Result<Vec<String>> {
+        self.edit_blocks(note, |r, changes| {
+            let tree = r.block_tree(note, &r.template(note)?)?;
+            let mut items = Vec::new();
+            for id in ids {
+                let item = if is_item(tree.kind(id)?) {
+                    id
+                } else if let Some(ctx) = tree.list_context(id)? {
+                    ctx.item
+                } else {
+                    return Ok((ids.to_vec(), None));
+                };
+                if items.last().copied() != Some(item) {
+                    items.push(item);
+                }
+            }
+            let Some(&first) = items.first() else {
+                return Ok((Vec::new(), None));
+            };
+            let Some(list) = tree.parent(first)? else {
+                return Ok((ids.to_vec(), None));
+            };
+            let siblings = tree.children(list)?.unwrap_or_default();
+            if !siblings.windows(items.len()).any(|part| part == items)
+                || (!outdent && siblings.first() == Some(&first))
+            {
+                return Ok((ids.to_vec(), None));
+            }
+            let mut children = Vec::new();
+            for item in &items {
+                let Some(child) = tree.children(item)?.and_then(|v| v.first().copied()) else {
+                    return Ok((ids.to_vec(), None));
+                };
+                children.push(child.to_owned());
+            }
+            if outdent {
+                children.reverse();
+            }
+            let entry = r.entry(note)?;
+            for child in children {
+                let current = r.block_tree(note, &r.template(note)?)?;
+                let list = current
+                    .list_context(&child)?
+                    .ok_or_else(|| Error::invalid("list item changed"))?;
+                if outdent {
+                    r.lift_item(&current, &entry, &list, changes)?;
+                } else {
+                    r.sink_item(&current, &entry, &list, changes)?;
+                }
+            }
+            let current = r.block_tree(note, &r.template(note)?)?;
+            let mut selected = Vec::new();
+            for id in ids {
+                if current.live(id).is_ok() {
+                    selected.push(id.clone());
+                } else {
+                    selected.extend(
+                        tree.children(id)?
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(str::to_owned),
+                    );
+                }
+            }
+            Ok((selected, None))
+        })
     }
 
     fn sink_item(
@@ -719,59 +767,90 @@ impl Replica {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn table_tab(
+        &mut self,
+        note: &str,
         tree: &Tree,
         table: &str,
         cell: &str,
+        selection: &BlockSelection,
         action: StructuralAction,
+        changes: &mut Vec<BlockChange>,
     ) -> Result<Option<BlockSelection>> {
-        let Some(rows) = tree.children(table)? else {
-            return Ok(None);
-        };
         let mut cells = Vec::new();
-        let mut width = None;
-        for row in rows {
-            if tree.kind(row)? != "table_row" {
-                return Ok(None);
-            }
-            let Some(children) = tree.children(row)? else {
-                return Ok(None);
-            };
-            if children.is_empty() || width.is_some_and(|width| width != children.len()) {
-                return Ok(None);
-            }
-            width = Some(children.len());
-            for id in children {
-                if !is_cell(tree.kind(id)?) {
-                    return Ok(None);
-                }
-                let Some(content) = tree.children(id)? else {
-                    return Ok(None);
-                };
-                let editable = content.iter().all(|leaf| {
-                    tree.live(leaf).is_ok_and(|node| {
-                        node.body.raw["type"] == "paragraph"
-                            && notes::rich_text(&node.body.raw).is_some()
+        for row in tree.children(table)?.unwrap_or_default() {
+            for id in tree.children(row)?.unwrap_or_default() {
+                let content = tree.children(id)?.unwrap_or_default();
+                if let Some(first) = content.first()
+                    && content.iter().all(|leaf| {
+                        tree.live(leaf).is_ok_and(|node| {
+                            node.body.raw["type"] == "paragraph"
+                                && notes::rich_text(&node.body.raw).is_some()
+                        })
                     })
-                });
-                let leaf = editable.then(|| content.first().copied()).flatten();
-                cells.push((id, leaf));
+                {
+                    cells.push((id, *first, content[content.len() - 1]));
+                }
             }
         }
-        let Some(index) = cells.iter().position(|(id, _)| *id == cell) else {
+        let Some(index) = cells.iter().position(|(id, _, _)| *id == cell) else {
             return Ok(None);
         };
-        if action == StructuralAction::Outdent {
-            return Ok(cells[..index]
-                .iter()
-                .rev()
-                .find_map(|(_, text)| *text)
-                .and_then(|id| caret(id, 0)));
+        let next = if action == StructuralAction::Outdent {
+            index.checked_sub(1).and_then(|i| cells.get(i))
+        } else {
+            cells.get(index + 1)
+        };
+        if let Some(&(_, first, last)) = next {
+            let text = self.require_rich_text(note, last)?;
+            let end = self.doc.length(&text);
+            if first != last {
+                return Ok(Some(BlockSelection::Range(BlockTextRange {
+                    first: first.to_owned(),
+                    start: 0,
+                    last: last.to_owned(),
+                    end,
+                })));
+            }
+            return Ok(Some(BlockSelection::Text {
+                block: first.to_owned(),
+                start: 0,
+                end,
+            }));
         }
-        Ok(cells[index + 1..]
-            .iter()
-            .find_map(|(_, text)| *text)
-            .and_then(|id| caret(id, 0)))
+        if action == StructuralAction::Outdent {
+            return Ok(Some(selection.clone()));
+        }
+        let width = cells::table_width(tree, table)?;
+        let row = self.append_table_row(tree, &self.entry(note)?, table, width, changes)?;
+        let updated = self.block_tree(note, &self.template(note)?)?;
+        let first = updated
+            .children(&row)?
+            .and_then(|r| r.first().copied())
+            .ok_or_else(|| Error::invalid("missing appended cell"))?;
+        let leaf = updated
+            .children(first)?
+            .and_then(|c| c.first().copied())
+            .ok_or_else(|| Error::invalid("missing appended paragraph"))?;
+        Ok(caret(leaf, 0))
+    }
+
+    fn append_table_row(
+        &mut self,
+        tree: &Tree,
+        entry: &ObjId,
+        table: &str,
+        width: usize,
+        changes: &mut Vec<BlockChange>,
+    ) -> Result<String> {
+        let cells = vec![json!({"type":"table_cell","content":[paragraph()]}); width];
+        self.add_subtree(
+            entry,
+            json!({"type":"table_row","content":cells}),
+            tree.fresh_end(table)?,
+            changes,
+        )
     }
 }
 

@@ -31,6 +31,7 @@ const ATTRIBUTE: &str = "block-attribute:";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BlockSelection {
     Block(String),
+    Range(BlockTextRange),
     /// A Unicode scalar range in one text block. Equal offsets represent a caret.
     Text {
         block: String,
@@ -1171,7 +1172,9 @@ impl Replica {
 fn text_selection(selection: &BlockSelection) -> Result<(&str, usize, usize)> {
     match selection {
         BlockSelection::Text { block, start, end } => Ok((block, *start, *end)),
-        BlockSelection::Block(_) => Err(Error::invalid("a text selection is required")),
+        BlockSelection::Block(_) | BlockSelection::Range(_) => {
+            Err(Error::invalid("a text selection is required"))
+        }
     }
 }
 

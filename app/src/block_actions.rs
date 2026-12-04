@@ -349,6 +349,7 @@ impl BlockAction {
         let id = match result.selection {
             Some(arx_collaboration::BlockSelection::Text { block, .. }) => return Ok(Some(block)),
             Some(arx_collaboration::BlockSelection::Block(id)) => id,
+            Some(arx_collaboration::BlockSelection::Range(range)) => return Ok(Some(range.first)),
             None => return Ok(None),
         };
         let blocks = replica.note_blocks(note)?;

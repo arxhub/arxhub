@@ -49,12 +49,6 @@ export struct ParagraphPart {
     runs: [InlineRun],
 }
 
-export struct NoteTableParagraph {
-    id: string,
-    text: string,
-    runs: [InlineRun],
-}
-
 export struct NoteTableLink {
     id: string,
     label: string,
@@ -68,7 +62,7 @@ export struct NoteTableCell {
     text: string,
     header: bool,
     align: string,
-    paragraphs: [NoteTableParagraph],
+    paragraphs: [ParagraphPart],
     links: [NoteTableLink],
 }
 

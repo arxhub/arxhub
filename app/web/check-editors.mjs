@@ -66,6 +66,13 @@ try {
   await page.keyboard.insertText(paragraph)
   assert.equal(await copyAt(page, 390, 125), original)
 
+  await page.keyboard.press('Tab')
+  await ready(page)
+  assert.equal(await copyAt(page, 390, 125), original.split('\n').map(line => '\t' + line).join('\n'))
+  await page.keyboard.press('Shift+Tab')
+  await ready(page)
+  assert.equal(await copyAt(page, 390, 125), original)
+
   await click(1280, 52) // Visual
   assert.equal(await copyAt(page, 410, 123), '# План')
   await page.keyboard.insertText(editedLine)

@@ -165,7 +165,20 @@ export component NoteInput inherits UiInlineInput {
         forward-focus: url;
     }
 
-    in property <bool> framed: root.table-owner != "";
+    in property <bool> framed;
+    if root.slash && root.has-focus && root.file == SlashPicker.file && root.active.block == SlashPicker.block
+        && root.cursor-offset == root.anchor-offset && SlashPicker.completion != "": Text {
+        x: root.caret-point.x + Geometry.hairline;
+        y: root.caret-point.y;
+        width: max(0px, root.width - self.x);
+        height: self.preferred-height;
+        text: SlashPicker.completion;
+        color: Theme.muted;
+        font-size: root.font-size;
+        font-family: root.font-family;
+        font-weight: root.font-weight;
+        overflow: elide;
+    }
     show-focus-ring: root.framed && root.paint-text-selection && (SlashPicker.file == "" || SlashPicker.file != root.file || SlashPicker.block != root.active.block);
     single-line: false;
     in property <bool> body-leading;
@@ -275,7 +288,11 @@ export component NoteInput inherits UiInlineInput {
         let action = id.starts-with("prose.") ? KeyRouter.name(id) : "";
         if !root.code && anchor != cursor && (action == "strong" || action == "em" || action == "underline" || action == "code" || action == "link" || action == "strike" || action == "highlight" || action == "inline_math") && root.format(action) {return accept;}
         if head.block != start.block {
-            let edit = action == "delete" || action == "backspace" ? "delete" : action == "enter" ? "enter" : "";
+            if root.table-owner != "" && (action == "indent" || action == "outdent") {
+                return EditorControls.block-key(root.file,head.block,action,head.value,head.offset,head.offset) ? accept : reject;
+            }
+            if action == "outdent" { return accept; }
+            let edit = action == "indent" ? "indent" : action == "delete" || action == "backspace" ? "delete" : action == "enter" ? "enter" : "";
             return edit != "" && EditorControls.paragraph-range-key(root.file,root.parts,anchor,cursor,edit) ? accept : reject;
         }
         let mod = event.modifiers.control || event.modifiers.meta || event.modifiers.alt;
@@ -393,6 +410,9 @@ export component ParagraphView inherits VerticalLayout {
 }
 
 export component ParagraphGroup inherits HorizontalLayout {
+    in property <string> table-owner;
+    in property <TextHorizontalAlignment> text-alignment;
+    in property <bool> strong;
     in property <BlockRow> block;
     in property <string> file;
     in property <bool> compact;
@@ -415,7 +435,10 @@ export component ParagraphGroup inherits HorizontalLayout {
             accessible-label: @tr("Note paragraphs");
             file: root.file;
             grouped: true;
-            body-leading: true;
+            table-owner: root.table-owner;
+            strong: root.strong;
+            horizontal-alignment: root.text-alignment;
+            body-leading: root.table-owner == "";
             text-row-height: !root.touch && root.block.marker != "" ? Metrics.document-body-line : 0px;
             paper: root.block.callout ? Theme.chrome : Theme.canvas;
             block-id: root.block.id;
@@ -437,10 +460,12 @@ export component ParagraphGroup inherits HorizontalLayout {
             height: self.min-height;
             visible: root.block.paragraph-formatted && !editor.has-focus;
             for part in root.block.paragraphs: VerticalLayout {
-                if part.runs.length > 0: InlineRuns { line-height-factor: editor.line-height-factor; runs: part.runs; file: root.file; block-id: part.id; }
+                if part.runs.length > 0: InlineRuns { line-height-factor: editor.line-height-factor; runs: part.runs; heading: root.strong; file: root.file; block-id: part.id; }
                 if part.runs.length == 0: Text {
                     line-height-factor: editor.line-height-factor;
                     text: part.text == "" ? " " : part.text;
+                    horizontal-alignment: root.text-alignment;
+                    font-weight: root.strong ? 600 : 400;
                     font-size: Metrics.body;
                     color: Theme.text;
                     wrap: word-wrap;

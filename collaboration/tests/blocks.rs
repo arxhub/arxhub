@@ -34,6 +34,7 @@ fn command(replica: &mut Replica, note: &str, command: Command) -> Option<String
         .selection
         .map(|selection| match selection {
             Select::Block(id) | Select::Text { block: id, .. } => id,
+            Select::Range(range) => range.first,
         })
 }
 

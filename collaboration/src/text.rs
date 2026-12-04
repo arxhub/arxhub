@@ -135,6 +135,59 @@ impl<'a> TextBuffer<'a> {
     }
 }
 
+/// Character-indexed splices for one indentation command and its resulting selection.
+pub fn indent_lines(
+    text: &str,
+    selected: Range<usize>,
+    outdent: bool,
+) -> Result<(Vec<Range<usize>>, Range<usize>)> {
+    if selected.start > selected.end || selected.end > text.chars().count() {
+        return Err(Error::invalid("invalid indentation range"));
+    }
+    if !outdent && selected.is_empty() {
+        let caret = selected.start + 1;
+        return Ok((std::iter::once(selected).collect(), caret..caret));
+    }
+    let chars: Vec<_> = text.chars().collect();
+    let first = chars[..selected.start]
+        .iter()
+        .rposition(|c| matches!(c, '\r' | '\n'))
+        .map_or(0, |i| i + 1);
+    let mut starts = vec![first];
+    for at in first..selected.end {
+        if at + 1 < selected.end
+            && (chars[at] == '\n' || chars[at] == '\r' && chars.get(at + 1) != Some(&'\n'))
+        {
+            starts.push(at + 1);
+        }
+    }
+    let mut result = selected.clone();
+    let mut edits = Vec::new();
+    for at in starts {
+        if outdent {
+            let count = if chars.get(at) == Some(&'\t') {
+                1
+            } else {
+                chars[at..]
+                    .iter()
+                    .take(4)
+                    .take_while(|c| **c == ' ')
+                    .count()
+            };
+            if count > 0 {
+                edits.push(at..at + count);
+                result.start -= selected.start.saturating_sub(at).min(count);
+                result.end -= selected.end.saturating_sub(at).min(count);
+            }
+        } else {
+            edits.push(at..at);
+            result.start += usize::from(at <= selected.start);
+            result.end += 1;
+        }
+    }
+    Ok((edits, result))
+}
+
 /// Smallest single splice between two source snapshots, at whole grapheme boundaries.
 pub fn changed_range<'a>(before: &str, after: &'a str) -> (Range<usize>, &'a str) {
     let old = TextBuffer::new(before);

@@ -89,6 +89,24 @@ try {
     values,
   )
   await page.screenshot({ path: join(output, 'table-merged.png') })
+  const mergedPage = await browser.newPage({
+    locale: 'ru-RU', viewport: {width: 1060, height: 740}, storageState: await page.context().storageState(),
+  })
+  await mergedPage.goto(url)
+  await ready(mergedPage)
+  await mergedPage.mouse.click(366, 193)
+  await mergedPage.keyboard.press('Tab')
+  await mergedPage.keyboard.insertText('Внизу')
+  await mergedPage.keyboard.press('Shift+Tab')
+  await mergedPage.keyboard.insertText('Целиком')
+  await mergedPage.keyboard.press('Control+s')
+  await expect.poll(() => mergedPage.evaluate(() => {
+    const snapshot = JSON.parse(localStorage.getItem('arxhub.slint-demo.v1'))
+    const rows = JSON.parse(snapshot.note).doc.content[0].content
+    return rows.map(row => (row.content?.[0]?.content ?? []).map(p => p.content.map(t => t.text).join('')))
+  })).toEqual([['Целиком'], [], ['Внизу']])
+  await mergedPage.close()
+  await page.bringToFront()
   await page.mouse.click(963, 61)
   await ready(page)
   await save()

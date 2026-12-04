@@ -1,5 +1,5 @@
 use crate::{
-    BlockRow, NoteTableCell, NoteTableLink, NoteTableParagraph, NoteTableRow, Result, model, shared,
+    BlockRow, NoteTableCell, NoteTableLink, NoteTableRow, ParagraphPart, Result, model, shared,
 };
 use arx_collaboration::NoteBlock;
 use serde_json::Value;
@@ -208,7 +208,7 @@ impl<'a> Structure<'a> {
                             paragraphs.clear();
                             break;
                         };
-                        paragraphs.push(NoteTableParagraph {
+                        paragraphs.push(ParagraphPart {
                             id: serde_json::to_string(&(note, &paragraph.id))?.into(),
                             text: paragraph.text.as_str().into(),
                             runs: shared::inline_runs(&paragraph.raw),
@@ -451,8 +451,8 @@ pub fn sync_table(old: &slint::ModelRc<NoteTableRow>, new: &slint::ModelRc<NoteT
 }
 
 fn sync_table_paragraphs(
-    old: &slint::ModelRc<NoteTableParagraph>,
-    new: &slint::ModelRc<NoteTableParagraph>,
+    old: &slint::ModelRc<ParagraphPart>,
+    new: &slint::ModelRc<ParagraphPart>,
 ) -> bool {
     use slint::Model;
     old.row_count() == new.row_count()

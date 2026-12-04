@@ -15,6 +15,9 @@ export global SlashPicker {
     private property <string> dismissed-block;
     private property <string> dismissed-file;
     private property <string> dismissed-source;
+    pure callback suffix(string, string) -> string;
+    out property <string> completion: !self.from-button && self.active >= 0 && self.active < self.choices.length
+        ? self.suffix(self.source, self.choices[self.active].label) : "";
     callback candidates(string) -> [BlockActionEntry];
     pure callback valid-query(string, int) -> bool;
     pure callback prefix-action(string, int) -> string;
@@ -81,9 +84,9 @@ export global SlashPicker {
         let id=KeyRouter.command(event);
         if id=="slash.next" { self.active = mod(self.active + 1, self.choices.length); return true; }
         if id=="slash.previous" { self.active = mod(self.active + self.choices.length - 1, self.choices.length); return true; }
-        if id=="slash.choose" { self.choose(self.active); return true; }
+        if id=="slash.choose" || id=="slash.complete" { self.choose(self.active); return true; }
         if id=="slash.close" { self.dismiss(); return true; }
-        if event.text == Key.LeftArrow || event.text == Key.RightArrow || event.text == Key.Home || event.text == Key.End || event.text == Key.Tab { self.dismiss(); }
+        if event.text == Key.LeftArrow || event.text == Key.RightArrow || event.text == Key.Home || event.text == Key.End { self.dismiss(); }
         return false;
     }
 }

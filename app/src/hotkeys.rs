@@ -404,6 +404,12 @@ fn dispatch(ui: &MainWindow, registry: &Registry, chord: &str, repeat: bool) -> 
                 _ => false,
             }
         }
+        "slash" if matches!(action, "choose" | "complete") => {
+            let handled = menu_action(ui, &binding, action);
+            drop(focus);
+            finish_editor_focus(ui);
+            handled
+        }
         "navigator" | "slash" => menu_action(ui, &binding, action),
         "app" if action == "save" => {
             ui.invoke_save();
@@ -431,6 +437,14 @@ fn dispatch(ui: &MainWindow, registry: &Registry, chord: &str, repeat: bool) -> 
                 native_text(ui, &focus, action)
             }
         }
+        "source" | "prose" if matches!(action, "indent" | "outdent") => {
+            let handled = deliver_input_callback(ui, &focus, &binding.id, &default, repeat);
+            if handled && binding.layer == "prose" {
+                drop(focus);
+                finish_editor_focus(ui);
+            }
+            handled
+        }
         "prose" | "menu" => {
             if original && crate::hotkey_input::matches_native_key() {
                 return false;
@@ -448,6 +462,14 @@ fn dispatch(ui: &MainWindow, registry: &Registry, chord: &str, repeat: bool) -> 
     }
 }
 
+fn finish_editor_focus(ui: &MainWindow) {
+    // Replace stale inputs before the queued focus transfer. Typing can precede the next frame.
+    i_slint_core::item_tree::ensure_item_tree_instantiated(
+        &WindowInner::from_pub(ui.window()).component(),
+    );
+    slint::platform::update_timers_and_animations();
+}
+
 fn menu_action(ui: &MainWindow, binding: &Binding, action: &str) -> bool {
     macro_rules! act {
         ($c:expr,$rows:ident) => {{
@@ -456,7 +478,7 @@ fn menu_action(ui: &MainWindow, binding: &Binding, action: &str) -> bool {
             let len = c.$rows().row_count() as i32;
             match action {
                 "close" => c.invoke_dismiss(),
-                "choose" => c.invoke_choose(idx),
+                "choose" | "complete" => c.invoke_choose(idx),
                 "next" | "previous" if len > 0 => {
                     c.set_active((idx + if action == "next" { 1 } else { -1 }).rem_euclid(len))
                 }
@@ -470,6 +492,21 @@ fn menu_action(ui: &MainWindow, binding: &Binding, action: &str) -> bool {
     } else {
         act!(ui.global::<NoteNavigator>(), get_hits)
     }
+}
+
+pub(super) fn focused_selection(ui: &MainWindow, expected: &str) -> Option<(usize, usize)> {
+    let item = WindowInner::from_pub(ui.window())
+        .focus_item
+        .borrow()
+        .upgrade()?;
+    let field = item.downcast::<TextInput>()?;
+    let field = field.as_pin_ref();
+    (field.text() == expected && field.preedit_text().is_empty()).then(|| {
+        (
+            field.anchor_position(expected),
+            field.cursor_position(expected),
+        )
+    })
 }
 
 fn native_text(ui: &MainWindow, focus: &Focus, action: &str) -> bool {

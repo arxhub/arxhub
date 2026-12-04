@@ -33,7 +33,7 @@ pub use registry::{
     arxs_format_plugin, extension as file_extension, format_plugin, format_registry_plugin,
     text_file_extensions, text_format_plugins,
 };
-pub use text::{TextBuffer, TextFile, TextSource, changed_range};
+pub use text::{TextBuffer, TextFile, TextSource, changed_range, indent_lines};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

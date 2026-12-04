@@ -1,3 +1,4 @@
+import { KeyRouter } from "key-router.slint";
 import { Metrics, Theme, UiEditor, UiInlineInput, UiScroll } from "@uikit";
 import { EditorControls } from "editor-controls.slint";
 import { MarkOverlay } from "mark-overlay.slint";
@@ -124,6 +125,15 @@ export component TextFileEditor inherits Rectangle {
             font-family: Metrics.code-font;
             vertical-stretch: 1;
             changed has-focus => { if self.has-focus { root.activated(); } }
+            key-pressed(event) => {
+                let id = KeyRouter.command(event);
+                if id == "source.indent" || id == "source.outdent" {
+                    let result = EditorControls.indent-source(root.current-id, self.text, id == "source.outdent");
+                    if result.anchor >= 0 { self.set-selection-offsets(result.anchor,result.cursor); }
+                    return accept;
+                }
+                return reject;
+            }
             edited(text) => {
                 if !EditorControls.edit-file(root.panel.current.id, root.content.source, text) {
                     self.text = root.content.source;

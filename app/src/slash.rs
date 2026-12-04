@@ -3,6 +3,20 @@ use crate::{BlockFocus, SlashPicker, block_actions};
 
 pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
     let picker = ui.global::<SlashPicker>();
+    picker.on_suffix(|source, label| {
+        let Some(query) = source.strip_prefix('/').filter(|s| !s.is_empty()) else {
+            return Default::default();
+        };
+        let end = label
+            .char_indices()
+            .nth(query.chars().count())
+            .map_or(label.len(), |(i, _)| i);
+        if label[..end].to_lowercase() == query.to_lowercase() {
+            label[end..].into()
+        } else {
+            Default::default()
+        }
+    });
     picker.on_prefix_action(|value, cursor| {
         if usize::try_from(cursor) != Ok(value.len()) {
             return Default::default();

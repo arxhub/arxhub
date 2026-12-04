@@ -445,6 +445,52 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
             })
         }
     };
+    let indent_edit = edit();
+    let weak = ui.as_weak();
+    controls.on_indent_source(move |key, before, outdent| {
+        let Some((a, c)) = weak
+            .upgrade()
+            .and_then(|ui| crate::hotkeys::focused_selection(&ui, &before))
+        else {
+            return (-1, -1);
+        };
+        let start = before[..a.min(c)].chars().count();
+        let end = start + before[a.min(c)..a.max(c)].chars().count();
+        let Ok((edits, range)) = arx_collaboration::indent_lines(&before, start..end, outdent)
+        else {
+            return (-1, -1);
+        };
+        let mut chars = before.chars();
+        let mut value = String::new();
+        let mut offset = 0;
+        for edit in edits {
+            value.extend(chars.by_ref().take(edit.start - offset));
+            for _ in edit.clone() {
+                chars.next();
+            }
+            if !outdent {
+                value.push('\t');
+            }
+            offset = edit.end;
+        }
+        value.extend(chars);
+        let byte = |index| {
+            value
+                .char_indices()
+                .nth(index)
+                .map_or(value.len(), |(i, _)| i) as i32
+        };
+        let selection = if a <= c {
+            (byte(range.start), byte(range.end))
+        } else {
+            (byte(range.end), byte(range.start))
+        };
+        if value == before.as_str() || indent_edit(key, before, None, value.into()) {
+            selection
+        } else {
+            (-1, -1)
+        }
+    });
     let raw = edit();
     controls.on_edit_file(move |key, before, value| raw(key, before, None, value));
     let line = edit();
@@ -806,31 +852,35 @@ fn wire_block_keys(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                         }
                         _ => return Ok(None),
                     };
-                    let Some(BlockSelection::Text {
-                        block: next,
-                        start,
-                        end,
-                    }) = response.selection
-                    else {
-                        return Ok(None);
+                    let (first, start, last, end) = match response.selection {
+                        Some(BlockSelection::Text { block, start, end }) => {
+                            let (a, c) = if a > c { (end, start) } else { (start, end) };
+                            (block.clone(), a, block, c)
+                        }
+                        Some(BlockSelection::Range(range)) => {
+                            (range.first, range.start, range.last, range.end)
+                        }
+                        _ => return Ok(None),
                     };
-                    let text = replica
-                        .open_note_block(note, &next)?
-                        .ok_or(arx_i18n::tr!("Block unavailable"))?
-                        .text;
-                    let (start, end) = if a > c { (end, start) } else { (start, end) };
-                    let bytes = |index| {
-                        text.char_indices()
-                            .map(|(index, _)| index)
-                            .chain([text.len()])
-                            .nth(index)
-                            .and_then(|byte| i32::try_from(byte).ok())
+                    let read = |id: &str| -> Result<String> {
+                        Ok(replica
+                            .open_note_block(note, id)?
+                            .ok_or(arx_i18n::tr!("Block unavailable"))?
+                            .text)
                     };
-                    Ok(Some(crate::BlockFocus {
+                    let text = read(&first)?;
+                    let anchor = ranges::byte(&text, start)?;
+                    let cursor = if first == last {
+                        ranges::byte(&text, end)?
+                    } else {
+                        ranges::byte(&read(&last)?, end)?
+                    };
+                    Ok(Some(crate::BlockRangeFocus {
                         file: key.clone(),
-                        block: serde_json::to_string(&(note, next))?.into(),
-                        anchor: bytes(start).ok_or(arx_i18n::tr!("Invalid selection"))?,
-                        cursor: bytes(end).ok_or(arx_i18n::tr!("Invalid selection"))?,
+                        anchor_block: serde_json::to_string(&(note, first))?.into(),
+                        cursor_block: serde_json::to_string(&(note, last))?.into(),
+                        anchor,
+                        cursor,
                     }))
                 })?;
                 let Some(transfer) = transfer else {
@@ -838,7 +888,19 @@ fn wire_block_keys(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 };
                 s.refresh_documents(ui)?;
                 s.sync_status(ui)?;
-                restore_focus(ui, transfer);
+                if transfer.anchor_block == transfer.cursor_block {
+                    restore_focus(
+                        ui,
+                        crate::BlockFocus {
+                            file: transfer.file,
+                            block: transfer.cursor_block,
+                            anchor: transfer.anchor,
+                            cursor: transfer.cursor,
+                        },
+                    );
+                } else {
+                    ranges::restore_range(ui, transfer);
+                }
                 Ok(true)
             })
         },

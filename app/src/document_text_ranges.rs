@@ -127,6 +127,7 @@ pub(super) fn wire(ui: &MainWindow, session: Rc<RefCell<Session>>) {
                 return Ok(false);
             };
             let action = match action.as_str() {
+                "indent" => GroupEdit::Replace("\t"),
                 "delete" => GroupEdit::Replace(""),
                 "enter" => GroupEdit::Split,
                 "strong" | "em" | "underline" | "strike" | "code" | "highlight" | "inline_math" => {
@@ -379,7 +380,7 @@ pub(in crate::documents) fn history(
     Ok(())
 }
 
-fn restore_range(ui: &MainWindow, range: BlockRangeFocus) {
+pub(super) fn restore_range(ui: &MainWindow, range: BlockRangeFocus) {
     in_active_panel(ui, range.file.clone(), move |ui| {
         let controls = ui.global::<EditorControls>();
         controls.set_block_focus(Default::default());
@@ -486,7 +487,7 @@ fn replacement<'a>(before: &str, after: &'a str, cursor: i32) -> (Range<usize>, 
     smallest
 }
 
-fn byte(value: &str, index: usize) -> Result<i32> {
+pub(super) fn byte(value: &str, index: usize) -> Result<i32> {
     value
         .char_indices()
         .map(|(index, _)| index)

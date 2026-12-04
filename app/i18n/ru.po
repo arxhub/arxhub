@@ -1791,3 +1791,12 @@ msgstr "Восстановить размер окна"
 
 msgid "Close window"
 msgstr "Закрыть окно"
+
+msgid "Accept completion"
+msgstr "Принять подсказку"
+
+msgid "Indent"
+msgstr "Увеличить отступ"
+
+msgid "Outdent"
+msgstr "Уменьшить отступ"

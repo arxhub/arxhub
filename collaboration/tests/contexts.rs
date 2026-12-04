@@ -62,13 +62,12 @@ fn heading_ends_in_plain_paragraph_and_code_indent_unindents_with_one_undo() -> 
     assert_eq!(at(&r, &n, &[0]).id, heading.id);
     assert_eq!(at(&r, &n, &[1]).id, right);
     assert_eq!(at(&r, &n, &[1]).kind, "paragraph");
-    let unchanged = r.heads();
-    assert!(run(&mut r, &n, &right, 0, 0, StructuralAction::Indent)?.is_none());
-    assert_eq!(r.heads(), unchanged);
+    run(&mut r, &n, &right, 0, 0, StructuralAction::Indent)?;
+    assert_eq!(at(&r, &n, &[1]).text, "\t");
     let code = at(&r, &n, &[2]);
     assert!(run(&mut r, &n, &code.id, 1, 1, StructuralAction::Enter)?.is_none());
     run(&mut r, &n, &code.id, 0, 5, StructuralAction::Indent)?;
-    assert_eq!(at(&r, &n, &[2]).text, "    a\r\n    \tb");
+    assert_eq!(at(&r, &n, &[2]).text, "\ta\r\n\t\tb");
     assert!(r.undo_local_for(&n)?);
     assert_eq!(at(&r, &n, &[2]).text, "a\r\n\tb");
     run(&mut r, &n, &code.id, 3, 3, StructuralAction::Outdent)?;
@@ -138,7 +137,7 @@ fn empty_middle_ordered_item_exits_between_lists_without_renumbering_suffix() ->
 }
 
 #[test]
-fn document_table_tabs_and_leaves_boundaries_to_native_focus_without_changes() -> Result<()> {
+fn table_tab_selects_text_stays_at_start_and_appends_one_undoable_row() -> Result<()> {
     let table = json!({"type":"table","content":[{"type":"table_row","content":[
         {"type":"table_header","content":[para("A")]},
         {"type":"table_header","content":[para("B")]}
@@ -158,13 +157,28 @@ fn document_table_tabs_and_leaves_boundaries_to_native_focus_without_changes() -
         b
     );
     assert_eq!(
-        selected(run(&mut r, &n, &b, 0, 0, StructuralAction::Outdent)?),
-        a
+        run(&mut r, &n, &b, 0, 0, StructuralAction::Outdent)?,
+        Some(BlockSelection::Range(arx_collaboration::BlockTextRange {
+            first: a.clone(),
+            start: 0,
+            last: a_second.clone(),
+            end: 0
+        }))
     );
     let before = r.heads();
     let bytes = r.file(&n)?;
-    assert_eq!(run(&mut r, &n, &b, 0, 0, StructuralAction::Indent)?, None);
-    assert_eq!(run(&mut r, &n, &a, 0, 0, StructuralAction::Outdent)?, None);
+    assert_eq!(
+        run(&mut r, &n, &a, 0, 0, StructuralAction::Indent)?,
+        Some(BlockSelection::Text {
+            block: b.clone(),
+            start: 0,
+            end: 1
+        })
+    );
+    assert_eq!(
+        selected(run(&mut r, &n, &a, 0, 0, StructuralAction::Outdent)?),
+        a
+    );
     assert_eq!(r.heads(), before);
     assert_eq!(r.file(&n)?, bytes);
     let after = at(&r, &n, &[1]).id;
@@ -174,6 +188,10 @@ fn document_table_tabs_and_leaves_boundaries_to_native_focus_without_changes() -
     );
     assert_eq!(r.heads(), before);
     assert_eq!(at(&r, &n, &[1]).text, "end");
+    let added = selected(run(&mut r, &n, &b, 0, 0, StructuralAction::Indent)?);
+    assert_eq!(added, at(&r, &n, &[0, 1, 0, 0]).id);
+    assert!(r.undo_local_for(&n)?);
+    assert_eq!(r.file(&n)?, bytes);
     assert!(r.undo_local_for(&n)?);
     assert!(r.open_note_block(&n, &a_second)?.is_none());
     assert!(!r.undo_local_for(&n)?);
@@ -231,5 +249,22 @@ fn cell_range_preserves_content_ids_and_undo_across_merges_and_moves() -> Result
     let restored = at(&r, &n, &[0, 1, 1, 0]);
     assert_eq!(restored.id, nested);
     assert_eq!(restored.text, "D от соавтора");
+    Ok(())
+}
+
+#[test]
+fn adjacent_items_indent_and_lift_together() -> Result<()> {
+    let items = ["a", "b", "c", "d"].map(|s| json!({"type":"list_item","content":[para(s)]}));
+    let list = json!({"type":"bullet_list","content":items});
+    let (mut r, n) = fixture(vec![list])?;
+    let ids = vec![at(&r, &n, &[0, 1, 0]).id, at(&r, &n, &[0, 2, 0]).id];
+    let original = r.note_with_block_ids(&n)?;
+    assert_eq!(r.indent_list_items(&n, &ids, false)?, ids);
+    assert_eq!(at(&r, &n, &[0, 0, 1, 0, 0]).id, ids[0]);
+    assert_eq!(at(&r, &n, &[0, 0, 1, 1, 0]).id, ids[1]);
+    r.indent_list_items(&n, &ids, true)?;
+    assert_eq!(r.note_with_block_ids(&n)?, original);
+    assert!(r.undo_local_for(&n)?);
+    assert_eq!(at(&r, &n, &[0, 0, 1, 1, 0]).id, ids[1]);
     Ok(())
 }

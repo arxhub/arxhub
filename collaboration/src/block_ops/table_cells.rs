@@ -8,6 +8,10 @@ struct Grid {
     new_cells: BTreeMap<String, String>,
 }
 
+pub(super) fn table_width(tree: &Tree, table: &str) -> Result<usize> {
+    Ok(Grid::new(tree, table)?.cells[0].len())
+}
+
 impl Grid {
     fn new(tree: &Tree, table: &str) -> Result<Self> {
         if tree.kind(table)? != "table" {
